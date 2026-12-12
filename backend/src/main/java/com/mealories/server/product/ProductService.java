@@ -26,6 +26,7 @@ public class ProductService {
 
     static final int MIN_PAGE_SIZE = 1;
     static final int MAX_PAGE_SIZE = 50;
+    static final int MIN_CONTAINS_QUERY_LENGTH = 3;
     static final String BAR_CODE_EXISTS = "product.bar-code-exists";
     static final String MEASURE_INVALID = "product.measure-invalid";
     static final String NOT_FOUND = "error.not-found";
@@ -199,6 +200,10 @@ public class ProductService {
 
     private List<Product> searchByText(String query, String rawQuery, String userId, ProductFilters filters,
                                        int limit, long offset) {
+        if (query.length() < MIN_CONTAINS_QUERY_LENGTH) {
+            return productRepository.searchWordStarts(query, rawQuery, userId, filters.maxKcal(),
+                    filters.minProtein(), filters.maxFat(), filters.maxCarbs(), limit, offset);
+        }
         String keyword = Arrays.stream(query.split(" "))
                 .max(Comparator.comparingInt(String::length))
                 .orElse(query);
