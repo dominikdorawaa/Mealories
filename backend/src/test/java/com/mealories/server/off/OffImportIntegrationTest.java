@@ -396,7 +396,8 @@ class OffImportIntegrationTest {
         List<Product> found = productService.search("mleko", NO_FILTERS, 0, 20, null).items();
         assertThat(found).extracting(Product::getBarCode)
                 .containsExactlyInAnyOrder("5900512000022", "5900512000039", "5900512000046");
-        assertThat(productService.search("", NO_FILTERS, 0, 20, null).items()).hasSize(3);
+        assertThat(productService.search("", NO_FILTERS, 0, 20, null).items()).extracting(Product::getBarCode)
+                .containsExactlyInAnyOrder("5900512000022", "5900512000039", "5900512000046");
         assertThat(productService.search("5900512000015", NO_FILTERS, 0, 20, null).items())
                 .extracting(Product::getBarCode).containsExactly("5900512000015");
     }

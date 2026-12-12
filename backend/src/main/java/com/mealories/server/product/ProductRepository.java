@@ -90,7 +90,21 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                                 @Param("maxFat") Double maxFat, @Param("maxCarbs") Double maxCarbs,
                                 @Param("limit") int limit, @Param("offset") long offset);
 
-    @Query(nativeQuery = true, value = "SELECT p.* FROM (" + RANKED_PRODUCTS + VISIBLE_PRODUCTS + FIRST_OF_DUPLICATES
+    String NOT_A_WORSE_DUPLICATE = """
+             AND NOT (p.source = 'OPEN_FOOD_FACTS' AND EXISTS (
+                SELECT 1 FROM products q
+                WHERE q.source = 'OPEN_FOOD_FACTS' AND q.deleted_at IS NULL
+                  AND (q.status = 'VERIFIED' OR (q.status = 'PENDING' AND q.created_by = CAST(:userId AS uuid)))
+                  AND lower(q.name) = lower(p.name) AND lower(coalesce(q.brand, '')) = lower(coalesce(p.brand, ''))
+                  AND q.kcal IS NOT DISTINCT FROM p.kcal AND q.protein IS NOT DISTINCT FROM p.protein
+                  AND q.fat IS NOT DISTINCT FROM p.fat AND q.carbs IS NOT DISTINCT FROM p.carbs
+                  AND (EXISTS (SELECT 1 FROM product_measures m WHERE m.product_id = q.id AND m.kind_code = 'package'),
+                       coalesce(p.created_at, 'infinity'), p.id)
+                      > (EXISTS (SELECT 1 FROM product_measures m WHERE m.product_id = p.id AND m.kind_code = 'package'),
+                       coalesce(q.created_at, 'infinity'), q.id)))
+            """;
+
+    @Query(nativeQuery = true, value = "SELECT p.* FROM products p WHERE " + VISIBLE_PRODUCTS + NOT_A_WORSE_DUPLICATE
             + "ORDER BY" + BY_NAME + "LIMIT :limit OFFSET :offset")
     List<Product> listVisible(@Param("userId") String userId,
                               @Param("maxKcal") Double maxKcal, @Param("minProtein") Double minProtein,
