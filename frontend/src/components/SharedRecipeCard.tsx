@@ -30,11 +30,11 @@ interface SharedRecipeCardProps {
   content: ImportContent;
   waiting: boolean;
   disabled: boolean;
-  onRetry: () => void;
+  onImport: () => void;
   onDiscard: () => void;
 }
 
-export function SharedRecipeCard({ content, waiting, disabled, onRetry, onDiscard }: SharedRecipeCardProps) {
+export function SharedRecipeCard({ content, waiting, disabled, onImport, onDiscard }: SharedRecipeCardProps) {
   return (
     <section aria-labelledby="shared-recipe-title" className="rounded-[22px] bg-surface-container-low px-4 py-4 flex flex-col gap-3">
       <h2 id="shared-recipe-title" className="font-headline font-bold text-[15px] text-on-surface">{t('recipeImport.shared')}</h2>
@@ -44,10 +44,10 @@ export function SharedRecipeCard({ content, waiting, disabled, onRetry, onDiscar
           <button
             type="button"
             disabled={disabled}
-            onClick={onRetry}
+            onClick={onImport}
             className="flex-1 h-11 rounded-full bg-primary text-on-primary font-bold text-sm active:scale-[0.98] transition-transform disabled:bg-surface-container-highest disabled:text-on-surface-variant/60 disabled:active:scale-100"
           >
-            {t('recipeImport.sharedRetry')}
+            {t('recipeImport.sharedImport')}
           </button>
           <button
             type="button"

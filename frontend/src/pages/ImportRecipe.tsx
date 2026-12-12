@@ -108,8 +108,7 @@ export default function ImportRecipe() {
       return;
     }
     const claim = await claimShare(id);
-    if (claim === 'claimed') await sendShare({ id, content });
-    else if (claim === 'alreadyClaimed') setShare(current => current ?? { id, content, status: 'waiting' });
+    if (claim !== 'gone') setShare(current => current ?? { id, content, status: 'waiting' });
   });
 
   useEffect(() => {
@@ -151,7 +150,7 @@ export default function ImportRecipe() {
             content={share.content}
             waiting={share.status === 'waiting'}
             disabled={importing || blocked}
-            onRetry={() => sendShare(share)}
+            onImport={() => sendShare(share)}
             onDiscard={() => dropShare(share.id)}
           />
         )}
