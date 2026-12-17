@@ -33,3 +33,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  k6:
+    image: grafana/k6
+    profiles: [test]
+    command: run /scripts/scenario.js
+    volumes:
+      - .:/scripts
+    environment:
+      BASE_URL: http://backend:8080
+      MAX_USERS: ${MAX_USERS:-}
+    depends_on:
+      - backend
