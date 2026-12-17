@@ -21,8 +21,9 @@
 - Przed każdym pushem pobierz i zintegruj najnowsze zmiany z gałęzi main.
 - Nigdy nie twórz gałęzi z prefiksem codex/. Gdy nie ma ticketa, wybierz krótką nazwę opisującą zmianę.
 - Nigdy nie edytuj, nie usuwaj ani nie zmieniaj nazwy migracji, która kiedykolwiek trafiła na main. Każdą kolejną zmianę schematu lub danych wprowadzaj w nowej migracji. Przed zmianą istniejącej migracji sprawdź historię main.
-- Po zakończeniu każdej zmiany w kodzie zawsze uruchom skill deslop na swoim diffie, bez pytania o zgodę.
-- Przy większych zmianach przed PR zaproponuj skill thermo-nuclear-code-quality-review, a okresowo improve-codebase-architecture (najpierw przejrzyj jego SKILL.md, bo skanery oznaczyły go jako ryzykowny).
-- Przy zmianach we froncie i PWA proponuj skille interface-review, viewport-audit i mobile-native; przy tekstach w aplikacji better-writing. Aplikacja jest testowana na Samsungu Galaxy S23, więc sprawdzaj widok mobilny.
-- Proponuj użycie zainstalowanych skilli, gdy pasują do zadania. Jeśli użytkownik o nich zapomni, uruchom je sam tam, gdzie są tanie i bezpieczne, a przy kosztownych najpierw zapytaj.
+- Przed rozpoczęciem pracy nad każdym ticketem zawsze zapytaj użytkownika, których skilli użyć, i zaproponuj domyślny zestaw z kolejnych punktów. Bez odpowiedzi użytkownika nie zaczynaj ticketu. Dotyczy to też sesji uruchamianych z innych sesji. Wyjątek: tickety zmieniające wyłącznie dokumentację (docs, README, AGENTS.md) nie wymagają pytania ani skilli.
+- Domyślny zestaw skilli dla ticketu z kodem: tdd lub diagnosing-bugs przy implementacji, deslop na własnym diffie. Skill code-review uruchamiaj tylko na życzenie użytkownika; wtedy popraw uwagi przed otwarciem PR.
+- Przy zmianach UI dodaj better-interface i mobile-native oraz sprawdź widok 360 px. Skille interface-review i viewport-audit uruchamia tylko użytkownik, więc w raporcie końcowym przypomnij mu o komendach /interface-review i /viewport-audit. Przy tekstach w aplikacji użyj better-writing.
+- thermo-nuclear-code-quality-review proponuj przy dużych zmianach (około 300 linii lub 8 plików), a improve-codebase-architecture okresowo, najpierw przejrzyj jego SKILL.md, bo skanery oznaczyły go jako ryzykowny.
+- W raporcie końcowym ticketu wypisz, które skille poszły i co znalazły.
 - Po zmergowaniu PR zawsze usuń jego gałąź (zdalną i lokalną) oraz powiązany worktree.
