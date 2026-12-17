@@ -1241,3 +1241,32 @@ describe('Plan days loaded on demand', () => {
     expect(screen.getByRole('button', { name: /\(0\)/ })).toBeTruthy()
   })
 })
+
+describe('Plan in English', () => {
+  beforeEach(() => {
+    localStorage.setItem('mp_language', 'en')
+  })
+
+  it('names the day menu and the day being copied in English', () => {
+    renderPlan()
+
+    fireEvent.click(screen.getAllByRole('button', { name: /^Day options: / })[DAYS_BEFORE_TODAY])
+    expect(screen.getByRole('dialog', { name: 'Manage the whole day' })).toBeTruthy()
+    click(/Copy meals to other days/)
+
+    expect(screen.getByText(/^Template: /)).toBeTruthy()
+    expect(screen.queryByText(/Szablon/)).toBeNull()
+  })
+
+  it('names the item menu and its actions in English', () => {
+    const { container } = renderPlan()
+
+    fireEvent.click(slot(container, '2026-10-12', 'breakfast').getByRole('button', { name: /^Options: / }))
+    const dialog = screen.getByRole('dialog', { name: 'Manage meal' })
+    expect(within(dialog).getByRole('button', { name: /Edit meal/ })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: /Delete meal/ })).toBeTruthy()
+    click(/Copy to other days/)
+
+    expect(screen.getAllByAltText('Copied meal').length).toBeGreaterThan(0)
+  })
+})
