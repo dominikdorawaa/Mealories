@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { type AuthUser, type RecipeSummary, ApiError, api } from './apiClient';
+import type { ApiShoppingRecipe } from './apiTypes';
 import { resolveMealProduct } from './mealProducts';
 import { profileMealTypes } from './mealTypes';
 import { sortRecipes } from './recipeFilters';
@@ -101,7 +102,7 @@ function resolveProfileStatus(fetch: ProfileFetch, profile: { target_kcal?: numb
   return profile?.health_consent_at ? 'ready' : 'needsConsent';
 }
 
-function uniqueListRecipes(entries: any[]) {
+function uniqueListRecipes(entries: ApiShoppingRecipe[]) {
   const recipes = entries.map(entry => ({ ...entry.recipe, portions: entry.portions }));
   return Array.from(new Map(recipes.map(recipe => [recipe.id, recipe])).values());
 }

@@ -5,7 +5,7 @@ type SavedProduct = Omit<Partial<Product>, 'kcal'> & { kcal?: number | null };
 interface MealWithProduct {
   product?: SavedProduct | string | null;
   recipe?: { id?: string } | string | null;
-  created_at?: string;
+  created_at?: string | null;
 }
 
 interface KnownRecipe {

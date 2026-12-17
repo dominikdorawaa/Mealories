@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from './apiClient';
+import type { ApiMeal, ApiRecentMeal } from './apiTypes';
 import { addDaysToIsoDate, daysBetweenIsoDates, parseIsoDate, todayIsoDate } from './planDates';
 
 export type MealDayStatus = 'loading' | 'failed' | 'loaded';
@@ -9,8 +10,6 @@ export interface MealDays {
   load: (from: string, to: string) => Promise<void>;
   retry: () => Promise<void>;
 }
-
-type PlannedMeals = Awaited<ReturnType<typeof api.meals.getRange>>;
 
 const DAYS_BEFORE_TODAY = 7;
 const DAYS_AFTER_TODAY = 13;
@@ -32,8 +31,8 @@ function groupNeighbours(days: Iterable<string>): string[][] {
 }
 
 export function useMealStore(userId: string | null, isCurrentUser: (userId: string) => boolean, onLoad: (succeeded: boolean) => void) {
-  const [userMeals, setUserMeals] = useState<PlannedMeals>([]);
-  const [recentMeals, setRecentMeals] = useState<PlannedMeals>([]);
+  const [userMeals, setUserMeals] = useState<ApiMeal[]>([]);
+  const [recentMeals, setRecentMeals] = useState<ApiRecentMeal[]>([]);
   const [mealHistoryFailed, setMealHistoryFailed] = useState(false);
   const [loadedDays, setLoadedDays] = useState(NO_DAYS);
   const [failedDays, setFailedDays] = useState(NO_DAYS);

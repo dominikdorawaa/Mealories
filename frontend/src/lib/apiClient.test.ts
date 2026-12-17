@@ -300,6 +300,75 @@ describe('apiClient recipes', () => {
   });
 });
 
+describe('apiClient typed endpoints', () => {
+  it.each([
+    ['profile', () => api.profile.get(), 'GET', '/api/profile', undefined],
+    ['profile update', () => api.profile.update({ goal: 'reduce' }), 'PUT', '/api/profile', { goal: 'reduce' }],
+    ['health consent', () => api.profile.giveHealthConsent(), 'POST', '/api/profile/health-consent', undefined],
+    ['health consent withdrawal', () => api.profile.withdrawHealthConsent(), 'DELETE', '/api/profile/health-consent', undefined],
+    ['product', () => api.products.getById('p1'), 'GET', '/api/products/p1', undefined],
+    ['product creation', () => api.products.create({ name: 'Skyr' }), 'POST', '/api/products', { name: 'Skyr' }],
+    ['product removal', () => api.products.delete('p1'), 'DELETE', '/api/products/p1', undefined],
+    ['recipes', () => api.recipes.getAll(), 'GET', '/api/recipes', undefined],
+    ['recipe', () => api.recipes.getById('r1'), 'GET', '/api/recipes/r1', undefined],
+    ['recipe creation', () => api.recipes.create({ name: 'Soup' }), 'POST', '/api/recipes', { name: 'Soup' }],
+    ['recipe update', () => api.recipes.update('r1', { name: 'Soup' }), 'PUT', '/api/recipes/r1', { name: 'Soup' }],
+    ['recipe archive', () => api.recipes.archive('r1'), 'PATCH', '/api/recipes/r1/archive', undefined],
+    ['meals', () => api.meals.recent(), 'GET', '/api/meals/recent', undefined],
+    ['meal', () => api.meals.getById('m1'), 'GET', '/api/meals/m1', undefined],
+    ['meal creation', () => api.meals.add({ meal_date: '2026-12-17', meal_type: 'lunch', recipe: { id: 'r1' } }), 'POST', '/api/meals',
+      { meal_date: '2026-12-17', meal_type: 'lunch', recipe: { id: 'r1' } }],
+    ['meal update', () => api.meals.update('m1', { portions_consumed: 2 }), 'PUT', '/api/meals/m1', { portions_consumed: 2 }],
+    ['meal removal', () => api.meals.delete('m1'), 'DELETE', '/api/meals/m1', undefined],
+    ['shopping items', () => api.shoppingList.getItems(), 'GET', '/api/shopping-list', undefined],
+    ['shopping recipes', () => api.shoppingList.getRecipes(), 'GET', '/api/shopping-list/recipes', undefined],
+    ['shopping item creation', () => api.shoppingList.addItem({ ingredient_name: 'Milk', quantity: 1, unit: 'l' }), 'POST', '/api/shopping-list',
+      { ingredient_name: 'Milk', quantity: 1, unit: 'l' }],
+    ['shopping recipe creation', () => api.shoppingList.addRecipe({ recipe: { id: 'r1' }, portions: 2 }), 'POST', '/api/shopping-list/recipes',
+      { recipe: { id: 'r1' }, portions: 2 }],
+    ['shopping item toggle', () => api.shoppingList.toggleItem('s1', true), 'PATCH', '/api/shopping-list/s1', { is_checked: true }],
+    ['shopping item removal', () => api.shoppingList.deleteItem('s1'), 'DELETE', '/api/shopping-list/s1', undefined],
+    ['shopping list clearing', () => api.shoppingList.clearAll(), 'DELETE', '/api/shopping-list/clear', undefined],
+  ])('calls the %s endpoint', async (_name, call, method, path, body) => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await call();
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(new URL(url).pathname).toBe(path);
+    expect(init.method).toBe(method);
+    expect(init.body === undefined ? undefined : JSON.parse(init.body)).toEqual(body);
+  });
+
+  it('reads the meals of a date range', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, []));
+
+    await expect(api.meals.getRange('2026-12-14', '2026-12-20')).resolves.toEqual([]);
+
+    const url = new URL(fetchMock.mock.calls[0][0]);
+    expect(url.pathname).toBe('/api/meals');
+    expect(url.searchParams.get('from')).toBe('2026-12-14');
+    expect(url.searchParams.get('to')).toBe('2026-12-20');
+  });
+
+  it('reads and changes shopping departments', async () => {
+    const departments = { custom: [], assignments: [] };
+    fetchMock.mockImplementation(async () => jsonResponse(200, departments));
+
+    await expect(api.shoppingList.getDepartments()).resolves.toEqual(departments);
+    await api.shoppingList.assignDepartment({ product_name: 'Milk', department: 'dairy' });
+    await api.shoppingList.deleteDepartment('my shelf');
+
+    const [[getUrl], [assignUrl, assign], [deleteUrl, remove]] = fetchMock.mock.calls;
+    expect(new URL(getUrl).pathname).toBe('/api/shopping-list/departments');
+    expect(new URL(assignUrl).pathname).toBe('/api/shopping-list/departments/assignments');
+    expect(assign.method).toBe('PUT');
+    expect(JSON.parse(assign.body)).toEqual({ product_name: 'Milk', department: 'dairy' });
+    expect(new URL(deleteUrl).pathname).toBe('/api/shopping-list/departments/my%20shelf');
+    expect(remove.method).toBe('DELETE');
+  });
+});
+
 describe('apiClient base address', () => {
   afterEach(() => {
     vi.unstubAllEnvs();

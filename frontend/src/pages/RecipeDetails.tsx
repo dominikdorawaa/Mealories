@@ -3,6 +3,7 @@ import { ovenOfRecipe } from '../lib/oven';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import { useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/apiClient';
+import type { ApiRecipe, ApiRecipeIngredient } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';
@@ -72,8 +73,8 @@ export function RecipeDetails() {
   const selectType = searchParams.get('selectType');
   const mealId = searchParams.get('mealId');
 
-  const [recipe, setRecipe] = useState<any>(null);
-  const [ingredients, setIngredients] = useState<any[]>([]);
+  const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
+  const [ingredients, setIngredients] = useState<ApiRecipeIngredient[]>([]);
   const [totalWeight, setTotalWeight] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [showMenu, setShowMenu] = useState(false);
@@ -115,13 +116,13 @@ export function RecipeDetails() {
     async function loadRecipe() {
       if (!id) return;
       setLoading(true);
-      let loaded: any = null;
+      let loaded: ApiRecipe | null = null;
       let weight = DEFAULT_RECIPE_WEIGHT;
 
       try {
         loaded = await api.recipes.getById(id);
         const loadedIngredients = Array.isArray(loaded?.ingredients) ? loaded.ingredients : [];
-        const ingredientWeight = loadedIngredients.reduce((sum: number, ingredient: any) => sum + (ingredientGrams(ingredient) ?? 0), 0);
+        const ingredientWeight = loadedIngredients.reduce((sum, ingredient) => sum + (ingredientGrams(ingredient) ?? 0), 0);
         weight = ingredientWeight > 0 ? ingredientWeight : DEFAULT_RECIPE_WEIGHT;
         if (cancelled) return;
         setRecipe(loaded ?? null);
@@ -275,6 +276,7 @@ export function RecipeDetails() {
   };
 
   const handleEdit = () => {
+    if (!recipe) return;
     setShowMenu(false);
     navigate(`/edit-recipe/${recipe.id}`);
   };
@@ -577,7 +579,7 @@ export function RecipeDetails() {
           <section className="px-4 mt-8 flex flex-col">
             <h2 className="font-headline font-extrabold text-lg tracking-tight text-on-surface mb-3">{t('recipeDetails.source')}</h2>
             <a
-              href={recipe.source_url}
+              href={recipe.source_url ?? undefined}
               target="_blank"
               rel="noopener noreferrer nofollow"
               className="self-start min-h-[44px] inline-flex items-center gap-1.5 text-[15px] font-semibold text-primary [overflow-wrap:anywhere]"
