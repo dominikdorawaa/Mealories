@@ -23,7 +23,7 @@ Pula połączeń backendu (`maximum-pool-size: 5`) mieści się w limicie bazy r
 
 ## Wdrażanie
 
-Workflow `deploy.yml` uruchamia się po pushu na `main` i ręcznie (Actions, Deploy, Run workflow). Gdy zmienił się `backend/` lub `heroku.yml`, uruchamia testy backendu, robi `git push` do Heroku, które buduje obraz, a potem czeka na `200` z `/health`. Gdy zmienił się `frontend/`, uruchamia testy frontendu, buduje go i wysyła na Cloudflare Pages, ale dopiero po udanym wdrożeniu backendu lub gdy backend się nie zmienił. Uruchomienie ręczne wdraża obie części.
+Workflow `deploy.yml` uruchamia się po pushu na `main` i ręcznie (Actions, Deploy, Run workflow). Gdy zmienił się `backend/` lub `heroku.yml`, uruchamia testy backendu, robi `git push` do Heroku, które buduje obraz, a potem czeka na `200` z `/health` (Spring Boot Actuator, który sprawdza też połączenie z bazą). Gdy zmienił się `frontend/`, uruchamia testy frontendu, buduje go i wysyła na Cloudflare Pages, ale dopiero po udanym wdrożeniu backendu lub gdy backend się nie zmienił. Uruchomienie ręczne wdraża obie części.
 
 Wdrożenie backendu wymaga sekretu repozytorium `HEROKU_API_KEY` z osobnej autoryzacji:
 

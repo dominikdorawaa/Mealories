@@ -56,6 +56,11 @@ clerk:
   issuer: ${CLERK_ISSUER:}
   jwt-key: ${CLERK_JWT_KEY:}
 
+management:
+  endpoints:
+    web:
+      base-path: /
+
 server:
   tomcat:
     connection-timeout: 20s
