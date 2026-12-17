@@ -198,9 +198,9 @@ Dane przenosimy ręcznie z własnego komputera, klientem Postgres z Dockera. Kop
 
 Plik zrzutu zawiera dane użytkowników. Nigdy go nie commitujemy (`*.dump` jest w `.gitignore`), a po udanym przełączeniu usuwamy razem z `source.txt` i `target.txt`.
 
-## Powrót do starego środowiska
+## Stare środowisko
 
-Przełączenie odbyło się 10 listopada 2026. Backend na Render jest wstrzymany (Suspend), a baza Supabase zawiera dane z chwili zrzutu. Przy problemie na Heroku wznów backend na Render (Resume) i ustaw `VITE_API_URL` na jego adres w `deploy.yml`, a potem wdroż frontend ponownie. Wszystko, co zapisano na Heroku od przełączenia, nie trafi wtedy do Supabase i zostanie utracone, chyba że przeniesiesz dane w drugą stronę tą samą procedurą. Usługę Render i bazę Supabase usuwamy dopiero po kilku dniach stabilnej pracy na Heroku i po pierwszej kopii zapasowej Heroku.
+Przełączenie odbyło się 10 listopada 2026. Usługa na Render została usunięta, więc nie ma już środowiska, do którego można wrócić. Baza Supabase Postgres nie jest używana, a z Supabase korzystamy tylko do zdjęć przepisów (Storage) do czasu przeniesienia ich do Cloudflare R2. Przy awarii Heroku przywracamy dane z kopii zapasowej Heroku (sekcja niżej).
 
 ## Pamięć, logi i kopie zapasowe
 
