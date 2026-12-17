@@ -55,6 +55,9 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     String EXACT_MATCH = " AND ((p.search_text LIKE CONCAT('%', :keyword, '%') AND " + CONTAINS_EVERY_WORD + ")"
             + " OR p.bar_code = :rawQuery) ";
 
+    String WORD_START_MATCH = " AND (p.search_text LIKE CONCAT(:query, '%') OR p.search_text LIKE CONCAT('% ', :query, '%')"
+            + " OR p.bar_code = :rawQuery) ";
+
     String SIMILAR_MATCH = " AND :query <% p.search_text AND NOT (" + CONTAINS_EVERY_WORD + ")"
             + " AND p.bar_code IS DISTINCT FROM :rawQuery ";
 
@@ -71,6 +74,18 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
                               @Param("maxKcal") Double maxKcal, @Param("minProtein") Double minProtein,
                               @Param("maxFat") Double maxFat, @Param("maxCarbs") Double maxCarbs,
                               @Param("limit") int limit, @Param("offset") long offset);
+
+    @Query(nativeQuery = true, value = "SELECT p.* FROM (" + RANKED_PRODUCTS + VISIBLE_PRODUCTS + WORD_START_MATCH
+            + FIRST_OF_DUPLICATES + """
+            ORDER BY (p.bar_code = :rawQuery) IS TRUE DESC,
+                     (p.search_text LIKE CONCAT(:query, '%')) DESC,
+                     (p.source = 'BASIC') DESC,
+            """ + BY_NAME + "LIMIT :limit OFFSET :offset")
+    List<Product> searchWordStarts(@Param("query") String query, @Param("rawQuery") String rawQuery,
+                                   @Param("userId") String userId,
+                                   @Param("maxKcal") Double maxKcal, @Param("minProtein") Double minProtein,
+                                   @Param("maxFat") Double maxFat, @Param("maxCarbs") Double maxCarbs,
+                                   @Param("limit") int limit, @Param("offset") long offset);
 
     @Query(nativeQuery = true, value = "SELECT COUNT(*) FROM (" + RANKED_PRODUCTS + VISIBLE_PRODUCTS + EXACT_MATCH
             + FIRST_OF_DUPLICATES)

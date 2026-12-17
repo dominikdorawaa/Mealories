@@ -115,6 +115,20 @@ class ProductSearchIntegrationTest {
     }
 
     @Test
+    void matchesOnlyStartsOfWordsForQueriesShorterThanThreeLetters() throws Exception {
+        Product startsWith = saveProduct("Qz pomidorowa krótka", "Marka");
+        Product laterWord = saveProduct("Herbata qz zielona krótka", "Marka");
+        Product inside = saveProduct("Aqzb ciastka krótkie", "Marka");
+
+        mockMvc.perform(search("QZ"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", contains(startsWith.getId().toString(), laterWord.getId().toString())))
+                .andExpect(jsonPath("$.items[*].id", not(hasItem(inside.getId().toString()))));
+        mockMvc.perform(search("qzb"))
+                .andExpect(jsonPath("$.items[*].id", hasItem(inside.getId().toString())));
+    }
+
+    @Test
     void findsProductsContainingEveryWordInAnyPlace() throws Exception {
         Product product = saveProduct("Kefir naturalny butelka", "Bieluch");
         Product other = saveProduct("Kefir truskawkowy butelka", "Zott");
