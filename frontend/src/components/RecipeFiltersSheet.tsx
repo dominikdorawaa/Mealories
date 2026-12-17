@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useBottomSheet } from '../lib/bottomSheet';
 import { pluralForm, t, type MessageKey } from '../i18n';
 import { DEFAULT_FILTERS, PREP_TIME_OPTIONS, prepTimeLabel, type RecipeFilters } from '../lib/recipeFilters';
+import { macroTextClass } from '../lib/macroColors';
 
 const KCAL_MAX = 1500;
 const PROTEIN_MAX = 100;
@@ -109,7 +110,7 @@ export function RecipeFiltersSheet({ open, filters, onChange, matchCount, onAppl
 
             <SliderBlock
               icon="grain"
-              iconClass="text-macro-carbs"
+              iconClass={macroTextClass.carbs}
               label={t('recipes.filters.carbs')}
               value={filters.maxCarbs !== '' ? t('recipes.filters.upToGrams', { value: filters.maxCarbs }) : noLimit}
               ends={['0 g', t('recipes.filters.noLimit')]}

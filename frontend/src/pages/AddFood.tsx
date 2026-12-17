@@ -451,7 +451,7 @@ export function AddFood() {
                   <input
                     value={searchQuery}
                     onChange={(e) => changeSearch(e.target.value, filters)}
-                    className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${searchQuery ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface placeholder:text-on-surface-variant/80 outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow [&::-webkit-search-cancel-button]:hidden`}
+                    className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${searchQuery ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow [&::-webkit-search-cancel-button]:hidden`}
                     placeholder={t('food.searchPlaceholder')}
                     aria-label={t('food.searchPlaceholder')}
                     type="search"

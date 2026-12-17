@@ -5,7 +5,7 @@ import { macroTextClass, type MacroKey } from '../lib/macroColors';
 import { blockNumberSigns } from '../lib/formStyles';
 
 const NUMBER_INPUT_CLASS =
-  'flex-1 min-w-0 w-full bg-transparent outline-hidden text-on-surface tabular-nums caret-primary placeholder:text-on-surface-variant/50 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
+  'flex-1 min-w-0 w-full bg-transparent outline-hidden text-on-surface tabular-nums caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
 
 interface UnitInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'size'> {
   unit: string;

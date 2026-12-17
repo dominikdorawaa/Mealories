@@ -145,7 +145,7 @@ function SectionBlock(props: SectionBlockProps) {
               aria-label={t('recipeForm.sectionName', { number })}
               aria-invalid={duplicate || undefined}
               aria-describedby={duplicate ? errorId : undefined}
-              className="col-start-1 row-start-1 w-full min-w-0 p-0 bg-transparent outline-hidden caret-primary placeholder:font-medium placeholder:text-on-surface-variant/60"
+              className="col-start-1 row-start-1 w-full min-w-0 p-0 bg-transparent outline-hidden caret-primary placeholder:font-medium"
             />
           </span>
           {colon && <span aria-hidden="true" className="shrink-0">:</span>}

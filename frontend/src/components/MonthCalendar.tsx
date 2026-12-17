@@ -42,7 +42,7 @@ export function MonthCalendar({ selected, onSelect }: MonthCalendarProps) {
       </div>
       <div className="grid grid-cols-7 mb-1">
         {WEEKDAY_KEYS.map(key => (
-          <span key={key} className="text-center text-[9px] font-bold text-on-surface-variant/50 py-0.5">{t(key)}</span>
+          <span key={key} className="text-center text-[9px] font-bold text-on-surface-variant py-0.5">{t(key)}</span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-0.5">

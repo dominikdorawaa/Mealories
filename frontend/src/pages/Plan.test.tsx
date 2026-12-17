@@ -381,7 +381,7 @@ describe('Plan moving', () => {
 
     openMealMenu(container, '2026-10-12', 'lunch')
     click(/Przenieś do\.\.\./)
-    fireEvent.click(slot(container, '2026-10-13', 'breakfast').getByText('Yogurt'))
+    fireEvent.click(slot(container, '2026-10-13', 'breakfast').getByRole('button', { name: 'Yogurt' }))
     click('Przenieś')
     click('Nadpisz')
 
@@ -395,7 +395,7 @@ describe('Plan moving', () => {
 
     openMealMenu(container, '2026-10-12', 'lunch')
     click(/Przenieś do\.\.\./)
-    fireEvent.click(slot(container, '2026-10-13', 'breakfast').getByText('Yogurt'))
+    fireEvent.click(slot(container, '2026-10-13', 'breakfast').getByRole('button', { name: 'Yogurt' }))
     click('Przenieś')
     click('Nadpisz')
     await screen.findByText('Przeniesiono')
@@ -423,7 +423,7 @@ describe('Plan moving', () => {
 
     openMealMenu(container, '2026-10-12', 'lunch')
     click(/Przenieś do\.\.\./)
-    fireEvent.click(slot(container, '2026-10-12', 'lunch').getByText('Coffee'))
+    fireEvent.click(slot(container, '2026-10-12', 'lunch').getByRole('button', { name: 'Coffee' }))
 
     expect((screen.getByRole('button', { name: 'Przenieś' }) as HTMLButtonElement).disabled).toBe(true)
   })
@@ -912,6 +912,28 @@ describe('Plan meal rows', () => {
     expect(breakfast.className).toContain('sticky')
     expect(breakfast.className).toContain('left-0')
     expect(screen.getAllByRole('heading', { name: /Śniadanie/ })).toHaveLength(1)
+  })
+
+  it('opens a meal from its tile button', () => {
+    const { container } = renderPlan()
+
+    fireEvent.click(slot(container, '2026-10-12', 'lunch').getByRole('button', { name: 'Coffee' }))
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/add-food?selectDate=2026-10-12&selectType=lunch&mealId=meal-2')
+  })
+
+  it('selects the slot of a meal tile while choosing where to move', () => {
+    const { container } = renderPlan()
+
+    openMealMenu(container, '2026-10-12', 'lunch')
+    click(/Przenieś do\.\.\./)
+    const tile = slot(container, '2026-10-13', 'breakfast').getByRole('button', { name: 'Yogurt' })
+    expect(tile.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(tile)
+
+    expect(slot(container, '2026-10-13', 'breakfast').getByRole('button', { name: 'Yogurt' }).getAttribute('aria-pressed')).toBe('true')
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it('marks each meal with its own colored dot instead of an icon', () => {

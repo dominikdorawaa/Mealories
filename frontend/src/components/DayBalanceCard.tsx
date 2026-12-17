@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { formatCompactNumber } from '../lib/compactNumber';
+import { macroTextClass } from '../lib/macroColors';
 import { addConsumed, buildDaySummary, type DayConsumed, type SummaryMetricKey, type SummaryTargets } from '../lib/daySummary';
 
 interface DayBalanceCardProps {
@@ -19,9 +20,9 @@ const LABELS: Record<SummaryMetricKey, MessageKey> = {
 
 const COLORS: Record<SummaryMetricKey, { dot: string; fill: string; added: string; text: string }> = {
   kcal: { dot: 'bg-primary', fill: 'bg-primary', added: 'bg-primary/45', text: 'text-primary' },
-  protein: { dot: 'bg-macro-protein', fill: 'bg-macro-protein', added: 'bg-macro-protein/45', text: 'text-macro-protein' },
-  fat: { dot: 'bg-macro-fat', fill: 'bg-macro-fat', added: 'bg-macro-fat/45', text: 'text-macro-fat' },
-  carbs: { dot: 'bg-macro-carbs', fill: 'bg-macro-carbs', added: 'bg-macro-carbs/45', text: 'text-macro-carbs' },
+  protein: { dot: 'bg-macro-protein', fill: 'bg-macro-protein', added: 'bg-macro-protein/45', text: macroTextClass.protein },
+  fat: { dot: 'bg-macro-fat', fill: 'bg-macro-fat', added: 'bg-macro-fat/45', text: macroTextClass.fat },
+  carbs: { dot: 'bg-macro-carbs', fill: 'bg-macro-carbs', added: 'bg-macro-carbs/45', text: macroTextClass.carbs },
 };
 
 function share(value: number, max: number): number {

@@ -104,7 +104,7 @@ function SortableStep({ step, index, onNameChange, onTextChange, onRemove }: Sor
           onChange={e => onNameChange(limitStepName(e.target.value))}
           placeholder={t('recipeForm.step', { number })}
           aria-label={t('recipeForm.stepName', { number })}
-          className="w-full h-11 bg-surface-container rounded-xl pl-3 pr-11 outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary text-on-surface font-semibold text-base placeholder:font-medium placeholder:text-on-surface-variant/60"
+          className="w-full h-11 bg-surface-container rounded-xl pl-3 pr-11 outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary text-on-surface font-semibold text-base placeholder:font-medium"
         />
         <button
           type="button"
@@ -123,7 +123,7 @@ function SortableStep({ step, index, onNameChange, onTextChange, onRemove }: Sor
         onChange={e => onTextChange(e.target.value)}
         placeholder={t('recipeForm.stepTextPlaceholder')}
         aria-label={t('recipeForm.stepText', { number })}
-        className="w-full bg-surface-container rounded-2xl p-3 min-h-[76px] outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary text-on-surface text-base leading-snug transition-colors resize-none overflow-hidden [overflow-wrap:anywhere] placeholder:text-on-surface-variant/60"
+        className="w-full bg-surface-container rounded-2xl p-3 min-h-[76px] outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary text-on-surface text-base leading-snug transition-colors resize-none overflow-hidden [overflow-wrap:anywhere]"
       />
     </div>
   );

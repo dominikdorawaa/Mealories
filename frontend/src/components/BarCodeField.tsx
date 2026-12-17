@@ -33,7 +33,7 @@ export function BarCodeField({ value, onChange, existingProduct, existingProduct
           autoComplete="off"
           value={value}
           onChange={event => onChange(normalizeBarCode(event.target.value))}
-          className="w-full h-12 bg-surface-container rounded-2xl pl-4 pr-14 text-on-surface font-medium text-base tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary placeholder:text-on-surface-variant/60"
+          className="w-full h-12 bg-surface-container rounded-2xl pl-4 pr-14 text-on-surface font-medium text-base tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary"
           placeholder="5900000000000"
         />
         <button
