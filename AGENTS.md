@@ -21,3 +21,7 @@
 - Przed każdym pushem pobierz i zintegruj najnowsze zmiany z gałęzi main.
 - Nigdy nie twórz gałęzi z prefiksem codex/. Gdy nie ma ticketa, wybierz krótką nazwę opisującą zmianę.
 - Nigdy nie edytuj, nie usuwaj ani nie zmieniaj nazwy migracji, która kiedykolwiek trafiła na main. Każdą kolejną zmianę schematu lub danych wprowadzaj w nowej migracji. Przed zmianą istniejącej migracji sprawdź historię main.
+- Po zakończeniu każdej zmiany w kodzie zawsze uruchom skill deslop na swoim diffie, bez pytania o zgodę.
+- Przy większych zmianach przed PR zaproponuj skill thermo-nuclear-code-quality-review, a okresowo improve-codebase-architecture (najpierw przejrzyj jego SKILL.md, bo skanery oznaczyły go jako ryzykowny).
+- Przy zmianach we froncie i PWA proponuj skille interface-review, viewport-audit i mobile-native; przy tekstach w aplikacji better-writing. Aplikacja jest testowana na Samsungu Galaxy S23, więc sprawdzaj widok mobilny.
+- Proponuj użycie zainstalowanych skilli, gdy pasują do zadania. Jeśli użytkownik o nich zapomni, uruchom je sam tam, gdzie są tanie i bezpieczne, a przy kosztownych najpierw zapytaj.
