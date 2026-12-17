@@ -91,8 +91,8 @@ export function Plan() {
   const navigate = useNavigate();
   const { recipes, profile, profileStatus, userMeals, setUserMeals, loading: contextLoading, loadFailed, refreshMeals, getConsumedForDay, reload } = useAppData();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [activeMealMenu, setActiveMealMenu] = useState<any | null>(null);
-  const [copyModeMeal, setCopyModeMeal] = useState<any | null>(null);
+  const [activeMealMenu, setActiveMealMenu] = useState<PlanMeal | null>(null);
+  const [copyModeMeal, setCopyModeMeal] = useState<PlanMeal | null>(null);
   const [selectedCopySlots, setSelectedCopySlots] = useState<string[]>([]);
   const [mealSelectionAction, setMealSelectionAction] = useState<'copy' | 'move'>('copy');
   const [pendingTransfer, setPendingTransfer] = useState<PendingTransfer | null>(null);
@@ -100,7 +100,6 @@ export function Plan() {
   const [snackbar, setSnackbar] = useState<Snackbar | null>(null);
   const transferInFlight = useRef(false);
 
-  // Stany dla dni
   const [activeDayMenu, setActiveDayMenu] = useState<string | null>(null);
   const [dayToDelete, setDayToDelete] = useState<string | null>(null);
   const [copyModeDay, setCopyModeDay] = useState<string | null>(null);
@@ -694,14 +693,12 @@ export function Plan() {
         )}
       </main>
 
-      {/* Wybór przepisu przeniesiony do zakładki /recipes */}
-
       <BottomNav />
 
       {activeDayMenu && (
         <PlanActionSheet
-          label="Zarządzaj całym dniem"
-          title="Zarządzaj całym dniem"
+          label={t('plan.day.manage')}
+          title={t('plan.day.manage')}
           meta={<span className="truncate">{formatLocalizedDayWithDate(activeDayMenu, t('recipeDetails.locale'), { yesterday: t('planTarget.yesterday'), today: t('planTarget.today'), tomorrow: t('planTarget.tomorrow') })} · <span className="font-semibold text-primary tabular-nums">{formatCompactNumber(getConsumedForDay(activeDayMenu).kcal)} kcal</span></span>}
           leading={<PlanSheetDayBadge day={parseIsoDate(activeDayMenu)?.getDate() ?? 0} weekday={formatShortWeekday(activeDayMenu, t('recipeDetails.locale'))} isToday={activeDayMenu === todayIsoDate()} />}
           onClose={() => setActiveDayMenu(null)}
@@ -716,7 +713,6 @@ export function Plan() {
         </PlanActionSheet>
       )}
 
-      {/* Tryb masowego kopiowania DNIA - Pływający pasek akcji */}
       {copyModeDay && (() => {
         const copyDay = days.find(d => d.date === copyModeDay);
         return (
@@ -728,7 +724,7 @@ export function Plan() {
               </div>
               <div className="flex flex-col truncate w-full">
                 <span className="font-bold text-xs text-on-surface truncate pr-2">{t('plan.day.copying')}</span>
-                <span className="text-[10px] text-on-surface-variant font-medium truncate">Szablon: {copyDay ? formatDayWithMonthName(copyDay.name, copyDay.date) : ''}</span>
+                <span className="text-[10px] text-on-surface-variant font-medium truncate">{t('plan.day.template', { day: copyDay ? formatDayWithMonthName(copyDay.name, copyDay.date) : '' })}</span>
               </div>
             </div>
 
@@ -749,7 +745,7 @@ export function Plan() {
       })()}
 
       {activeMealMenu && (() => {
-        const meal: PlanMeal = activeMealMenu;
+        const meal = activeMealMenu;
         const mealTypes = profileMealTypes(profile);
         const mealIndex = mealTypes.filter(type => type.visible).findIndex(type => type.id === meal.meal_type);
         const color = mealColor(mealIndex);
@@ -759,7 +755,7 @@ export function Plan() {
         const product = recipeId ? null : resolveMealProduct(meal, userMeals);
         return (
           <PlanActionSheet
-            label="Zarządzaj posiłkiem"
+            label={t('plan.meal.manage')}
             title={mealTitle(meal)}
             meta={(
               <>
@@ -773,7 +769,7 @@ export function Plan() {
             <PlanActionGroup>
               <PlanAction
                 icon="edit"
-                label="Edytuj posiłek"
+                label={t('plan.meal.edit')}
                 onClick={() => {
                   const rid = recipeId;
                   const pid = entityId(meal.product);
@@ -794,13 +790,12 @@ export function Plan() {
               <PlanAction icon="drive_file_move" label={t('plan.meal.moveTo')} onClick={() => { setCopyModeMeal(meal); setMealSelectionAction('move'); setSelectedCopySlots([]); setActiveMealMenu(null); }} />
             </PlanActionGroup>
             <PlanActionGroup>
-              <PlanAction icon="delete" label="Usuń posiłek" onClick={() => handleDeleteMeal(meal)} danger />
+              <PlanAction icon="delete" label={t('plan.meal.delete')} onClick={() => handleDeleteMeal(meal)} danger />
             </PlanActionGroup>
           </PlanActionSheet>
         );
       })()}
 
-      {/* Tryb masowego kopiowania - Pływający pasek akcji */}
       {copyModeMeal && (() => {
         const rid = entityId(copyModeMeal.recipe);
         const copyRecipe = recipes.find(r => r.id === rid);
@@ -814,7 +809,7 @@ export function Plan() {
                 <div className="w-10 h-10 rounded-full overflow-hidden shadow-xs shrink-0">
                   <RecipeCoverImage
                     image={recipeCoverImage(copyRecipe)}
-                    alt="Kopiowany posiłek"
+                    alt={t('plan.meal.copiedImage')}
                     className="w-full h-full"
                     imgClassName="w-full h-full object-cover"
                   />

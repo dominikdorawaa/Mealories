@@ -13,8 +13,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || (
 const LEGACY_TOKEN_KEY = 'mp_auth_token';
 const USER_KEY = 'mp_auth_user';
 
-// Typy 
-
 export type UserRole = 'USER' | 'ADMIN';
 
 export interface AuthUser {
@@ -127,8 +125,6 @@ export class ApiError extends Error {
   }
 }
 
-// HTTP helper 
-
 let longPendingRequestsCount = 0;
 
 async function request<T>(
@@ -155,7 +151,7 @@ async function request<T>(
     if (longPendingRequestsCount === 1) {
       window.dispatchEvent(new CustomEvent('backend-loading', { detail: { isLoading: true } }));
     }
-  }, 10000); // 10 sekund - próg powiadomienia o ładowaniu
+  }, 10000);
 
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -182,7 +178,6 @@ async function request<T>(
       throw new ApiError(message, res.status, errorBody);
     }
 
-    // 204 No Content
     if (res.status === 204) return undefined as T;
 
     const text = await res.text();
@@ -197,8 +192,6 @@ async function request<T>(
     }
   }
 }
-
-// Auth API 
 
 export const api = {
   auth: {
@@ -224,7 +217,6 @@ export const api = {
     },
   },
 
-  // ─── Profile API ─────────────────────────────────────────────────────────────
   profile: {
     async get(): Promise<any> {
       return request<any>('GET', '/api/profile');
@@ -243,7 +235,6 @@ export const api = {
     }
   },
 
-  // ─── Products API ────────────────────────────────────────────────────────────
   products: {
     async search({ query, page, size, filters }: ProductSearchParams): Promise<ProductSearchPage> {
       const params = new URLSearchParams({ q: query.trim(), page: String(page), size: String(size) });
@@ -297,7 +288,6 @@ export const api = {
     }
   },
 
-  // ─── Recipes API ─────────────────────────────────────────────────────────────
   recipes: {
     async getAll(): Promise<any[]> {
       return request<any[]>('GET', '/api/recipes');
@@ -378,7 +368,6 @@ export const api = {
     }
   },
 
-  // ─── Meals API ───────────────────────────────────────────────────────────────
   meals: {
     async getRange(from: string, to: string): Promise<any[]> {
       return request<any[]>('GET', `/api/meals?${new URLSearchParams({ from, to })}`);
@@ -400,7 +389,6 @@ export const api = {
     }
   },
 
-  // ─── Shopping List API ───────────────────────────────────────────────────────
   shoppingList: {
     async getItems(): Promise<any[]> {
       return request<any[]>('GET', '/api/shopping-list');
@@ -434,7 +422,6 @@ export const api = {
     }
   },
 
-  // Generyczne metody 
   get<T>(path: string): Promise<T> {
     return request<T>('GET', path);
   },
