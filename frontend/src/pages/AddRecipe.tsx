@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppData } from '../lib/AppDataContext';
-import { api, ApiError, type Product, type RecipeSummary } from '../lib/apiClient';
+import { api, ApiError } from '../lib/apiClient';
+import type { Product, RecipeSummary } from '../lib/apiTypes';
 import { useBarcodeLookup } from '../lib/useBarcodeLookup';
 import { missingProductMessage } from '../lib/barcodeLookup';
 import {
@@ -143,7 +144,7 @@ export default function AddRecipe() {
   const [portions, setPortions] = useState(initial.portions);
   const [images, setImages] = useState<RecipeImage[]>(initial.images);
 
-  const [baseMacros, setBaseMacros] = useState({ kcal: 0, p: 0, f: 0, c: 0 });
+  const [baseMacros, setBaseMacros] = useState<Record<'kcal' | 'p' | 'f' | 'c', number | null>>({ kcal: 0, p: 0, f: 0, c: 0 });
 
   const [initialList] = useState(() => sectionsFromIngredients(initial.ingredients));
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(initialList.ingredients);

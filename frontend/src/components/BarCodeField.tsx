@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '../i18n';
-import type { Product } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import { normalizeBarCode } from '../lib/barcodeLookup';
 import { productDisplayName } from '../lib/productName';
 import { LazyBarcodeScanner } from './LazyBarcodeScanner';

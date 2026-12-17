@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
-import { type AuthUser, type RecipeSummary, ApiError, api } from './apiClient';
-import type { ApiShoppingRecipe } from './apiTypes';
+import { type AuthUser, ApiError, api } from './apiClient';
+import type { ApiShoppingRecipe, RecipeSummary } from './apiTypes';
 import { resolveMealProduct } from './mealProducts';
 import { profileMealTypes } from './mealTypes';
 import { sortRecipes } from './recipeFilters';

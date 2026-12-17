@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState, useMemo } from 'react';
 import { useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, type Product } from '../lib/apiClient';
-import type { ApiMeal } from '../lib/apiTypes';
+import { api } from '../lib/apiClient';
+import type { ApiMeal, Product } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';

@@ -1,4 +1,4 @@
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 
 type SavedProduct = Omit<Partial<Product>, 'kcal'> & { kcal?: number | null };
 

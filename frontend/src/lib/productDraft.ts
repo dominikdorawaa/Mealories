@@ -1,4 +1,4 @@
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 import type { NewProductDraft } from '../components/NewProductSheet';
 
 export function draftFromProduct(product: Product): NewProductDraft {

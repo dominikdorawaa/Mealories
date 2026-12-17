@@ -5,7 +5,11 @@ import type { RecipeStep } from './recipeSteps';
 
 export type EntityId = { id: string };
 
-export interface Product {
+export type ProductStatus = 'VERIFIED' | 'PENDING' | 'REJECTED';
+
+export type ProductSource = 'OPEN_FOOD_FACTS' | 'USER' | 'BASIC';
+
+export type Product = {
   id: string;
   name: string;
   brand?: string | null;
@@ -22,15 +26,16 @@ export interface Product {
   measures?: ProductMeasure[] | null;
   generic_measures?: ProductMeasure[] | null;
   bar_code?: string | null;
-  status?: string;
-  source?: string;
+  status?: ProductStatus;
+  source?: ProductSource;
   created_by?: string | null;
   deleted?: boolean;
-}
+  created_at?: string | null;
+};
 
 export type ApiProduct = Product;
 
-export interface RecipeSummary {
+export type RecipeSummary = {
   id: string;
   name: string;
   images?: RecipeImageInput[] | null;
@@ -44,21 +49,21 @@ export interface RecipeSummary {
   status?: string;
   own?: boolean;
   saved?: boolean;
-}
+};
 
-export interface ProductSearchPage {
+export type ProductSearchPage = {
   items: Product[];
   page: number;
   size: number;
   has_next: boolean;
-}
+};
 
 export type ApiRecipeIngredient = {
   id?: string;
   name: string;
   amount: number;
   unit: string;
-  product?: Product | null;
+  product?: ApiProduct | null;
   section?: string | null;
 };
 
@@ -66,12 +71,12 @@ export type ApiRecipe = {
   id: string;
   name: string;
   images: RecipeImage[];
-  kcal: number;
-  protein: number;
-  fat: number;
-  carbs: number;
+  kcal: number | null;
+  protein: number | null;
+  fat: number | null;
+  carbs: number | null;
   prep_time: number | null;
-  portions: number;
+  portions: number | null;
   oven_temperature: number | null;
   oven_time: number | null;
   oven_mode: OvenMode | null;
@@ -95,7 +100,7 @@ export type ApiMeal = {
   meal_date: string;
   meal_type: string;
   recipe: ApiRecipe | null;
-  product: Product | null;
+  product: ApiProduct | null;
   portions_consumed: number | null;
   measure_code: string | null;
   measure_amount: number | null;
@@ -123,8 +128,8 @@ export type ApiMealInput = {
 };
 
 export type ApiRecentMeal = {
-  created_at: string;
-  product: Product | null;
+  created_at: string | null;
+  product: ApiProduct | null;
   recipe: EntityId | null;
 };
 
@@ -183,7 +188,7 @@ export type ApiShoppingItemInput = {
 export type ApiShoppingRecipe = {
   id: string;
   recipe: ApiRecipe;
-  portions: number;
+  portions: number | null;
   created_at: string | null;
 };
 

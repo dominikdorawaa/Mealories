@@ -295,7 +295,8 @@ export function RecipeDetails() {
     );
   }
 
-  const currentMacros = scaleMacros(recipe, nutritionPortions);
+  const recipeMacros = { kcal: recipe.kcal ?? 0, protein: recipe.protein ?? 0, fat: recipe.fat ?? 0, carbs: recipe.carbs ?? 0 };
+  const currentMacros = scaleMacros(recipeMacros, nutritionPortions);
   const planMode = Boolean(selectDate && selectType);
   const isOwn = recipe.own !== false;
   const steps = stepsOfRecipe(recipe);
@@ -392,7 +393,7 @@ export function RecipeDetails() {
               { value: GRAMS_MEASURE, label: t('recipeDetails.gramsInput') },
             ]}
             note={inputType === 'grams' ? undefined : `${formatCompactNumber(consumedGrams)} g`}
-            kcal={recipe.kcal * consumedPortions}
+            kcal={recipeMacros.kcal * consumedPortions}
             onChange={onAmountChange}
             onUnitChange={onUnitChange}
           />
@@ -405,14 +406,14 @@ export function RecipeDetails() {
                   key={multiplier}
                   type="button"
                   aria-pressed={selected}
-                  aria-label={`${formatCompactNumber(recipe.kcal * multiplier)} kcal, ${formatCompactNumber(gramsPerPortion * multiplier)} g`}
+                  aria-label={`${formatCompactNumber(recipeMacros.kcal * multiplier)} kcal, ${formatCompactNumber(gramsPerPortion * multiplier)} g`}
                   onClick={() => {
                     setInputType('quick-pick');
                     setQuickPickPortions(multiplier);
                   }}
                   className={`shrink-0 h-10 px-3.5 rounded-full inline-flex items-baseline gap-1.5 leading-10 whitespace-nowrap active:scale-95 transition-transform ${selected ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface'}`}
                 >
-                  <span className="font-headline font-extrabold text-[15px] tabular-nums">{formatCompactNumber(recipe.kcal * multiplier)} kcal</span>
+                  <span className="font-headline font-extrabold text-[15px] tabular-nums">{formatCompactNumber(recipeMacros.kcal * multiplier)} kcal</span>
                   <span className={`text-[12.5px] tabular-nums ${selected ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{formatCompactNumber(gramsPerPortion * multiplier)} g</span>
                 </button>
               );
@@ -425,7 +426,7 @@ export function RecipeDetails() {
             title={t('recipeDetails.nutritionTitle')}
             subtitle={amountLabel}
             values={currentMacros}
-            macroSplit={recipe}
+            macroSplit={recipeMacros}
             tableColumns={[{
               label: t('nutrients.recipePortion'),
               values: { kcal: recipe.kcal, protein: recipe.protein, fat: recipe.fat, carbs: recipe.carbs, ...extraNutrients.values },
@@ -539,7 +540,7 @@ export function RecipeDetails() {
                 dayWithoutItem={getConsumedForDay(activeDate, mealId)}
                 item={currentMacros}
                 targets={profile}
-                previousItem={mealId && savedPortions !== null ? scaleMacros(recipe, savedPortions) : null}
+                previousItem={mealId && savedPortions !== null ? scaleMacros(recipeMacros, savedPortions) : null}
               />
             ) : (
               <MealDayNotice date={activeDate} className="w-full h-[70px]" />
@@ -659,7 +660,7 @@ export function RecipeDetails() {
         <PlanActionSheet
           label={t('recipeDetails.menuTitle')}
           title={recipe.name}
-          meta={<span className="truncate">{`${formatCompactNumber(recipe.kcal)} kcal · ${t('recipeDetails.recipeFor', { portions: portionsAccusative(basePortions) })}`}</span>}
+          meta={<span className="truncate">{`${formatCompactNumber(recipeMacros.kcal)} kcal · ${t('recipeDetails.recipeFor', { portions: portionsAccusative(basePortions) })}`}</span>}
           leading={thumb}
           onClose={() => setShowMenu(false)}
         >

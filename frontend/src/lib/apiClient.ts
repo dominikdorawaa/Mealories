@@ -19,8 +19,6 @@ import type {
   RecipeSummary,
 } from './apiTypes';
 
-export type { Product, ProductSearchPage, RecipeSummary } from './apiTypes';
-
 const API_BASE_URL = import.meta.env.VITE_API_URL || (
   import.meta.env.MODE === 'development'
     ? 'http://localhost:8080'

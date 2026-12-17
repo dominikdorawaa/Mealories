@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type Product, type ProductSearchFilters } from './apiClient';
+import { api, type ProductSearchFilters } from './apiClient';
+import type { Product } from './apiTypes';
 
 export const PRODUCT_SEARCH_DEBOUNCE_MS = 300;
 export const PRODUCT_SEARCH_PAGE_SIZE = 20;
