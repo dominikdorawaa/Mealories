@@ -25,6 +25,8 @@ The frontend needs Node 24. In `frontend` run `npm install` and `npm run dev`. I
 
 Backend tests use Testcontainers, so Docker must be running.
 
+`npm run test:e2e` in `frontend` checks in a real Chromium that key screens do not overflow or cut text at phone and desktop widths. It needs no backend or sign-in: the API and Clerk are mocked. Run `npx playwright install chromium` once before the first run.
+
 ## Database migrations
 
 Flyway manages the schema. Migrations live in `backend/src/main/resources/db/migration` and run when the backend starts. Every schema change is a new file with the next number (for example `V2__add_recipe_category.sql`) plus the matching entity change. Never edit a migration that has already reached `main`.
