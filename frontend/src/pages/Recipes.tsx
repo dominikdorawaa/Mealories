@@ -34,6 +34,7 @@ import {
   type RecipeSort,
 } from '../lib/recipeFilters';
 import { pluralForm, t, type MessageKey } from '../i18n';
+import { macroTextClass } from '../lib/macroColors';
 
 type RecipesView = 'list' | 'grid';
 
@@ -101,9 +102,9 @@ function RecipeRow({ recipe, saved, detail, onOpen, onToggleSaved }: {
             <span className="text-[11px] font-bold text-on-surface-variant">{detail}</span>
           ) : (
             <span className="flex gap-2 text-[11px] font-semibold tabular-nums">
-              <span className="text-macro-protein">{t('plan.summary.proteinShort')} <b>{roundedAmount(recipe.protein)}</b></span>
-              <span className="text-macro-fat-text">{t('plan.summary.fatShort')} <b>{roundedAmount(recipe.fat)}</b></span>
-              <span className="text-macro-carbs-text">{t('plan.summary.carbsShort')} <b>{roundedAmount(recipe.carbs)}</b></span>
+              <span className={macroTextClass.protein}>{t('plan.summary.proteinShort')} <b>{roundedAmount(recipe.protein)}</b></span>
+              <span className={macroTextClass.fat}>{t('plan.summary.fatShort')} <b>{roundedAmount(recipe.fat)}</b></span>
+              <span className={macroTextClass.carbs}>{t('plan.summary.carbsShort')} <b>{roundedAmount(recipe.carbs)}</b></span>
             </span>
           )}
         </span>
@@ -372,7 +373,7 @@ export function Recipes() {
               onChange={event => setSearch(event.target.value)}
               placeholder={t('recipes.searchPlaceholder')}
               aria-label={t('recipes.searchPlaceholder')}
-              className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${search ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface placeholder:text-on-surface-variant/80 outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow`}
+              className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${search ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow`}
             />
             {search && (
               <button
