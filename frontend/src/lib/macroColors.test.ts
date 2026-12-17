@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { macroFillClass, macroRingBackground } from './macroColors'
+import { macroFillClass, macroRingBackground, macroTextClass } from './macroColors'
 
 describe('macroColors', () => {
   it('fills the ring with the macro color up to the given percent on a neutral track', () => {
@@ -8,5 +8,9 @@ describe('macroColors', () => {
 
   it('gives every macro its own fill class', () => {
     expect(macroFillClass).toEqual({ protein: 'bg-macro-protein', fat: 'bg-macro-fat', carbs: 'bg-macro-carbs' })
+  })
+
+  it('uses darker text colors for macros whose fill color is too light to read', () => {
+    expect(macroTextClass).toEqual({ protein: 'text-macro-protein', fat: 'text-macro-fat-text', carbs: 'text-macro-carbs-text' })
   })
 })

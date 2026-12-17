@@ -20,8 +20,8 @@ const LABELS: Record<SummaryMetricKey, MessageKey> = {
 const COLORS: Record<SummaryMetricKey, { dot: string; fill: string; added: string; text: string }> = {
   kcal: { dot: 'bg-primary', fill: 'bg-primary', added: 'bg-primary/45', text: 'text-primary' },
   protein: { dot: 'bg-macro-protein', fill: 'bg-macro-protein', added: 'bg-macro-protein/45', text: 'text-macro-protein' },
-  fat: { dot: 'bg-macro-fat', fill: 'bg-macro-fat', added: 'bg-macro-fat/45', text: 'text-macro-fat' },
-  carbs: { dot: 'bg-macro-carbs', fill: 'bg-macro-carbs', added: 'bg-macro-carbs/45', text: 'text-macro-carbs' },
+  fat: { dot: 'bg-macro-fat', fill: 'bg-macro-fat', added: 'bg-macro-fat/45', text: 'text-macro-fat-text' },
+  carbs: { dot: 'bg-macro-carbs', fill: 'bg-macro-carbs', added: 'bg-macro-carbs/45', text: 'text-macro-carbs-text' },
 };
 
 function share(value: number, max: number): number {

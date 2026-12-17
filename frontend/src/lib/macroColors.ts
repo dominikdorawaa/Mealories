@@ -8,8 +8,8 @@ export const macroFillClass: Record<MacroKey, string> = {
 
 export const macroTextClass: Record<MacroKey, string> = {
   protein: 'text-macro-protein',
-  fat: 'text-macro-fat',
-  carbs: 'text-macro-carbs',
+  fat: 'text-macro-fat-text',
+  carbs: 'text-macro-carbs-text',
 };
 
 export const macroRingBackground = (macro: MacroKey, percent: number) =>

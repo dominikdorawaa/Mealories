@@ -510,8 +510,8 @@ export function RecipeDetails() {
                             <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] tabular-nums leading-tight">
                               <span data-testid="ingredient-kcal" className="text-primary"><b className="font-bold">{formatCompactNumber(nutrition.kcal)}</b> kcal</span>
                               <span className="text-macro-protein">{t('plan.summary.proteinShort')} <b className="font-bold">{formatCompactNumber(nutrition.protein, 1)}</b></span>
-                              <span className="text-macro-fat">{t('plan.summary.fatShort')} <b className="font-bold">{formatCompactNumber(nutrition.fat, 1)}</b></span>
-                              <span className="text-macro-carbs">{t('plan.summary.carbsShort')} <b className="font-bold">{formatCompactNumber(nutrition.carbs, 1)}</b></span>
+                              <span className="text-macro-fat-text">{t('plan.summary.fatShort')} <b className="font-bold">{formatCompactNumber(nutrition.fat, 1)}</b></span>
+                              <span className="text-macro-carbs-text">{t('plan.summary.carbsShort')} <b className="font-bold">{formatCompactNumber(nutrition.carbs, 1)}</b></span>
                             </span>
                           ) : (
                             <span className="text-[12.5px] italic text-on-surface-variant">{t('nutrients.noData')}</span>

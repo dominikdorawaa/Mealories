@@ -914,7 +914,16 @@ function RecipeCard({ title, kcal, imgSrc, recipeImage = null, isRecipe, onMenuC
   };
 
   return (
-    <div onClick={isCopyMode ? onMenuClick : onClick} className={`w-full flex flex-col gap-1.5 group relative transition-all duration-300 ${isCopyMode || onClick ? 'cursor-pointer' : ''}`}>
+    <div className="w-full flex flex-col gap-1.5 group relative transition-all duration-300">
+      {(isCopyMode || onClick) && (
+        <button
+          type="button"
+          aria-label={title}
+          aria-pressed={isCopyMode ? !!isSelected : undefined}
+          onClick={isCopyMode ? onMenuClick : onClick}
+          className="absolute inset-0 z-[1] rounded-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
+        />
+      )}
       <div className={`aspect-square w-full rounded-2xl overflow-hidden bg-surface-container-lowest relative shadow-xs border transition-all ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface border-transparent' : 'border-outline-variant/10'}`}>
         {renderImage()}
         <span data-testid="plan-card-kcal" className="absolute left-1 bottom-1 max-w-[calc(100%-8px)] truncate inline-flex items-baseline gap-[2px] rounded-[5px] bg-black/60 backdrop-blur-md px-[5px] py-[3px] leading-none text-white tabular-nums">

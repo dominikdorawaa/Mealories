@@ -273,8 +273,8 @@ describe('RecipeDetails loading', () => {
     const [banana, honey] = screen.getAllByTestId('recipe-ingredient');
     expect(within(banana).getByTestId('ingredient-kcal').textContent).toBe('356 kcal');
     expect(within(banana).getByText('4.4').parentElement?.className).toContain('text-macro-protein');
-    expect(within(banana).getByText('1.2').parentElement?.className).toContain('text-macro-fat');
-    expect(within(banana).getByText('92').parentElement?.className).toContain('text-macro-carbs');
+    expect(within(banana).getByText('1.2').parentElement?.className).toContain('text-macro-fat-text');
+    expect(within(banana).getByText('92').parentElement?.className).toContain('text-macro-carbs-text');
     expect(within(honey).getByText(t('nutrients.noData'))).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: t('recipeDetails.morePortions') }));

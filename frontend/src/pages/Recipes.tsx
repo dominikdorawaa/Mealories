@@ -102,8 +102,8 @@ function RecipeRow({ recipe, saved, detail, onOpen, onToggleSaved }: {
           ) : (
             <span className="flex gap-2 text-[11px] font-semibold tabular-nums">
               <span className="text-macro-protein">{t('plan.summary.proteinShort')} <b>{roundedAmount(recipe.protein)}</b></span>
-              <span className="text-macro-fat">{t('plan.summary.fatShort')} <b>{roundedAmount(recipe.fat)}</b></span>
-              <span className="text-macro-carbs">{t('plan.summary.carbsShort')} <b>{roundedAmount(recipe.carbs)}</b></span>
+              <span className="text-macro-fat-text">{t('plan.summary.fatShort')} <b>{roundedAmount(recipe.fat)}</b></span>
+              <span className="text-macro-carbs-text">{t('plan.summary.carbsShort')} <b>{roundedAmount(recipe.carbs)}</b></span>
             </span>
           )}
         </span>

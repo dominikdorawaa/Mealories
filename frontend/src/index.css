@@ -61,6 +61,8 @@
   --color-macro-protein: rgb(79 70 229);
   --color-macro-fat: rgb(245 158 11);
   --color-macro-carbs: rgb(16 185 129);
+  --color-macro-fat-text: rgb(146 84 0);
+  --color-macro-carbs-text: rgb(4 110 80);
   --color-saved: rgb(225 29 72);
   --color-today: rgb(0 52 43);
   --color-on-today: rgb(255 255 255);
@@ -70,6 +72,17 @@
   --font-body: "Inter Variable", sans-serif;
 
   --shadow-ambient: 0 0 24px -4px var(--ambient-shadow-color);
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-slide-up: slide-up 260ms cubic-bezier(0.2, 0, 0, 1);
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+  }
+
+  @keyframes slide-up {
+    from { transform: translateY(100%); }
+  }
 }
 
 @layer base {
@@ -89,7 +102,7 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: #9ca3af;
+    color: color-mix(in srgb, var(--color-on-surface-variant) 80%, transparent);
   }
 
   button:not(:disabled),
@@ -135,6 +148,8 @@
     --color-macro-protein: rgb(129 140 248);
     --color-macro-fat: rgb(251 191 36);
     --color-macro-carbs: rgb(52 211 153);
+    --color-macro-fat-text: rgb(251 191 36);
+    --color-macro-carbs-text: rgb(52 211 153);
     --color-saved: rgb(251 113 133);
     --color-today: rgb(159 212 154);
     --color-on-today: rgb(13 58 20);
@@ -262,7 +277,9 @@ html[data-tab-slide='backward']::view-transition-new(root) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .undo-countdown {
+  .undo-countdown,
+  .animate-fade-in,
+  .animate-slide-up {
     animation: none;
   }
 }

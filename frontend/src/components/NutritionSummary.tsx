@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { formatCompactNumber } from '../lib/compactNumber';
 import { KCAL_HERO_SIZES, RING_VALUE_SIZES, fitTextClass } from '../lib/fitText';
-import { macroRingBackground, type MacroKey } from '../lib/macroColors';
+import { macroRingBackground, macroTextClass, type MacroKey } from '../lib/macroColors';
 import { macroEnergyPercents, type MacroGrams, type MacroValues } from '../lib/macros';
 import { NUTRITION_TABLE_FACTS, type NutritionFact } from '../lib/nutrients';
 import { NutritionFactsTable, type NutritionFactsColumn } from './NutritionFactsTable';
@@ -26,12 +26,6 @@ const MACRO_LABELS: Record<MacroKey, MessageKey> = {
   carbs: 'nutrients.summary.carbs',
 };
 
-const MACRO_TEXT: Record<MacroKey, string> = {
-  protein: 'text-macro-protein',
-  fat: 'text-macro-fat',
-  carbs: 'text-macro-carbs',
-};
-
 const CIRCLE_SIZE = 'w-16 h-16 min-[360px]:w-[68px] min-[360px]:h-[68px]';
 const CAPTION_CLASS = 'text-[13px] font-bold leading-none';
 
@@ -49,7 +43,7 @@ function MacroRing({ macro, grams, percent }: { macro: MacroKey; grams: number; 
           <span data-testid={`${macro}-value`} className={`font-headline font-extrabold tabular-nums ${fitTextClass(label, RING_VALUE_SIZES, 4)} text-on-surface leading-none text-center px-1 break-words`}>{label}</span>
         </span>
       </span>
-      <span className={`${CAPTION_CLASS} ${MACRO_TEXT[macro]}`}>{t(MACRO_LABELS[macro])}</span>
+      <span className={`${CAPTION_CLASS} ${macroTextClass[macro]}`}>{t(MACRO_LABELS[macro])}</span>
     </span>
   );
 }

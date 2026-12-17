@@ -85,7 +85,7 @@ describe('BottomNav', () => {
     expect(tab('Przepisy').getAttribute('aria-current')).toBe('page')
     expect(tab('Przepisy').className).toContain('bg-primary/10')
     expect(tab('Plan').getAttribute('aria-current')).toBeNull()
-    expect(tab('Plan').className).toContain('text-primary/50')
+    expect(tab('Plan').className).toContain('text-on-surface-variant')
   })
 
   it('returns to the plan when going back from another tab', () => {
