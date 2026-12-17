@@ -359,7 +359,7 @@ export function Recipes() {
   ));
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-bottom-nav">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-bottom-nav">
       <div className="sticky top-0 z-40 bg-surface pt-safe">
         <div className="flex items-center gap-2 px-4 pt-3 pb-1 max-w-2xl mx-auto">
           <div className="relative flex-1">
@@ -372,7 +372,7 @@ export function Recipes() {
               onChange={event => setSearch(event.target.value)}
               placeholder={t('recipes.searchPlaceholder')}
               aria-label={t('recipes.searchPlaceholder')}
-              className="w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 pr-10 text-sm font-medium text-on-surface placeholder:text-on-surface-variant/80 outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow"
+              className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${search ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface placeholder:text-on-surface-variant/80 outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow`}
             />
             {search && (
               <button

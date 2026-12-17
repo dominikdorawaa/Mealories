@@ -133,7 +133,7 @@ export default function ImportRecipe() {
           <button onClick={() => navigate(-1)} aria-label={t('recipe.close')} className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:bg-surface-container-high transition-colors">
             <span aria-hidden="true" className="material-symbols-outlined">close</span>
           </button>
-          <h1 className="flex-1 min-w-0 truncate font-headline font-extrabold text-[22px] tracking-tight text-on-surface">{t('recipeImport.title')}</h1>
+          <h1 className="flex-1 min-w-0 font-headline font-extrabold text-[22px] leading-tight tracking-tight text-on-surface">{t('recipeImport.title')}</h1>
           {quota && <ImportQuotaLabel quota={quota} />}
         </div>
       </header>

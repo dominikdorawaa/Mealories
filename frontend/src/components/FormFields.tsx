@@ -29,7 +29,7 @@ export function UnitInput({ unit, value, max, decimals, size = 'regular', tone =
         value={value}
         onKeyDown={blockNumberSigns}
         onChange={event => acceptsLimitedNumber(event.target.value, max, decimals) && onValueChange(event.target.value)}
-        className={`${NUMBER_INPUT_CLASS} ${large ? 'font-headline font-extrabold text-xl' : 'font-semibold text-[15px]'}`}
+        className={`${NUMBER_INPUT_CLASS} ${large ? 'font-headline font-extrabold text-xl' : 'font-semibold text-base'}`}
       />
       <span aria-hidden="true" className="shrink-0 text-[13px] font-semibold text-on-surface-variant">{unit}</span>
     </div>

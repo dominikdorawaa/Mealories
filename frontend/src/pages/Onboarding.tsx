@@ -355,7 +355,7 @@ export function Onboarding() {
   const current = content[step];
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen">
+    <div className="bg-surface font-body text-on-surface min-h-dvh">
       <header className="pt-safe">
         <div className="h-16 max-w-xl mx-auto px-3 flex items-center gap-2">
           {step === 'goal' ? (

@@ -22,7 +22,7 @@ interface AmountFieldProps {
 
 export function AmountField({ label, value, max, unit, unitLabel, units, note, kcal, onChange, onUnitChange }: AmountFieldProps) {
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-surface-container-high p-1.5 pr-4 min-w-0">
+    <div data-testid="amount-field" className="flex items-center gap-1.5 min-[360px]:gap-2 rounded-2xl bg-surface-container-high p-1.5 pr-3 min-[360px]:pr-4 min-w-0">
       <input
         {...numberFieldProps(max, AMOUNT_DECIMALS)}
         aria-label={label}
@@ -31,20 +31,20 @@ export function AmountField({ label, value, max, unit, unitLabel, units, note, k
           if (!acceptsLimitedNumber(event.target.value, max)) return;
           onChange(event.target.value === '' ? '' : Number(event.target.value));
         }}
-        className="w-[72px] h-11 shrink-0 rounded-xl bg-surface ring-[1.5px] ring-inset ring-primary text-on-surface font-bold text-base text-center outline-hidden [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        className="w-16 min-[360px]:w-[72px] h-11 shrink-0 rounded-xl bg-surface ring-[1.5px] ring-inset ring-primary text-on-surface font-bold text-base text-center outline-hidden [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
       />
       {units.length > 1 ? (
-        <label className="relative h-11 shrink min-w-0 flex items-center rounded-xl bg-surface-container-highest pl-3 pr-8 text-[14.5px] font-semibold text-on-surface">
+        <label className="relative h-11 shrink min-w-0 flex items-center rounded-xl bg-surface-container-highest pl-2.5 pr-7 min-[360px]:pl-3 min-[360px]:pr-8 text-[14.5px] font-semibold text-on-surface">
           <span aria-hidden="true" className="truncate">{unitLabel}</span>
           <select
             aria-label={t('amount.unit')}
             value={unit}
             onChange={event => onUnitChange(event.target.value)}
-            className="absolute inset-0 w-full opacity-0 cursor-pointer"
+            className="absolute inset-0 w-full text-base opacity-0 cursor-pointer"
           >
             {units.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
-          <span aria-hidden="true" className="material-symbols-outlined absolute right-2 text-[18px] text-on-surface-variant">expand_more</span>
+          <span aria-hidden="true" className="material-symbols-outlined absolute right-1.5 min-[360px]:right-2 text-[18px] text-on-surface-variant">expand_more</span>
         </label>
       ) : (
         <span className="px-1 text-[14.5px] font-semibold text-on-surface-variant whitespace-nowrap">{unitLabel}</span>

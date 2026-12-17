@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockApi } from './mockApi';
+
+const VIEWPORT_HEIGHT = 844;
+const NARROW_PHONE_WIDTHS = [320, 340, 390];
+const PHONE_WIDTHS = [320, 360];
+const DESKTOP_WIDTHS = [1280, 1920];
+const CONTENT_MAX_WIDTH = 600;
+
+function cutAmountField() {
+  const field = document.querySelector('[data-testid="amount-field"]');
+  if (!field) throw new Error('amount field not found');
+  return [...field.querySelectorAll<HTMLElement>('*')]
+    .filter(el => el.children.length === 0 && el.scrollWidth > el.clientWidth)
+    .map(el => `cut: ${el.textContent}`);
+}
+
+function cutTitle() {
+  const title = document.querySelector('h1');
+  if (!title) throw new Error('title not found');
+  return title.scrollWidth > title.clientWidth ? [`cut: ${title.textContent}`] : [];
+}
+
+function cutSearchPlaceholder() {
+  const input = document.querySelector<HTMLInputElement>('input[enterkeyhint="search"]');
+  if (!input) throw new Error('search not found');
+  input.value = input.placeholder;
+  const cut = input.scrollWidth > input.clientWidth;
+  input.value = '';
+  return cut ? [`cut: ${input.placeholder}`] : [];
+}
+
+function splitAmounts() {
+  const amount = /^\(?\d+(?:[.,]\d+)?\s(?:g|tyg\.)\)?$/;
+  const amounts = [...document.querySelectorAll<HTMLElement>('main b, main span')].filter(el => amount.test(el.textContent ?? ''));
+  if (amounts.length === 0) throw new Error('no amounts found');
+  const lines = (el: HTMLElement) => new Set([...el.getClientRects()].map(rect => Math.round(rect.top))).size;
+  return amounts.filter(el => lines(el) > 1).map(el => `split: ${el.textContent}`);
+}
+
+function wideTabBar(maxWidth: number) {
+  const bar = document.querySelector('[data-testid="tab-bar"]');
+  if (!bar) throw new Error('tab bar not found');
+  const width = bar.getBoundingClientRect().width;
+  return width > maxWidth ? [`tab bar ${Math.round(width)}px wide`] : [];
+}
+
+const CASES: { route: string; subject: string; widths: number[]; check: (page: Page) => Promise<string[]> }[] = [
+  { route: '/recipe/toast', subject: 'long recipe name', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutTitle) },
+  { route: '/recipe/toast', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
+  { route: '/product/beans', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
+  { route: '/import-recipe', subject: 'title', widths: [320, 336], check: page => page.evaluate(cutTitle) },
+  { route: '/recipes', subject: 'search placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutSearchPlaceholder) },
+  { route: '/profile', subject: 'amounts with units', widths: PHONE_WIDTHS, check: page => page.evaluate(splitAmounts) },
+  { route: '/', subject: 'tab bar', widths: DESKTOP_WIDTHS, check: page => page.evaluate(wideTabBar, CONTENT_MAX_WIDTH) },
+];
+
+for (const { route, subject, widths, check } of CASES) {
+  for (const width of widths) {
+    test(`${route} ${subject} fits at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const unmocked = await mockApi(page);
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto(route);
+      await expect(page.locator('main, header').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => document.fonts.ready);
+
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(await check(page)).toEqual([]);
+      expect(unmocked).toEqual([]);
+    });
+  }
+}

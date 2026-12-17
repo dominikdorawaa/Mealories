@@ -41,7 +41,7 @@ export function WeightGoalCard({ weight, targetWeight, pace, onOpen, today }: We
         <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">event</span>
         {eta ? (
           <span>
-            {t('settings.etaLine')} <b className="font-semibold text-on-surface">{formatShortDate(eta.date)}</b> ({t('settings.weeksShort', { weeks: eta.weeks })})
+            {t('settings.etaLine')} <b className="font-semibold text-on-surface">{formatShortDate(eta.date)}</b> <span className="whitespace-nowrap">({t('settings.weeksShort', { weeks: eta.weeks })})</span>
           </span>
         ) : (
           <span>{t('settings.maintainLine')}</span>

@@ -37,7 +37,7 @@ export function AuthField({ label, value, error, hint, onValueChange, type = 'te
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             onChange={event => onValueChange(event.target.value)}
-            className="mt-1.5 w-full bg-transparent outline-hidden text-[15px] leading-tight text-on-surface caret-primary placeholder:text-on-surface-variant/60"
+            className="mt-1.5 w-full bg-transparent outline-hidden text-base leading-tight text-on-surface caret-primary placeholder:text-on-surface-variant/60"
           />
         </div>
         {password && (
@@ -138,7 +138,7 @@ export function CodeField({ value, error, onValueChange }: CodeFieldProps) {
           aria-label={t('auth.code.label')}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="absolute inset-0 z-10 w-full h-full opacity-0 cursor-text"
+          className="absolute inset-0 z-10 w-full h-full text-base opacity-0 cursor-text"
         />
         <div aria-hidden="true" className="grid grid-cols-6 gap-2">
           {digits.map((digit, index) => (

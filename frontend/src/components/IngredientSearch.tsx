@@ -80,7 +80,7 @@ export function IngredientSearch({ onClose, onSelect, onAddProduct, onScan, init
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder={t('recipeIngredients.searchPlaceholder')}
-            className="w-full bg-surface-container-low border-none rounded-2xl py-3 pl-12 pr-4 outline-hidden focus:ring-2 focus:ring-primary/20 placeholder:text-on-surface-variant/50 text-on-surface text-sm font-medium"
+            className="w-full bg-surface-container-low border-none rounded-2xl py-3 pl-12 pr-4 outline-hidden focus:ring-2 focus:ring-primary/20 placeholder:text-on-surface-variant/50 text-on-surface text-base font-medium"
           />
         </div>
         <button
