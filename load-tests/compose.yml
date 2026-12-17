@@ -25,6 +25,11 @@ services:
       DB_USERNAME: mealories
       DB_PASSWORD: load-test
       SPRING_PROFILES_ACTIVE: dev
+      OPENROUTER_API_KEY: load-test
+      RECIPE_IMPORT_OPENROUTER_BASE_URL: http://fake-ai:8090/api/v1
+      OFF_API_BASE_URL: http://fake-ai:8090
+      RECIPE_IMPORT_USER_DAILY_LIMIT: 100000
+      RECIPE_IMPORT_APP_DAILY_LIMIT: 100000
     deploy:
       resources:
         limits:
@@ -33,6 +38,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      fake-ai:
+        condition: service_started
+
+  fake-ai:
+    image: node:24-alpine
+    command: node /app/fake-ai.mjs
+    volumes:
+      - ./fake-ai.mjs:/app/fake-ai.mjs:ro
+    environment:
+      READ_DELAY_MS: ${READ_DELAY_MS:-4000}
+      MATCH_DELAY_MS: ${MATCH_DELAY_MS:-2000}
 
   k6:
     image: grafana/k6
@@ -43,5 +59,6 @@ services:
     environment:
       BASE_URL: http://backend:8080
       MAX_USERS: ${MAX_USERS:-}
+      IMPORTS_PER_MINUTE: ${IMPORTS_PER_MINUTE:-}
     depends_on:
       - backend
