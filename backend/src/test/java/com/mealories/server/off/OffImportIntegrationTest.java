@@ -396,9 +396,71 @@ class OffImportIntegrationTest {
         List<Product> found = productService.search("mleko", NO_FILTERS, 0, 20, null).items();
         assertThat(found).extracting(Product::getBarCode)
                 .containsExactlyInAnyOrder("5900512000022", "5900512000039", "5900512000046");
-        assertThat(productService.search("", NO_FILTERS, 0, 20, null).items()).hasSize(3);
+        assertThat(productService.search("", NO_FILTERS, 0, 20, null).items()).extracting(Product::getBarCode)
+                .containsExactlyInAnyOrder("5900512000022", "5900512000039", "5900512000046");
         assertThat(productService.search("5900512000015", NO_FILTERS, 0, 20, null).items())
                 .extracting(Product::getBarCode).containsExactly("5900512000015");
+    }
+
+    private void setCreatedAt(String barCode, OffsetDateTime createdAt) {
+        jdbcTemplate.update("update products set created_at = ? where bar_code = ?", createdAt, barCode);
+    }
+
+    private void assertKeptDuplicate(String barCode) {
+        assertThat(productService.search("", NO_FILTERS, 0, 20, null).items()).extracting(Product::getBarCode)
+                .containsExactly(barCode);
+        assertThat(productService.search("mleko", NO_FILTERS, 0, 20, null).items()).extracting(Product::getBarCode)
+                .containsExactly(barCode);
+    }
+
+    @Test
+    void keepsTheOldestDuplicateWhenTheirPackagesMatch() throws IOException {
+        importService.importDump(dump(
+                product("5900512000015", "Mleko 2%", "Mlekovita", "1000 g", 50, 3.2, 2, 4.8),
+                product("5900512000022", "MLEKO 2%", "MLEKOVITA", "1000 g", 50, 3.2, 2, 4.8),
+                product("5900512000039", "Mleko 2%", "Mlekovita", "", 50, 3.2, 2, 4.8),
+                product("5900512000046", "MLEKO 2%", "MLEKOVITA", "", 50, 3.2, 2, 4.8)));
+        OffsetDateTime now = OffsetDateTime.now();
+        setCreatedAt("5900512000015", now);
+        setCreatedAt("5900512000022", now.minusDays(1));
+
+        assertKeptDuplicate("5900512000022");
+
+        jdbcTemplate.update("delete from products where bar_code in ('5900512000015', '5900512000022')");
+        setCreatedAt("5900512000039", now.minusDays(1));
+        setCreatedAt("5900512000046", now);
+
+        assertKeptDuplicate("5900512000039");
+    }
+
+    @Test
+    void prefersADuplicateWithACreationDateOverOneWithout() throws IOException {
+        importService.importDump(dump(
+                product("5900512000015", "Mleko 2%", "Mlekovita", "", 50, 3.2, 2, 4.8),
+                product("5900512000022", "MLEKO 2%", "MLEKOVITA", "", 50, 3.2, 2, 4.8)));
+        setCreatedAt("5900512000015", null);
+
+        assertKeptDuplicate("5900512000022");
+
+        setCreatedAt("5900512000015", OffsetDateTime.now());
+        setCreatedAt("5900512000022", null);
+
+        assertKeptDuplicate("5900512000015");
+    }
+
+    @Test
+    void keepsTheDuplicateWithTheLowestIdWhenTheyWereCreatedTogether() throws IOException {
+        importService.importDump(dump(
+                product("5900512000015", "Mleko 2%", "Mlekovita", "", 50, 3.2, 2, 4.8),
+                product("5900512000022", "MLEKO 2%", "MLEKOVITA", "", 50, 3.2, 2, 4.8)));
+        String barCodeWithLowestId = jdbcTemplate.queryForObject(
+                "select bar_code from products order by id limit 1", String.class);
+
+        jdbcTemplate.update("update products set created_at = ?", OffsetDateTime.now());
+        assertKeptDuplicate(barCodeWithLowestId);
+
+        jdbcTemplate.update("update products set created_at = null");
+        assertKeptDuplicate(barCodeWithLowestId);
     }
 
     @Test
