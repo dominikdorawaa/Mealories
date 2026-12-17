@@ -1,6 +1,7 @@
 package com.mealories.server.recipeimport;
 
 import com.mealories.server.recipe.Recipe;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,15 +25,23 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RecipeImportJobController {
 
+    static final String CLOUDFLARE_ADDRESS = "CF-Connecting-IP";
+
     private final RecipeImportJobs jobs;
 
     @PostMapping(consumes = "multipart/form-data")
     public ResponseEntity<RecipeImportView> submit(@RequestParam(name = "files", required = false) List<MultipartFile> files,
                                                    @RequestParam(name = "text", required = false) String text,
                                                    @RequestParam(name = "url", required = false) String url,
+                                                   @RequestHeader(name = CLOUDFLARE_ADDRESS, required = false)
+                                                   String cloudflareAddress,
+                                                   HttpServletRequest request,
                                                    Authentication authentication) {
+        String address = cloudflareAddress == null || cloudflareAddress.isBlank()
+                ? request.getRemoteAddr()
+                : cloudflareAddress.trim();
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(jobs.submit(files, text, url, authentication.getName()));
+                .body(jobs.submit(files, text, url, authentication.getName(), address));
     }
 
     @GetMapping

@@ -75,6 +75,7 @@ public class RecipeImportJobs {
     private final PdfRecipeSource pdfSource;
     private final PushNotifier notifier;
     private final UploadMemory uploadMemory;
+    private final ImportAddressLimit addressLimit;
     private final MessageSource messages;
     private final JsonMapper mapper;
     private final TransactionTemplate transactions;
@@ -86,7 +87,7 @@ public class RecipeImportJobs {
                             RecipeImportRepository repository, RecipeImportAttemptRepository attempts,
                             RecipeService recipeService, RecipeImageStorage storage, RecipeImportWorker worker,
                             WebRecipeSource webSource, PdfRecipeSource pdfSource, PushNotifier notifier,
-                            UploadMemory uploadMemory,
+                            UploadMemory uploadMemory, ImportAddressLimit addressLimit,
                             MessageSource messages, JsonMapper mapper, PlatformTransactionManager transactionManager,
                             @Value("${recipe-import.time-budget:45s}") Duration timeBudget) {
         this.userService = userService;
@@ -101,6 +102,7 @@ public class RecipeImportJobs {
         this.pdfSource = pdfSource;
         this.notifier = notifier;
         this.uploadMemory = uploadMemory;
+        this.addressLimit = addressLimit;
         this.messages = messages;
         this.mapper = mapper;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -109,13 +111,16 @@ public class RecipeImportJobs {
         this.bootedAt = clock.instant();
     }
 
-    public RecipeImportView submit(List<MultipartFile> files, String text, String link, String email) {
+    public RecipeImportView submit(List<MultipartFile> files, String text, String link, String email,
+                                   String address) {
         UUID userId = userService.requireUser(email).getId();
         checkFiles(files);
         checkLimits(userId, clock.instant());
         UploadMemory.Reservation memory = uploadMemory.reserve(files);
         try {
-            return submit(source(files, text, link), userId, email, memory);
+            Source source = source(files, text, link);
+            addressLimit.use(address);
+            return submit(source, userId, email, memory);
         } catch (RuntimeException exception) {
             memory.close();
             throw exception;

@@ -6,6 +6,7 @@ public class RecipeReaderException extends RuntimeException {
         NOT_CONFIGURED,
         DAILY_LIMIT,
         BUSY,
+        TOO_LONG,
         FAILED
     }
 

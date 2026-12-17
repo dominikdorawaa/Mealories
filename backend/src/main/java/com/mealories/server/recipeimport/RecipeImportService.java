@@ -3,11 +3,9 @@ package com.mealories.server.recipeimport;
 import com.mealories.server.handler.ApiException;
 import com.mealories.server.recipe.RecipeImageStorage;
 import com.mealories.server.recipe.RecipeImageType;
-import com.mealories.server.recipe.UploadMemory;
 import com.mealories.server.user.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -34,7 +32,6 @@ public class RecipeImportService {
     static final long MAX_TOTAL_IMAGE_BYTES = 10L * 1024 * 1024;
     static final int MAX_IMAGES = 5;
     static final int MAX_TEXT_LENGTH = 20_000;
-    static final Duration TIME_BUDGET = Duration.ofSeconds(25);
     static final String SOURCE_MISSING = "recipe-import.source-missing";
     static final String TEXT_TOO_LONG = "recipe-import.text-too-long";
     static final String IMAGE_TOO_LARGE = "recipe-import.image-too-large";
@@ -44,9 +41,10 @@ public class RecipeImportService {
     static final String NO_RECIPE = "recipe-import.no-recipe";
     static final String BUSY = "recipe-import.busy";
     static final String FAILED = "recipe-import.failed";
+    static final String TOO_LONG = "recipe-import.too-long";
     static final String NOT_CONFIGURED = "recipe-import.not-configured";
 
-    record Failure(ImportAttemptStatus outcome, HttpStatus status, String messageKey) {
+    record Failure(ImportAttemptStatus outcome, String messageKey) {
     }
 
     private final UserService userService;
@@ -55,40 +53,9 @@ public class RecipeImportService {
     private final IngredientMatcher matcher;
     private final RecipeImageStorage storage;
     private final WebRecipeSource webSource;
-    private final UploadMemory uploadMemory;
 
     public ImportQuotaStatus quota(String email) {
         return quota.status(userService.requireUser(email).getId());
-    }
-
-    public RecipeImportResult importRecipes(List<MultipartFile> files, String text, String email) {
-        UUID userId = userService.requireUser(email).getId();
-        checkPhotos(files);
-        quota.check(userId);
-        try (UploadMemory.Reservation memory = uploadMemory.reserve(files)) {
-            return importRecipes(files, text, userId, email);
-        }
-    }
-
-    private RecipeImportResult importRecipes(List<MultipartFile> files, String text, UUID userId, String email) {
-        ImportSource source = source(files, text);
-        long deadline = System.nanoTime() + TIME_BUDGET.toNanos();
-        RecipeImportAttempt attempt = quota.start(userId);
-        ImportAttemptStatus outcome = ImportAttemptStatus.FAILED;
-        List<ImportedRecipe> recipes;
-        try {
-            recipes = importWith(source, userId, email, deadline, LocaleContextHolder.getLocale(), () -> {
-            });
-            outcome = ImportAttemptStatus.SUCCEEDED;
-        } catch (RecipeReaderException exception) {
-            log.warn("Recipe import failed: {}", exception.reason(), exception);
-            Failure failure = failure(exception.reason());
-            outcome = failure.outcome();
-            throw new ApiException(failure.status(), failure.messageKey());
-        } finally {
-            quota.finish(attempt, outcome);
-        }
-        return new RecipeImportResult(recipes, quota.status(userId));
     }
 
     List<ImportedRecipe> importWith(ImportSource source, UUID userId, String email, long deadline, Locale language,
@@ -167,12 +134,11 @@ public class RecipeImportService {
 
     static Failure failure(RecipeReaderException.Reason reason) {
         return switch (reason) {
-            case NOT_CONFIGURED -> new Failure(ImportAttemptStatus.PROVIDER_REJECTED, HttpStatus.SERVICE_UNAVAILABLE,
-                    NOT_CONFIGURED);
-            case DAILY_LIMIT -> new Failure(ImportAttemptStatus.PROVIDER_LIMIT, HttpStatus.SERVICE_UNAVAILABLE,
-                    RecipeImportQuota.UNAVAILABLE_TODAY);
-            case BUSY -> new Failure(ImportAttemptStatus.PROVIDER_REJECTED, HttpStatus.SERVICE_UNAVAILABLE, BUSY);
-            case FAILED -> new Failure(ImportAttemptStatus.FAILED, HttpStatus.BAD_GATEWAY, FAILED);
+            case NOT_CONFIGURED -> new Failure(ImportAttemptStatus.PROVIDER_REJECTED, NOT_CONFIGURED);
+            case DAILY_LIMIT -> new Failure(ImportAttemptStatus.PROVIDER_LIMIT, RecipeImportQuota.UNAVAILABLE_TODAY);
+            case BUSY -> new Failure(ImportAttemptStatus.PROVIDER_REJECTED, BUSY);
+            case TOO_LONG -> new Failure(ImportAttemptStatus.FAILED, TOO_LONG);
+            case FAILED -> new Failure(ImportAttemptStatus.FAILED, FAILED);
         };
     }
 

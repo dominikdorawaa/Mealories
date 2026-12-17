@@ -30,6 +30,8 @@ public class OpenRouterChat {
     static final int MAX_MODELS = 3;
     static final int NO_CREDITS_STATUS = 402;
     static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    static final String LENGTH_FINISH = "length";
+    static final int DEFAULT_MAX_TOKENS = 12_000;
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -38,16 +40,19 @@ public class OpenRouterChat {
     private final Duration timeout;
     private final String apiKey;
     private final List<String> models;
+    private final int maxTokens;
 
     public OpenRouterChat(@Value("${recipe-import.openrouter.base-url:https://openrouter.ai/api/v1}") String baseUrl,
                           @Value("${recipe-import.openrouter.api-key:}") String apiKey,
                           @Value("${recipe-import.openrouter.model:anthropic/claude-haiku-5.5}") String model,
                           @Value("${recipe-import.openrouter.fallback-models:}") List<String> fallbackModels,
-                          @Value("${recipe-import.openrouter.timeout:20s}") Duration timeout) {
+                          @Value("${recipe-import.openrouter.timeout:20s}") Duration timeout,
+                          @Value("${recipe-import.openrouter.max-tokens:" + DEFAULT_MAX_TOKENS + "}") int maxTokens) {
         this.baseUrl = baseUrl;
         this.timeout = timeout;
         this.restClient = client(baseUrl, timeout);
         this.apiKey = apiKey;
+        this.maxTokens = maxTokens;
         this.models = Stream.concat(Stream.of(model), fallbackModels.stream())
                 .map(String::trim)
                 .filter(name -> !name.isEmpty())
@@ -83,7 +88,7 @@ public class OpenRouterChat {
             throw new RecipeReaderException(RecipeReaderException.Reason.FAILED, "No time left for OpenRouter");
         }
         RestClient client = timeLeft == null || timeLeft.compareTo(timeout) >= 0 ? restClient : client(baseUrl, timeLeft);
-        Map<String, Object> request = request(models, systemPrompt, userContent);
+        Map<String, Object> request = request(models, maxTokens, systemPrompt, userContent);
         String response;
         try {
             response = client.post()
@@ -118,9 +123,10 @@ public class OpenRouterChat {
         return size.get();
     }
 
-    static Map<String, Object> request(List<String> models, String systemPrompt, Object userContent) {
+    static Map<String, Object> request(List<String> models, int maxTokens, String systemPrompt, Object userContent) {
         return Map.of(
                 "models", models,
+                "max_tokens", maxTokens,
                 "temperature", 0,
                 "messages", List.of(
                         Map.of("role", "system", "content", systemPrompt),
@@ -130,7 +136,11 @@ public class OpenRouterChat {
     static String content(String response) {
         try {
             JsonNode root = response == null ? null : MAPPER.readTree(response);
-            JsonNode content = root == null ? null : root.path("choices").path(0).path("message").path("content");
+            JsonNode choice = root == null ? null : root.path("choices").path(0);
+            if (choice != null && LENGTH_FINISH.equals(choice.path("finish_reason").asString(null))) {
+                throw new RecipeReaderException(RecipeReaderException.Reason.TOO_LONG, "OpenRouter answer was cut");
+            }
+            JsonNode content = choice == null ? null : choice.path("message").path("content");
             if (content == null || !content.isString()) {
                 throw new RecipeReaderException(RecipeReaderException.Reason.FAILED, "OpenRouter answer has no content");
             }

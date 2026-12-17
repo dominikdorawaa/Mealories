@@ -67,7 +67,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"recipe-import.app-daily-limit=100000", "uploads.max-wait=1s"})
+@SpringBootTest(properties = {"recipe-import.app-daily-limit=100000", "recipe-import.address-daily-limit=100000",
+        "uploads.max-wait=1s"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RecipeImportJobsIntegrationTest {
@@ -230,6 +231,23 @@ class RecipeImportJobsIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Nie udało się odczytać przepisu. Spróbuj ponownie."));
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactlyInAnyOrder(ImportAttemptStatus.PROVIDER_REJECTED, ImportAttemptStatus.FAILED);
+    }
+
+    @Test
+    void failsAnImportWhoseAnswerWasCutAsTooLong() throws Exception {
+        User user = saveUser();
+        when(reader.read(any(), any()))
+                .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.TOO_LONG, "cut"));
+
+        UUID id = start(user, "Omlet");
+        awaitFinished(user, id);
+
+        mockMvc.perform(authorized(get(JOBS + "/" + id), user))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error").value(
+                        "Ten przepis jest za długi. Wklej krótszy fragment albo podziel go na części."));
+        assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
+                .containsExactly(ImportAttemptStatus.FAILED);
     }
 
     @Test
