@@ -10,7 +10,7 @@ export const AMOUNT_LIMITS = {
 
 export type AmountLimitUnit = keyof typeof AMOUNT_LIMITS;
 
-export const AMOUNT_DECIMALS = 1;
+export const AMOUNT_DECIMALS = 2;
 
 export const NUTRITION_LIMITS = {
   kcal: 900,

@@ -190,7 +190,7 @@ final class ExtractedRecipeParser {
     }
 
     private static double rounded(double amount) {
-        return Math.max(MIN_AMOUNT, Math.round(Math.min(amount, MAX_AMOUNT) * 10) / 10.0);
+        return Math.max(MIN_AMOUNT, Math.round(Math.min(amount, MAX_AMOUNT) * 100) / 100.0);
     }
 
     private static List<RecipeStep> steps(JsonNode nodes) {
