@@ -291,7 +291,7 @@ export function ShoppingList() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-bottom-nav">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-bottom-nav">
       <main className="pt-[calc(1rem+env(safe-area-inset-top))] max-w-xl mx-auto px-4">
         <div className="flex items-center justify-between gap-2.5 pl-1 pb-3">
           <h1 className="font-headline font-extrabold text-xl tracking-tight text-on-surface">{t('nav.shopping')}</h1>

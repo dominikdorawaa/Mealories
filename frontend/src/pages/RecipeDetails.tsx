@@ -285,7 +285,7 @@ export function RecipeDetails() {
 
   if (!recipe) {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-6 text-center">
+      <div className="min-h-dvh bg-surface flex flex-col items-center justify-center p-6 text-center">
         <span className="material-symbols-outlined text-6xl text-on-surface-variant/30 mb-4">error</span>
         <h2 className="font-headline text-xl font-bold text-on-surface mb-2">{t('recipeDetails.notFound')}</h2>
         <button onClick={leaveDetails} className="px-6 py-3 bg-primary text-on-primary font-bold rounded-2xl active:scale-95 transition-transform mt-6">{t('recipeDetails.back')}</button>
@@ -337,7 +337,7 @@ export function RecipeDetails() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-32 flex flex-col animate-fade-in relative">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-32 flex flex-col animate-fade-in relative">
       <div className="fixed top-0 inset-x-0 z-40 pt-safe">
         <div className="max-w-xl mx-auto">
           <DetailsTopBar

@@ -129,7 +129,7 @@ function SectionBlock(props: SectionBlockProps) {
   return (
     <div className={`flex flex-col gap-1.5 ${number > 1 ? 'mt-4' : ''}`}>
       <div className="flex items-center gap-1 pl-1">
-        <label className={`flex flex-1 min-w-0 h-10 items-center rounded-xl px-2 -ml-2 border-[1.5px] ${duplicate ? 'border-error' : 'border-transparent'} focus-within:border-primary font-headline font-bold text-[15px] text-on-surface cursor-text`}>
+        <label className={`flex flex-1 min-w-0 h-10 items-center rounded-xl px-2 -ml-2 border-[1.5px] ${duplicate ? 'border-error' : 'border-transparent'} focus-within:border-primary font-headline font-bold text-base text-on-surface cursor-text`}>
           <span className="inline-grid min-w-0 max-w-full">
             <span aria-hidden="true" className={`col-start-1 row-start-1 invisible whitespace-pre overflow-hidden ${named ? '' : 'font-medium'}`}>
               {section.name || t('recipeForm.sectionPlaceholder')}

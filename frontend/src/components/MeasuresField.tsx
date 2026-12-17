@@ -53,7 +53,7 @@ export function MeasuresField({ rows, baseUnit, kinds, kindsFailed = false, onRe
                 aria-label={t('productForm.measureKind', { index: index + 1 })}
                 value={row.code}
                 onChange={event => update(index, { code: event.target.value, names: null })}
-                className="min-w-0 flex-1 h-9 bg-transparent rounded-xl px-1 text-[15px] font-medium text-on-surface outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-w-0 flex-1 h-9 bg-transparent rounded-xl px-1 text-base font-medium text-on-surface outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {!known && <option value={row.code}>{name}</option>}
                 {options.map(kind => (
@@ -69,7 +69,7 @@ export function MeasuresField({ rows, baseUnit, kinds, kindsFailed = false, onRe
                   onKeyDown={blockNumberSigns}
                   value={row.amount}
                   onChange={event => acceptsLimitedNumber(event.target.value, max) && update(index, { amount: event.target.value })}
-                  className="w-[78px] h-9 bg-surface-container-high rounded-xl pl-2 pr-7 text-[15px] font-semibold text-on-surface text-right tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  className="w-[78px] h-9 bg-surface-container-high rounded-xl pl-2 pr-7 text-base font-semibold text-on-surface text-right tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   placeholder="0"
                 />
                 <span aria-hidden="true" className="absolute right-2.5 text-[13px] font-semibold text-on-surface-variant">{baseUnit}</span>

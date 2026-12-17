@@ -33,7 +33,7 @@ function NutritionRow() {
 
 export function DetailsSkeleton({ photo, onBack }: { photo: boolean; onBack: () => void }) {
   return (
-    <div role="status" aria-label={t('backendLoader.label')} className="bg-surface min-h-screen flex flex-col">
+    <div role="status" aria-label={t('backendLoader.label')} className="bg-surface min-h-dvh flex flex-col">
       <div className={`${photo ? 'fixed' : 'sticky'} top-0 inset-x-0 z-40 pt-safe`}>
         <div className="max-w-xl mx-auto px-4 py-3">
           <BackButton onBack={onBack} overPhoto={photo} />

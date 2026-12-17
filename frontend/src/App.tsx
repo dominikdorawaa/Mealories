@@ -90,7 +90,7 @@ function AppRoutes() {
 
   if (isSignedIn && session?.failed) {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 p-6 text-center font-headline text-on-surface">
+      <div className="min-h-dvh bg-surface flex flex-col items-center justify-center gap-4 p-6 text-center font-headline text-on-surface">
         <p>{t('auth.connectionFailed')}</p>
         <button
           type="button"

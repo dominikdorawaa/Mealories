@@ -224,7 +224,7 @@ export function ProductDetails() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-32 flex flex-col animate-fade-in relative">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-32 flex flex-col animate-fade-in relative">
       <header className={`sticky top-0 w-full ${showMenu ? OPEN_HEADER_CLASS : 'z-40'} bg-surface pt-safe`}>
         <div className="max-w-xl mx-auto">
           <DetailsTopBar

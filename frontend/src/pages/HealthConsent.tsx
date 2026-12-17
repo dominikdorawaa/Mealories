@@ -29,7 +29,7 @@ export function HealthConsent() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen">
+    <div className="bg-surface font-body text-on-surface min-h-dvh">
       <main className="max-w-xl mx-auto px-4 pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(9rem+env(safe-area-inset-bottom))]">
         <h1 className="px-1 font-headline font-extrabold tracking-tight text-[28px] leading-tight text-on-surface text-balance">{t('healthConsent.title')}</h1>
         <p className="mt-2.5 px-1 text-[15px] leading-relaxed text-on-surface-variant">{t('healthConsent.text')}</p>

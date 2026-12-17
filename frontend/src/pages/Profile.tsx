@@ -174,7 +174,7 @@ export function Profile() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-bottom-nav">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-bottom-nav">
       <main className="pt-[calc(1rem+env(safe-area-inset-top))] max-w-xl mx-auto px-4">
         <h1 className="px-1 pb-3 font-headline font-extrabold text-xl tracking-tight text-on-surface">{t('settings.title')}</h1>
 

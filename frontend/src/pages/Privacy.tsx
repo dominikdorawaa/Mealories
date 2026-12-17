@@ -19,7 +19,7 @@ export function Privacy() {
   const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1));
 
   return (
-    <div lang={language} className="min-h-screen bg-surface text-on-surface">
+    <div lang={language} className="min-h-dvh bg-surface text-on-surface">
       <header className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm border-b border-outline-variant/30">
         <div className="mx-auto max-w-2xl flex items-center gap-3 px-4 py-3">
           <button

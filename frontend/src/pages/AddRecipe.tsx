@@ -455,7 +455,7 @@ export default function AddRecipe() {
   const addFieldClass = 'w-full h-[52px] rounded-2xl border border-dashed border-outline-variant/20 bg-surface-container-low text-on-surface-variant flex items-center justify-center gap-1.5 text-sm font-semibold active:scale-[0.98] transition-transform disabled:opacity-50';
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen pb-10 flex flex-col">
+    <div className="bg-surface font-body text-on-surface min-h-dvh pb-10 flex flex-col">
       <header className="sticky top-0 w-full z-40 bg-surface pt-safe">
         <div className="h-16 max-w-xl mx-auto px-3 flex items-center gap-1.5">
           <button onClick={handleClose} aria-label={t('recipe.close')} className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-on-surface hover:bg-surface-container active:bg-surface-container-high transition-colors">

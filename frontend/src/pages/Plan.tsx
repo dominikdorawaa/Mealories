@@ -566,7 +566,7 @@ export function Plan() {
 
   if (!contextLoading && (profileStatus === 'failed' || planFailed)) {
     return (
-      <div className="min-h-screen bg-surface flex flex-col items-center justify-center">
+      <div className="min-h-dvh bg-surface flex flex-col items-center justify-center">
         <LoadFailed title={t(profileStatus === 'failed' ? 'loadFailed.profile' : 'loadFailed.plan')} onRetry={reload} />
         <BottomNav />
       </div>
@@ -580,7 +580,7 @@ export function Plan() {
   }
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-screen">
+    <div className="bg-surface font-body text-on-surface min-h-dvh">
       <main className="pt-[calc(7rem+env(safe-area-inset-top))] max-w-[600px] mx-auto pb-bottom-nav relative">
         <div className="fixed top-0 left-0 right-0 z-40 bg-surface/90 backdrop-blur-md border-b border-outline-variant/5 pt-safe max-w-[600px] mx-auto">
           <PlanWeekStrip

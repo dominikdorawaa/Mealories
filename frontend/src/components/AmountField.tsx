@@ -40,7 +40,7 @@ export function AmountField({ label, value, max, unit, unitLabel, units, note, k
             aria-label={t('amount.unit')}
             value={unit}
             onChange={event => onUnitChange(event.target.value)}
-            className="absolute inset-0 w-full opacity-0 cursor-pointer"
+            className="absolute inset-0 w-full text-base opacity-0 cursor-pointer"
           >
             {units.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
