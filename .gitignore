@@ -21,3 +21,5 @@ target/
 *.local
 benchmark-cases/
 benchmark-results/
+
+load-tests/.generated/

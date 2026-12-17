@@ -96,3 +96,20 @@ export OPENROUTER_API_KEY="example-key"
 ```
 
 Other options: `--output` (default `benchmark-results`), `--language` (default `pl`), `--timeout-seconds` (default 120) and `--max-requests` (default 200). The results folder is updated after every request and holds `summary.md` (reads, correct results, times, requests over the 30 s Heroku limit, cost per model), `results.csv` with every request, `review/` with each recipe as read by every model for checking by hand and `answers/` with the raw model answers.
+
+## Load tests
+
+The `load-tests` folder runs the backend with a fresh database and drives it with [k6](https://k6.io/). The backend checks test tokens signed with a key made on your machine instead of Clerk, and the users are created on the first request. The backend container is limited to 1 CPU and 512 MB, close to a small Heroku dyno.
+
+From the repository root:
+
+```bash
+node load-tests/tokens.mjs 50
+docker compose -f load-tests/compose.yml up -d --build
+docker compose -f load-tests/compose.yml run --rm k6
+docker compose -f load-tests/compose.yml down -v
+```
+
+k6 runs on the Compose network, so the same commands work on Windows, macOS and Linux. Before measuring it waits up to 5 minutes for the backend and fills the meal plan (14 days) and shopping list of every test user.
+
+The number of tokens sets the number of simultaneous users. For a different count generate that many tokens, for example `node load-tests/tokens.mjs 100`; `MAX_USERS` can lower it for one run (`MAX_USERS=20 docker compose -f load-tests/compose.yml run --rm k6`). The test fails when more than 1% of requests fail or 95% of them take longer than 500 ms (800 ms for product search, counted separately). The `dev` profile seeds only a few products, so for realistic product search numbers first run the Open Food Facts import against the load test database (`127.0.0.1:15434`, user and password from `load-tests/compose.yml`).
