@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, type Product, type RecipeSummary } from './apiClient';
+import { api } from './apiClient';
+import type { Product, RecipeSummary } from './apiTypes';
 
 export interface SavedFood {
   savedProducts: Product[];

@@ -1,4 +1,4 @@
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 import type { ProductPrefill } from './barcodeLookup';
 import { isBaseMeasure } from './measures';
 import { appliance, ovenMinutes, ovenMode, ovenTemperature, type Appliance, type OvenMode } from './oven';

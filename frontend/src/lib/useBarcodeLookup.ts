@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 import { findProductByBarCode, type ProductPrefill } from './barcodeLookup';
 
 interface LookupHandlers {

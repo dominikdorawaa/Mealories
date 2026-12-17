@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, useMemo } from 'react';
 import { useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, type Product } from '../lib/apiClient';
+import { api } from '../lib/apiClient';
+import type { ApiMeal, Product } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';
@@ -50,7 +51,7 @@ export function ProductDetails() {
   const [searchParams] = useSearchParams();
   const { user, refreshMeals, getConsumedForDay, profile } = useAppData();
 
-  const [product, setProduct] = useState<any>(null);
+  const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
 
@@ -60,7 +61,7 @@ export function ProductDetails() {
 
   const [activeCode, setActiveCode] = useState('');
   const [values, setValues] = useState<MeasureValues>({});
-  const [plannedMeal, setPlannedMeal] = useState<any>(null);
+  const [plannedMeal, setPlannedMeal] = useState<ApiMeal | null>(null);
   const [savedAmount, setSavedAmount] = useState<{ weight: number; code: string } | null>(null);
 
   const [activeDate, setActiveDate] = useState(selectDate || '');
@@ -77,11 +78,13 @@ export function ProductDetails() {
   const mealTypes = useMemo(() => profileMealTypes(profile), [profile]);
   const sheetMeals = useMemo(() => planTargetMeals(mealTypes), [mealTypes]);
 
-  const showPlannedAmount = (data: any, meal: any) => {
+  const showPlannedAmount = (data: Product, meal: ApiMeal) => {
     const weight = meal.portions_consumed || 0;
-    const found = meal.measure_code && meal.measure_amount != null ? findMeasure(data, meal.measure_code) : null;
-    const measure = found && Math.abs(meal.measure_amount * found.base_amount - weight) < 0.001 ? found : null;
-    const savedValue = measure ? { amount: meal.measure_amount, unit: measure.code } : { amount: weight, unit: baseMeasureCode(data) };
+    const amount = meal.measure_amount;
+    const found = meal.measure_code && amount != null ? findMeasure(data, meal.measure_code) : null;
+    const savedValue = found && amount != null && Math.abs(amount * found.base_amount - weight) < 0.001
+      ? { amount, unit: found.code }
+      : { amount: weight, unit: baseMeasureCode(data) };
     setValues(initialMeasureValues(data, savedValue));
     setActiveCode(savedValue.unit);
     setSavedAmount({ weight, code: savedValue.unit });
@@ -89,7 +92,7 @@ export function ProductDetails() {
 
   const loadPlannedMeal = usePlannedMealLoader();
 
-  const showLoaded = useEffectEvent((data: any, meal: any) => {
+  const showLoaded = useEffectEvent((data: Product | null, meal: ApiMeal | null) => {
     setPlannedMeal(meal);
     if (data) {
       setProduct(data);

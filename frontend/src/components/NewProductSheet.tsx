@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { api, type Product } from '../lib/apiClient';
+import { api } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import type { ProductPrefill } from '../lib/barcodeLookup';
 import { EXTRA_NUTRIENTS, extraNutrientInputs, measureUnit, type ExtraNutrientValues } from '../lib/nutrients';
 import { checkNutrition, formNutritionHints, nutritionIssueMessageKey, parseNutritionValue } from '../lib/nutritionCheck';

@@ -1,8 +1,23 @@
-import type { RecipeImageInput } from './recipeImage';
-import type { MeasureKind, ProductMeasure } from './measures';
+import type { MeasureKind } from './measures';
 import { getLanguage, t } from '../i18n';
 import type { ShoppingDepartments } from './shoppingCategories';
 import type { ImportQuota, RecipeImportJob, RecipeImportJobs } from './recipeImport';
+import type {
+  ApiMeal,
+  ApiMealInput,
+  ApiProfile,
+  ApiProfileInput,
+  ApiRecentMeal,
+  ApiRecipe,
+  ApiRecipeInput,
+  ApiShoppingItem,
+  ApiShoppingItemInput,
+  ApiShoppingRecipe,
+  ApiShoppingRecipeInput,
+  Product,
+  ProductSearchPage,
+  RecipeSummary,
+} from './apiTypes';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || (
   import.meta.env.MODE === 'development'
@@ -34,52 +49,6 @@ export interface ProductSearchParams {
   page: number;
   size: number;
   filters: ProductSearchFilters;
-}
-
-export interface Product {
-  id: string;
-  name: string;
-  brand?: string | null;
-  kcal: number;
-  protein: number;
-  fat: number;
-  carbs: number;
-  saturated_fat?: number | null;
-  sugars?: number | null;
-  fiber?: number | null;
-  salt?: number | null;
-  unit?: string | null;
-  image_url?: string | null;
-  measures?: ProductMeasure[] | null;
-  generic_measures?: ProductMeasure[] | null;
-  bar_code?: string | null;
-  status?: string;
-  source?: string;
-  created_by?: string | null;
-  deleted?: boolean;
-}
-
-export interface RecipeSummary {
-  id: string;
-  name: string;
-  images?: RecipeImageInput[] | null;
-  kcal?: number | null;
-  protein?: number | null;
-  fat?: number | null;
-  carbs?: number | null;
-  prep_time?: number | null;
-  portions?: number | null;
-  created_by?: string | null;
-  status?: string;
-  own?: boolean;
-  saved?: boolean;
-}
-
-export interface ProductSearchPage {
-  items: Product[];
-  page: number;
-  size: number;
-  has_next: boolean;
 }
 
 interface CurrentUserResponse {
@@ -218,20 +187,20 @@ export const api = {
   },
 
   profile: {
-    async get(): Promise<any> {
-      return request<any>('GET', '/api/profile');
+    async get(): Promise<ApiProfile> {
+      return request<ApiProfile>('GET', '/api/profile');
     },
 
-    async update(data: any): Promise<any> {
-      return request<any>('PUT', '/api/profile', data);
+    async update(data: ApiProfileInput): Promise<ApiProfile> {
+      return request<ApiProfile>('PUT', '/api/profile', data);
     },
 
-    async giveHealthConsent(): Promise<unknown> {
-      return request<unknown>('POST', '/api/profile/health-consent');
+    async giveHealthConsent(): Promise<ApiProfile> {
+      return request<ApiProfile>('POST', '/api/profile/health-consent');
     },
 
-    async withdrawHealthConsent(): Promise<unknown> {
-      return request<unknown>('DELETE', '/api/profile/health-consent');
+    async withdrawHealthConsent(): Promise<ApiProfile> {
+      return request<ApiProfile>('DELETE', '/api/profile/health-consent');
     }
   },
 
@@ -247,8 +216,8 @@ export const api = {
       }
       return request<ProductSearchPage>('GET', `/api/products/search?${params}`);
     },
-    async getById(id: string): Promise<any> {
-      return request<any>('GET', `/api/products/${id}`);
+    async getById(id: string): Promise<Product> {
+      return request<Product>('GET', `/api/products/${id}`);
     },
     async getByBarCode(barCode: string): Promise<Product> {
       return request<Product>('GET', `/api/products/barcode/${encodeURIComponent(barCode)}`);
@@ -256,8 +225,8 @@ export const api = {
     async getExistingByBarCode(barCode: string): Promise<Product> {
       return request<Product>('GET', `/api/products/barcode/${encodeURIComponent(barCode)}/existing`);
     },
-    async create(data: any): Promise<any> {
-      return request<any>('POST', '/api/products', data);
+    async create(data: Record<string, unknown>): Promise<Product> {
+      return request<Product>('POST', '/api/products', data);
     },
     async update(id: string, data: Record<string, unknown>): Promise<Product> {
       return request<Product>('PUT', `/api/products/${id}`, data);
@@ -289,20 +258,20 @@ export const api = {
   },
 
   recipes: {
-    async getAll(): Promise<any[]> {
-      return request<any[]>('GET', '/api/recipes');
+    async getAll(): Promise<ApiRecipe[]> {
+      return request<ApiRecipe[]>('GET', '/api/recipes');
     },
-    async getById(id: string): Promise<any> {
-      return request<any>('GET', `/api/recipes/${id}`);
+    async getById(id: string): Promise<ApiRecipe> {
+      return request<ApiRecipe>('GET', `/api/recipes/${id}`);
     },
-    async create(data: any): Promise<any> {
-      return request<any>('POST', '/api/recipes', data);
+    async create(data: ApiRecipeInput): Promise<ApiRecipe> {
+      return request<ApiRecipe>('POST', '/api/recipes', data);
     },
-    async update(id: string, data: any): Promise<any> {
-      return request<any>('PUT', `/api/recipes/${id}`, data);
+    async update(id: string, data: ApiRecipeInput): Promise<ApiRecipe> {
+      return request<ApiRecipe>('PUT', `/api/recipes/${id}`, data);
     },
-    async archive(id: string): Promise<any> {
-      return request<any>('PATCH', `/api/recipes/${id}/archive`);
+    async archive(id: string): Promise<ApiRecipe> {
+      return request<ApiRecipe>('PATCH', `/api/recipes/${id}/archive`);
     },
     async restore(id: string): Promise<RecipeSummary> {
       return request<RecipeSummary>('PATCH', `/api/recipes/${id}/restore`);
@@ -369,20 +338,20 @@ export const api = {
   },
 
   meals: {
-    async getRange(from: string, to: string): Promise<any[]> {
-      return request<any[]>('GET', `/api/meals?${new URLSearchParams({ from, to })}`);
+    async getRange(from: string, to: string): Promise<ApiMeal[]> {
+      return request<ApiMeal[]>('GET', `/api/meals?${new URLSearchParams({ from, to })}`);
     },
-    async recent(): Promise<any[]> {
-      return request<any[]>('GET', '/api/meals/recent');
+    async recent(): Promise<ApiRecentMeal[]> {
+      return request<ApiRecentMeal[]>('GET', '/api/meals/recent');
     },
-    async getById(id: string): Promise<any> {
-      return request<any>('GET', `/api/meals/${id}`);
+    async getById(id: string): Promise<ApiMeal> {
+      return request<ApiMeal>('GET', `/api/meals/${id}`);
     },
-    async add(data: any): Promise<any> {
-      return request<any>('POST', '/api/meals', data);
+    async add(data: ApiMealInput): Promise<ApiMeal> {
+      return request<ApiMeal>('POST', '/api/meals', data);
     },
-    async update(id: string, data: any): Promise<any> {
-      return request<any>('PUT', `/api/meals/${id}`, data);
+    async update(id: string, data: ApiMealInput): Promise<ApiMeal> {
+      return request<ApiMeal>('PUT', `/api/meals/${id}`, data);
     },
     async delete(id: string): Promise<void> {
       return request<void>('DELETE', `/api/meals/${id}`);
@@ -390,20 +359,20 @@ export const api = {
   },
 
   shoppingList: {
-    async getItems(): Promise<any[]> {
-      return request<any[]>('GET', '/api/shopping-list');
+    async getItems(): Promise<ApiShoppingItem[]> {
+      return request<ApiShoppingItem[]>('GET', '/api/shopping-list');
     },
-    async getRecipes(): Promise<any[]> {
-      return request<any[]>('GET', '/api/shopping-list/recipes');
+    async getRecipes(): Promise<ApiShoppingRecipe[]> {
+      return request<ApiShoppingRecipe[]>('GET', '/api/shopping-list/recipes');
     },
-    async addItem(data: any): Promise<any> {
-      return request<any>('POST', '/api/shopping-list', data);
+    async addItem(data: ApiShoppingItemInput): Promise<ApiShoppingItem> {
+      return request<ApiShoppingItem>('POST', '/api/shopping-list', data);
     },
-    async addRecipe(data: any): Promise<any> {
-      return request<any>('POST', '/api/shopping-list/recipes', data);
+    async addRecipe(data: ApiShoppingRecipeInput): Promise<ApiShoppingRecipe> {
+      return request<ApiShoppingRecipe>('POST', '/api/shopping-list/recipes', data);
     },
-    async toggleItem(id: string, is_checked: boolean): Promise<any> {
-      return request<any>('PATCH', `/api/shopping-list/${id}`, { is_checked });
+    async toggleItem(id: string, is_checked: boolean): Promise<ApiShoppingItem> {
+      return request<ApiShoppingItem>('PATCH', `/api/shopping-list/${id}`, { is_checked });
     },
     async deleteItem(id: string): Promise<void> {
       return request<void>('DELETE', `/api/shopping-list/${id}`);

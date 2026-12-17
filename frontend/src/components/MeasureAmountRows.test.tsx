@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MeasureAmountRows } from './MeasureAmountRows';
 import { withGenericMeasures, withMeasures } from '../lib/measureFixtures';
-import type { Product } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import type { MeasureValues } from '../lib/measures';
 import { t } from '../i18n';
 

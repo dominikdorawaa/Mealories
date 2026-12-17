@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { Profile } from './Profile';
 import { api } from '../lib/apiClient';
+import { apiProfile } from '../lib/apiFixtures';
 import { t } from '../i18n';
 
 const mocks = vi.hoisted(() => ({
@@ -119,7 +120,7 @@ describe('Profile overview', () => {
 
   it('loads the profile from the server when nothing is cached', async () => {
     mocks.profile = null;
-    vi.mocked(api.profile.get).mockResolvedValueOnce({ ...baseProfile, weight: 90, target_weight: 80 });
+    vi.mocked(api.profile.get).mockResolvedValueOnce(apiProfile({ ...baseProfile, weight: 90, target_weight: 80 }));
     renderProfile();
 
     expect((await screen.findByText('90')).closest('button')?.textContent).toContain('80');
@@ -601,10 +602,10 @@ describe('Profile meals', () => {
 
   it('uses the saved meal settings loaded from the server when nothing is cached', async () => {
     mocks.profile = null;
-    vi.mocked(api.profile.get).mockResolvedValueOnce({
+    vi.mocked(api.profile.get).mockResolvedValueOnce(apiProfile({
       meal_config: JSON.stringify([{ id: 'snack2', name: 'Owoce', icon: 'cookie', visible: true }]),
       visible_meals: 'not json',
-    });
+    }));
     renderProfile();
     fireEvent.click(await screen.findByRole('button', { name: /Posiłki/ }));
 

@@ -1,4 +1,4 @@
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 import { formatCompactNumber } from './compactNumber';
 import {
   baseMeasureCode,

@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect, type ReactNode } from 'react';
 
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, type Product, type RecipeSummary } from '../lib/apiClient';
+import { api } from '../lib/apiClient';
+import type { Product, RecipeSummary } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { productDisplayName } from '../lib/productName';
@@ -307,9 +308,9 @@ export function AddFood() {
     navigate(`${path}?${planTargetSearch(activeDate, activeMealType)}`, { state });
   };
 
-  const handleSelectRecipe = (recipe: any) => openDetails(`/recipe/${recipe.id}`);
+  const handleSelectRecipe = (recipe: { id: string }) => openDetails(`/recipe/${recipe.id}`);
 
-  const handleSelectProduct = (product: any) => openDetails(`/product/${product.id}`);
+  const handleSelectProduct = (product: { id: string }) => openDetails(`/product/${product.id}`);
 
   const renderProduct = (product: Product) => {
     const own = isOwnItem(product, user);

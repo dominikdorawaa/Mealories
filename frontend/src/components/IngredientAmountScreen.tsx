@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Product } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import { measureUnit, scaleNutritionFacts } from '../lib/nutrients';
 import { productDisplayName } from '../lib/productName';
 import {

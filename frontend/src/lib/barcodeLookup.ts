@@ -1,4 +1,5 @@
-import { api, ApiError, type Product } from './apiClient';
+import { api, ApiError } from './apiClient';
+import type { Product } from './apiTypes';
 import type { ProductMeasure } from './measures';
 
 export interface ProductPrefill {

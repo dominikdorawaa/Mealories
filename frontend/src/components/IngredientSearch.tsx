@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Product } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { MealHistoryNotice } from './MealHistoryNotice';
 import { recentIngredientProducts } from '../lib/mealProducts';

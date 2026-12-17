@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Product } from '../lib/apiClient';
+import type { Product } from '../lib/apiTypes';
 import { t } from '../i18n';
 import { measure, withGenericMeasures, withMeasures } from '../lib/measureFixtures';
 import { IngredientAmountScreen } from './IngredientAmountScreen';

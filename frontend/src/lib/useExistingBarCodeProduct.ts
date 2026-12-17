@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Product } from './apiClient';
+import type { Product } from './apiTypes';
 import { findExistingProduct } from './barcodeLookup';
 import { isValidBarCode } from './nutritionCheck';
 
