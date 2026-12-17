@@ -22,7 +22,7 @@ export function BottomNav() {
       aria-hidden={hidden || undefined}
       className={`fixed bottom-0 w-full z-50 pointer-events-none transition-[opacity,transform] duration-200 ${hidden ? 'opacity-0 translate-y-4' : ''}`}
     >
-      <div className={`bottom-nav fixed bottom-[calc(0.5rem+env(safe-area-inset-bottom))] left-4 right-4 mx-auto max-w-xl h-[58px] p-1 rounded-[22px] flex items-stretch bg-surface-container-lowest/90 backdrop-blur-2xl shadow-ambient border border-surface-container-highest/20 ${hidden ? '' : 'pointer-events-auto'}`}>
+      <div data-testid="tab-bar" className={`bottom-nav fixed bottom-[calc(0.5rem+env(safe-area-inset-bottom))] left-4 right-4 mx-auto max-w-xl h-[58px] p-1 rounded-[22px] flex items-stretch bg-surface-container-lowest/90 backdrop-blur-2xl shadow-ambient border border-surface-container-highest/20 ${hidden ? '' : 'pointer-events-auto'}`}>
         {TABS.map(tab => {
           const active = path === tab.path;
           return (

@@ -24,7 +24,7 @@ const BEANS = { ...BREAD, id: 'beans', name: 'Fasola czerwona konserwowa', kcal:
 
 const RECIPE = {
   id: 'toast',
-  name: 'Sourdough & Avo',
+  name: 'Konstantynopolitańczykowianeczkowe naleśniki z twarogiem',
   kcal: 466,
   protein: 16.8,
   fat: 19.8,
@@ -63,9 +63,14 @@ const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/auth\/me$/, { user_id: 'u1', email: 'test@example.com', name: 'Test', role: 'USER' }],
   [/^\/api\/profile$/, PROFILE],
   [/^\/api\/recipes$/, [RECIPE]],
+  [/^\/api\/recipes\/saved$/, []],
   [/^\/api\/recipes\/[^/]+$/, RECIPE],
+  [/^\/api\/products\/(saved|own)$/, []],
   [/^\/api\/products\/search$/, { items: [BREAD, BEANS], page: 0, size: 20, has_next: false }],
   [/^\/api\/products\/[^/]+$/, BEANS],
+  [/^\/api\/meals(\/recent)?$/, []],
+  [/^\/api\/shopping-list(\/recipes)?$/, []],
+  [/^\/api\/measure-kinds$/, []],
   [/^\/api\/shopping-list\/departments$/, { custom: [], assignments: [] }],
   [/^\/api\/recipe-imports\/quota$/, QUOTA],
   [/^\/api\/recipe-imports\/jobs$/, { imports: [], quota: QUOTA }],
@@ -73,11 +78,17 @@ const ROUTES: [RegExp, unknown][] = [
 ];
 
 export async function mockApi(page: Page) {
+  const unmocked: string[] = [];
   await page.route(`${API_URL}/**`, route => {
     const request = route.request();
     if (request.method() !== 'GET') return route.fulfill({ status: 204 });
     const path = new URL(request.url()).pathname;
-    const body = ROUTES.find(([pattern]) => pattern.test(path))?.[1] ?? [];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    const match = ROUTES.find(([pattern]) => pattern.test(path));
+    if (!match) {
+      unmocked.push(path);
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `No mock for ${path}` }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(match[1]) });
   });
+  return unmocked;
 }

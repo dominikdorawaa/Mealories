@@ -22,7 +22,7 @@ interface AmountFieldProps {
 
 export function AmountField({ label, value, max, unit, unitLabel, units, note, kcal, onChange, onUnitChange }: AmountFieldProps) {
   return (
-    <div className="flex items-center gap-1.5 min-[360px]:gap-2 rounded-2xl bg-surface-container-high p-1.5 pr-3 min-[360px]:pr-4 min-w-0">
+    <div data-testid="amount-field" className="flex items-center gap-1.5 min-[360px]:gap-2 rounded-2xl bg-surface-container-high p-1.5 pr-3 min-[360px]:pr-4 min-w-0">
       <input
         {...numberFieldProps(max, AMOUNT_DECIMALS)}
         aria-label={label}
