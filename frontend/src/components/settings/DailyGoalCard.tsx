@@ -32,7 +32,7 @@ export function DailyGoalCard({ kcal, protein, fat, carbs, onOpen }: DailyGoalCa
         {MACROS.map(macro => (
           <span key={macro.key} className="text-[13px] text-on-surface-variant tabular-nums">
             <span aria-hidden="true" className={`block h-1 rounded-full mb-1.5 ${macroFillClass[macro.key]}`}></span>
-            {t(macro.label)} <b className="font-bold text-on-surface">{grams[macro.key]} g</b>
+            {t(macro.label)} <b className="font-bold text-on-surface whitespace-nowrap">{grams[macro.key]} g</b>
           </span>
         ))}
       </span>
