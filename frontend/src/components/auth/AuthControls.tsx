@@ -37,7 +37,7 @@ export function AuthField({ label, value, error, hint, onValueChange, type = 'te
             aria-invalid={error ? true : undefined}
             aria-describedby={describedBy}
             onChange={event => onValueChange(event.target.value)}
-            className="mt-1.5 w-full bg-transparent outline-hidden text-base leading-tight text-on-surface caret-primary placeholder:text-on-surface-variant/60"
+            className="mt-1.5 w-full bg-transparent outline-hidden text-base leading-tight text-on-surface caret-primary"
           />
         </div>
         {password && (
