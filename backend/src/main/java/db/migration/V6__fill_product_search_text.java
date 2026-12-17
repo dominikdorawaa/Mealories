@@ -1,6 +1,6 @@
 package db.migration;
 
-import com.calendories.server.product.ProductSearchText;
+import com.mealories.server.product.ProductSearchText;
 import org.flywaydb.core.api.migration.BaseJavaMigration;
 import org.flywaydb.core.api.migration.Context;
 

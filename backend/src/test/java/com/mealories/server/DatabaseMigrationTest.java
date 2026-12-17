@@ -68,6 +68,17 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void validatesAnAlreadyMigratedDatabaseWithoutChecksumsOfJavaMigrations() {
+        List<Object> javaMigrationChecksums = jdbcTemplate.queryForList(
+                "select checksum from flyway_schema_history where version in ('6', '17') and type = 'JDBC'",
+                Object.class);
+
+        assertThat(javaMigrationChecksums).hasSize(2).containsOnlyNulls();
+        assertThat(Flyway.configure().dataSource(dataSource).load().validateWithResult().validationSuccessful)
+                .isTrue();
+    }
+
+    @Test
     void createsAllApplicationTables() {
         List<String> tables = jdbcTemplate.queryForList(
                 "select table_name from information_schema.tables where table_schema = 'public' and table_name <> 'flyway_schema_history'",
