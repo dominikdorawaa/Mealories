@@ -535,14 +535,33 @@ describe('ImportRecipe shared content', () => {
     vi.unstubAllGlobals();
   });
 
-  it('imports a shared link right away and forgets it', async () => {
-    mocks.get.mockResolvedValue({ ...QUEUED, status: 'READING' });
+  const confirmShare = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: t('recipeImport.sharedImport') }));
+  };
+
+  it('waits for the user before importing a shared link', async () => {
     await storeShare({ text: 'Look! https://vm.tiktok.com/abc/' });
     renderImport();
 
+    await screen.findByRole('button', { name: t('recipeImport.sharedImport') });
+    expect(screen.getByText('https://vm.tiktok.com/abc/')).toBeTruthy();
+    expect(mocks.start).not.toHaveBeenCalled();
+    cleanup();
+    renderImport();
+
+    await screen.findByRole('button', { name: t('recipeImport.sharedImport') });
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it('imports a confirmed shared link and forgets it', async () => {
+    mocks.get.mockResolvedValue({ ...QUEUED, status: 'READING' });
+    await storeShare({ text: 'Look! https://vm.tiktok.com/abc/' });
+    renderImport();
+    await confirmShare();
+
     expect(await screen.findByText(t('recipeImport.stage.READING'))).toBeTruthy();
     expect(screen.getByText('https://vm.tiktok.com/abc/')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: t('recipeImport.sharedRetry') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('recipeImport.sharedImport') })).toBeNull();
     expect(mocks.start).toHaveBeenCalledExactlyOnceWith({ url: 'https://vm.tiktok.com/abc/' });
     cleanup();
     renderImport();
@@ -553,18 +572,21 @@ describe('ImportRecipe shared content', () => {
   it('imports shared photos, PDF files and text', async () => {
     await storeShare({}, [{ name: 'a.png', type: 'image/png' }]);
     renderImport();
+    await confirmShare();
     expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
     expect(mocks.start).toHaveBeenLastCalledWith({ photos: [expect.any(Blob)] });
     cleanup();
 
     await storeShare({}, [{ name: 'a.pdf', type: 'application/pdf' }]);
     renderImport();
+    await confirmShare();
     expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
     expect(mocks.start.mock.lastCall?.[0].pdf.name).toBe('a.pdf');
     cleanup();
 
     await storeShare({ text: '3 eggs and flour' });
     renderImport();
+    await confirmShare();
     expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
     expect(mocks.start).toHaveBeenLastCalledWith({ text: '3 eggs and flour' });
   });
@@ -573,11 +595,13 @@ describe('ImportRecipe shared content', () => {
     mocks.start.mockRejectedValueOnce(new Error('offline'));
     await storeShare({ url: 'https://example.com/omelette' });
     renderImport();
-    await screen.findByRole('button', { name: t('recipeImport.sharedRetry') });
+    await confirmShare();
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1));
+    await screen.findByRole('button', { name: t('recipeImport.sharedImport') });
     cleanup();
     renderImport();
 
-    const retry = await screen.findByRole('button', { name: t('recipeImport.sharedRetry') });
+    const retry = await screen.findByRole('button', { name: t('recipeImport.sharedImport') });
     expect(mocks.start).toHaveBeenCalledTimes(1);
     fireEvent.click(retry);
 
@@ -589,6 +613,8 @@ describe('ImportRecipe shared content', () => {
     mocks.start.mockRejectedValueOnce(new Error('offline'));
     await storeShare({ url: 'https://example.com/omelette' });
     renderImport();
+    await confirmShare();
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole('button', { name: t('recipeImport.sharedDiscard') }));
 
     expect(screen.queryByText(t('recipeImport.shared'))).toBeNull();
@@ -606,9 +632,9 @@ describe('ImportRecipe shared content', () => {
     });
     await storeShare({ url: 'https://example.com/omelette' });
     renderImport();
-    await screen.findByRole('button', { name: t('recipeImport.sharedRetry') });
+    await confirmShare();
 
-    expect(await hasNewShare()).toBe(true);
+    await waitFor(async () => expect(await hasNewShare()).toBe(true));
   });
 
   it.each([

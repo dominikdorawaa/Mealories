@@ -787,7 +787,7 @@
   "recipeImport.pdfTooLarge": "The PDF file is too large. The maximum size is 10 MB.",
   "recipeImport.tooManyPhotos": "You can pick up to {count} photos at once.",
   "recipeImport.shared": "Shared recipe",
-  "recipeImport.sharedRetry": "Try again",
+  "recipeImport.sharedImport": "Import",
   "recipeImport.sharedDiscard": "Discard",
   "recipeImport.shareFailed": "Could not receive the shared recipe. Share it again.",
   "recipeImport.shareEmpty": "The shared content has no link, text or file.",
