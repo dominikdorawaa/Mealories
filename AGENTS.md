@@ -25,3 +25,4 @@
 - Przy większych zmianach przed PR zaproponuj skill thermo-nuclear-code-quality-review, a okresowo improve-codebase-architecture (najpierw przejrzyj jego SKILL.md, bo skanery oznaczyły go jako ryzykowny).
 - Przy zmianach we froncie i PWA proponuj skille interface-review, viewport-audit i mobile-native; przy tekstach w aplikacji better-writing. Aplikacja jest testowana na Samsungu Galaxy S23, więc sprawdzaj widok mobilny.
 - Proponuj użycie zainstalowanych skilli, gdy pasują do zadania. Jeśli użytkownik o nich zapomni, uruchom je sam tam, gdzie są tanie i bezpieczne, a przy kosztownych najpierw zapytaj.
+- Po zmergowaniu PR zawsze usuń jego gałąź (zdalną i lokalną) oraz powiązany worktree.
