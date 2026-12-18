@@ -169,6 +169,7 @@ export type ApiProfileInput = Record<string, unknown>;
 export type ApiShoppingItem = {
   id: string;
   ingredient_name: string;
+  original_name: string | null;
   quantity: number | null;
   unit: string | null;
   is_checked: boolean;
@@ -179,6 +180,7 @@ export type ApiShoppingItem = {
 
 export type ApiShoppingItemInput = {
   ingredient_name: string;
+  original_name?: string | null;
   quantity?: number | null;
   unit?: string | null;
   is_checked?: boolean;

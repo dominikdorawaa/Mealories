@@ -21,4 +21,11 @@ public interface ShoppingDepartmentAssignmentRepository extends JpaRepository<Sh
             + "values (gen_random_uuid(), :userId, :productName, :department) "
             + "on conflict (user_id, product_name) do update set department = excluded.department", nativeQuery = true)
     void upsert(UUID userId, String productName, String department);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into shopping_department_assignments (id, user_id, product_name, department) "
+            + "select gen_random_uuid(), user_id, :newName, department from shopping_department_assignments "
+            + "where user_id = :userId and product_name = :oldName "
+            + "on conflict (user_id, product_name) do nothing", nativeQuery = true)
+    void copyIfMissing(UUID userId, String oldName, String newName);
 }
