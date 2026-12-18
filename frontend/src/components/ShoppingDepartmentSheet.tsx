@@ -26,7 +26,7 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
   const [editedName, setEditedName] = useState(productName);
   const [nameMissing, setNameMissing] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
+  const [departmentName, setDepartmentName] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const newName = editedName.trim();
@@ -41,7 +41,7 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
   };
 
   const submit = () => {
-    const trimmed = name.trim();
+    const trimmed = departmentName.trim();
     if (!trimmed) {
       setError(t('shopping.departmentNameRequired'));
       return;
@@ -133,10 +133,10 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
                 autoFocus
                 autoComplete="off"
                 type="text"
-                value={name}
+                value={departmentName}
                 maxLength={MAX_DEPARTMENT_NAME_LENGTH}
                 onChange={event => {
-                  setName(event.target.value);
+                  setDepartmentName(event.target.value);
                   setError(null);
                 }}
                 placeholder={t('shopping.newDepartmentPlaceholder')}

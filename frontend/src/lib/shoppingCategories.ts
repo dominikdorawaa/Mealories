@@ -59,8 +59,12 @@ export function shoppingDepartmentList(departments: ShoppingDepartments): Shoppi
   return [...builtIn.slice(0, -1), ...custom, builtIn[builtIn.length - 1]];
 }
 
+export function assignedDepartment(name: string | null | undefined, departments: ShoppingDepartments): string | undefined {
+  return departments.assignments.find(assignment => assignment.product_name === normalizeProductName(name))?.department;
+}
+
 export function shoppingDepartmentId(name: string | null | undefined, departments: ShoppingDepartments): string {
-  const assigned = departments.assignments.find(assignment => assignment.product_name === normalizeProductName(name))?.department;
+  const assigned = assignedDepartment(name, departments);
   const known = assigned && shoppingDepartmentList(departments).some(department => department.id === assigned);
   return known ? assigned : shoppingCategoryId(name);
 }
@@ -89,10 +93,8 @@ export function withShoppingAssignment(departments: ShoppingDepartments, product
 }
 
 export function withRenamedProduct(departments: ShoppingDepartments, oldName: string, newName: string): ShoppingDepartments {
-  const departmentOf = (name: string) =>
-    departments.assignments.find(assignment => assignment.product_name === normalizeProductName(name))?.department;
-  const remembered = departmentOf(oldName);
-  return remembered && !departmentOf(newName) ? withShoppingAssignment(departments, newName, remembered) : departments;
+  const remembered = assignedDepartment(oldName, departments);
+  return remembered && !assignedDepartment(newName, departments) ? withShoppingAssignment(departments, newName, remembered) : departments;
 }
 
 export function withoutShoppingDepartment(departments: ShoppingDepartments, departmentId: string): ShoppingDepartments {

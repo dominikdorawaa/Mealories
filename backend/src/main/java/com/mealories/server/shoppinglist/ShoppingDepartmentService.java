@@ -82,7 +82,7 @@ public class ShoppingDepartmentService {
     }
 
     @Transactional
-    public void keepAfterRename(UUID userId, String oldName, String newName) {
+    public void copyDepartmentToNewName(UUID userId, String oldName, String newName) {
         assignmentRepository.copyIfMissing(userId, normalizeProductName(oldName), normalizeProductName(newName));
     }
 

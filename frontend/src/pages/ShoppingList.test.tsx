@@ -449,13 +449,13 @@ describe('ShoppingList renaming', () => {
     expect(screen.getByRole('checkbox', { name: 'Bread rolls (bułki)' })).toBeTruthy();
     expect(groupNames()).toContain(t('shopping.category.bakery'));
     await waitFor(() => expect(status()).toContain(t('shopping.renamed')));
-    expect(renameItem).toHaveBeenCalledWith('s1', 'Bread rolls (bułki)');
+    expect(renameItem).toHaveBeenCalledWith('s1', 'Bread rolls (bułki)', true);
 
     fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
 
     expect(screen.getByRole('checkbox', { name: 'Paper towels' })).toBeTruthy();
     expect(screen.queryByRole('status')).toBeNull();
-    await waitFor(() => expect(renameItem).toHaveBeenLastCalledWith('s1', 'Paper towels'));
+    await waitFor(() => expect(renameItem).toHaveBeenLastCalledWith('s1', 'Paper towels', false));
   });
 
   it('puts the old name back when saving fails', async () => {
@@ -496,7 +496,7 @@ describe('ShoppingList renaming', () => {
     fireEvent.click(sheet().getByRole('button', { name: t('shopping.category.dairy') }));
 
     await waitFor(() => expect(status()).toContain(t('shopping.renamed')));
-    expect(renameItem).toHaveBeenCalledWith('s1', 'Kitchen roll');
+    expect(renameItem).toHaveBeenCalledWith('s1', 'Kitchen roll', true);
     expect(assign).toHaveBeenCalledWith({ product_name: 'Kitchen roll', department: 'dairy' });
   });
 
@@ -508,7 +508,7 @@ describe('ShoppingList renaming', () => {
     edit('Paper towels', 'Chleb');
     fireEvent.click(sheet().getByRole('button', { name: t('shopping.category.other') }));
 
-    await waitFor(() => expect(renameItem).toHaveBeenCalledWith('s1', 'Chleb'));
+    await waitFor(() => expect(renameItem).toHaveBeenCalledWith('s1', 'Chleb', true));
     expect(assign).toHaveBeenCalledWith({ product_name: 'Chleb', department: 'other' });
     await waitFor(() => expect(mocks.refreshShoppingList).toHaveBeenCalled());
     expect(status()).toContain(t('shopping.moveFailed'));
@@ -522,8 +522,58 @@ describe('ShoppingList renaming', () => {
     edit('Paper towels', 'Chleb');
     fireEvent.click(sheet().getByRole('button', { name: t('shopping.category.bakery') }));
 
-    await waitFor(() => expect(renameItem).toHaveBeenCalledWith('s1', 'Chleb'));
+    await waitFor(() => expect(renameItem).toHaveBeenCalledWith('s1', 'Chleb', true));
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('drops the department kept for the new name when saving fails', async () => {
+    vi.mocked(api.shoppingList.getDepartments).mockResolvedValue({
+      custom: [],
+      assignments: [{ product_name: 'paper towels', department: 'bakery' }],
+    });
+    APP_DATA.shoppingList = [...ITEMS, { id: 's4', ingredient_name: 'Kitchen roll', quantity: 1, unit: 'pcs', is_checked: false }];
+    vi.spyOn(api.shoppingList, 'renameItem').mockRejectedValue(new Error('offline'));
+    renderPage();
+    await waitFor(() => expect(groupNames()).toContain(t('shopping.category.bakery')));
+
+    rename('Paper towels', 'Kitchen roll');
+    expect(groupNames()).not.toContain(t('shopping.category.other'));
+
+    await waitFor(() => expect(status()).toContain(t('shopping.renameFailed')));
+    expect(groupNames()).toContain(t('shopping.category.other'));
+  });
+
+  it('keeps a newer name when an older rename fails late', async () => {
+    let failFirst!: () => void;
+    vi.spyOn(api.shoppingList, 'renameItem')
+      .mockImplementationOnce(() => new Promise((_, reject) => { failFirst = () => reject(new Error('offline')); }))
+      .mockResolvedValueOnce({} as never);
+    renderPage();
+
+    rename('Paper towels', 'Kitchen roll');
+    rename('Kitchen roll', 'Napkins');
+    await waitFor(() => expect(status()).toContain(t('shopping.renamed')));
+    failFirst();
+
+    await waitFor(() => expect(status()).toContain(t('shopping.renameFailed')));
+    expect(screen.getByRole('checkbox', { name: 'Napkins' })).toBeTruthy();
+  });
+
+  it('links a recipe ingredient to the product it came from when names repeat', async () => {
+    const toggleItem = vi.spyOn(api.shoppingList, 'toggleItem').mockResolvedValue({} as never);
+    APP_DATA.shoppingList = [
+      { id: 'butter', ingredient_name: 'Milk', original_name: 'Butter', quantity: 1, unit: 'pcs', is_checked: false },
+      { id: 'milk', ingredient_name: 'Milk', original_name: null, quantity: 1, unit: 'l', is_checked: false },
+    ];
+    APP_DATA.shoppingListRecipes = [{ id: 'r1', name: 'Cake', portions: 1, ingredients: [{ name: 'Milk', amount: 1, unit: 'l' }, { name: 'Butter', amount: 1, unit: 'pcs' }] }];
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.viewRecipes') }));
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Milk' }));
+    expect(toggleItem).toHaveBeenLastCalledWith('milk', true);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Butter' }));
+    expect(toggleItem).toHaveBeenLastCalledWith('butter', true);
+    await waitFor(() => expect(mocks.refreshShoppingList).toHaveBeenCalled());
   });
 
   it('keeps a renamed product linked to its recipe ingredient, also after removing and undoing', async () => {

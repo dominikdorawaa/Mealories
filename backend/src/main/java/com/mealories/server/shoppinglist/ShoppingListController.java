@@ -20,7 +20,7 @@ import java.util.UUID;
 @RequestMapping("/api/shopping-list")
 public class ShoppingListController {
 
-    public record ItemUpdate(String ingredientName, Boolean isChecked) {
+    public record ItemUpdate(String ingredientName, Boolean keepDepartment, Boolean isChecked) {
     }
 
     @Autowired
@@ -99,7 +99,9 @@ public class ShoppingListController {
         return shoppingListRepository.findByIdAndUser(id, user).map(item -> {
             if (newName != null) {
                 InputChecks.requireName(newName, "shopping.item-name-missing");
-                departmentService.keepAfterRename(user.getId(), item.getIngredientName(), newName);
+                if (Boolean.TRUE.equals(update.keepDepartment())) {
+                    departmentService.copyDepartmentToNewName(user.getId(), item.getIngredientName(), newName);
+                }
                 item.rename(newName);
             }
             if (update.isChecked() != null) {

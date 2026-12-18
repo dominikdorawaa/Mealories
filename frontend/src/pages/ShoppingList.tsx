@@ -90,8 +90,8 @@ function writeGrouped(grouped: boolean) {
 
 function findByRecipeIngredient(items: ShoppingItem[], name: string): ShoppingItem | undefined {
   const wanted = (name || '').toLowerCase();
-  return items.find(item => (item.ingredient_name || '').toLowerCase() === wanted)
-    ?? items.find(item => item.original_name?.toLowerCase() === wanted);
+  return items.find(item => (item.original_name ?? item.ingredient_name ?? '').toLowerCase() === wanted)
+    ?? items.find(item => item.ingredient_name?.toLowerCase() === wanted);
 }
 
 function restoreAt(list: ShoppingItem[], target: ShoppingItem, index: number): ShoppingItem[] {
@@ -122,7 +122,7 @@ export function ShoppingList() {
   const showSnackbar = (message: string, onUndo?: () => void) =>
     setSnackbar(previous => ({ id: (previous?.id ?? 0) + 1, message, onUndo, durationMs: onUndo ? undefined : SUCCESS_TOAST_MS }));
 
-  const { departments, move, remove, keepAfterRename, reload: reloadDepartments } = useShoppingDepartments({
+  const { departments, move, remove, copyDepartmentToNewName } = useShoppingDepartments({
     onMoved: label => showSnackbar(t('shopping.moved', { department: label })),
     onMoveFailed: () => showSnackbar(t('shopping.moveFailed')),
     onDeleted: undo => showSnackbar(t('shopping.departmentDeleted'), () => {
@@ -206,39 +206,47 @@ export function ShoppingList() {
     );
   };
 
-  const saveName = (item: ShoppingItem, name: string, onSaved: () => void, moving?: Promise<boolean>) => {
-    const replaceItem = (changes: Partial<ShoppingItem>) =>
-      setShoppingList((prev: ShoppingItem[]) => prev.map(other => (other.id === item.id ? { ...other, ...changes } : other)));
-    replaceItem({ ingredient_name: name, original_name: item.original_name ?? item.ingredient_name });
-    keepAfterRename(item.ingredient_name, name);
+  const replaceName = (from: ShoppingItem, to: ShoppingItem) =>
+    setShoppingList((prev: ShoppingItem[]) =>
+      prev.map(item => (item.id === from.id && item.ingredient_name === from.ingredient_name
+        ? { ...item, ingredient_name: to.ingredient_name, original_name: to.original_name }
+        : item)),
+    );
+
+  const saveName = (from: ShoppingItem, to: ShoppingItem, request: Promise<unknown>, onSaved?: () => void) => {
+    replaceName(from, to);
     return runMutation(
       async () => {
-        const [renamed, moved] = await Promise.allSettled([api.shoppingList.renameItem(item.id, name), moving]);
-        if (renamed.status === 'rejected') throw renamed.reason;
-        void reloadDepartments();
-        if (moved.status === 'fulfilled' && moved.value !== false) onSaved();
+        await request;
+        onSaved?.();
       },
       'Error renaming item:',
       () => {
-        replaceItem({ ingredient_name: item.ingredient_name, original_name: item.original_name });
+        replaceName(to, from);
         showSnackbar(t('shopping.renameFailed'));
       },
     );
   };
 
-  const renameItem = (item: ShoppingItem, name: string, moving?: Promise<boolean>) => {
+  const renameItem = (item: ShoppingItem, name: string, moving = Promise.resolve(true)) => {
     setMovingItem(null);
     if (name === item.ingredient_name) return;
     const renamed = { ...item, ingredient_name: name, original_name: item.original_name ?? item.ingredient_name };
+    const request = api.shoppingList.renameItem(item.id, name, true);
     const undo = () => {
       setSnackbar(null);
-      void saveName(renamed, item.ingredient_name, () => {});
+      void saveName(renamed, item, api.shoppingList.renameItem(item.id, item.ingredient_name, false));
     };
-    void saveName(item, name, () => showSnackbar(t('shopping.renamed'), undo), moving);
+    void copyDepartmentToNewName(item.ingredient_name, name, request);
+    void saveName(item, renamed, moving.then(() => request), async () => {
+      if (await moving) showSnackbar(t('shopping.renamed'), undo);
+    });
   };
 
-  const saveDepartment = (item: ShoppingItem, request: DepartmentMove, label: string, name: string) =>
-    renameItem(item, name, move(name, request, label));
+  const saveDepartment = (item: ShoppingItem, request: DepartmentMove, label: string, name: string) => {
+    const moving = move(name, request, label);
+    renameItem(item, name, moving);
+  };
 
   const pickDepartment = (item: ShoppingItem, departmentId: string, name: string) => {
     if (departmentId === shoppingDepartmentId(name, withRenamedProduct(departments, item.ingredient_name, name))) {

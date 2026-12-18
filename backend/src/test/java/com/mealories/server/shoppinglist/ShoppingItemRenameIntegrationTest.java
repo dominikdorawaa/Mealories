@@ -74,6 +74,10 @@ class ShoppingItemRenameIntegrationTest {
         return patch(id, "{\"ingredient_name\":\"" + name + "\"}").andExpect(status().isOk());
     }
 
+    private void renameKeepingDepartment(String id, String name) throws Exception {
+        patch(id, "{\"ingredient_name\":\"" + name + "\",\"keep_department\":true}").andExpect(status().isOk());
+    }
+
     private void assign(String name, String department) throws Exception {
         send("PUT", DEPARTMENTS + "/assignments",
                 "{\"product_name\":\"" + name + "\",\"department\":\"" + department + "\"}").andExpect(status().isOk());
@@ -127,7 +131,7 @@ class ShoppingItemRenameIntegrationTest {
         String id = addItem("Hummus");
         assign("Hummus", "dairy");
 
-        rename(id, " Classic  HUMMUS ");
+        renameKeepingDepartment(id, " Classic  HUMMUS ");
 
         send("GET", DEPARTMENTS, "")
                 .andExpect(jsonPath("$.assignments[*].product_name", contains("classic hummus", "hummus")))
@@ -140,15 +144,27 @@ class ShoppingItemRenameIntegrationTest {
         assign("Hummus", "dairy");
         assign("Bread", "bakery");
 
-        rename(id, "Bread");
+        renameKeepingDepartment(id, "Bread");
 
         send("GET", DEPARTMENTS, "")
                 .andExpect(jsonPath("$.assignments[*].department", contains("bakery", "dairy")));
     }
 
     @Test
+    void undoingARenameDoesNotRememberADepartmentForTheOldName() throws Exception {
+        String id = addItem("Paper towels");
+        assign("Kitchen roll", "dairy");
+        renameKeepingDepartment(id, "Kitchen roll");
+
+        rename(id, "Paper towels");
+
+        send("GET", DEPARTMENTS, "")
+                .andExpect(jsonPath("$.assignments[*].product_name", contains("kitchen roll")));
+    }
+
+    @Test
     void remembersNoDepartmentWhenTheOldNameHadNone() throws Exception {
-        rename(addItem("Milk"), "Bread");
+        renameKeepingDepartment(addItem("Milk"), "Bread");
 
         send("GET", DEPARTMENTS, "").andExpect(jsonPath("$.assignments", empty()));
     }
