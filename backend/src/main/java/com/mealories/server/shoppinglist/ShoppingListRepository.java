@@ -18,4 +18,6 @@ public interface ShoppingListRepository extends JpaRepository<ShoppingListItem, 
     Optional<ShoppingListItem> findByIdAndUser(UUID id, User user);
 
     void deleteByUser(User user);
+
+    void deleteByUserAndIdIn(User user, List<UUID> ids);
 }
