@@ -126,6 +126,26 @@ class ExtractedRecipeParserTest {
     }
 
     @Test
+    void keepsKitchenMeasureFractionsToTwoDecimalPlaces() {
+        String content = """
+                {"recipes": [{"name": "Sos", "ingredients": [
+                  {"name": "Sól", "amount": 0.25, "unit": "łyżki"},
+                  {"name": "Cukier", "amount": 0.6666, "unit": "szklanki"},
+                  {"name": "Cebula", "amount": 1.333, "unit": "garść"},
+                  {"name": "Pieprz", "amount": 0.0625, "unit": "łyżeczki"},
+                  {"name": "Chili", "amount": 0.001, "unit": "łyżeczki"}
+                ]}]}
+                """;
+
+        List<ExtractedIngredient> ingredients = ExtractedRecipeParser.parse(content).getFirst().ingredients();
+
+        assertThat(ingredients)
+                .extracting(ExtractedIngredient::amount, ExtractedIngredient::unit)
+                .containsExactly(tuple(0.25, "tbsp"), tuple(0.67, "cup"), tuple(1.33, "piece"),
+                        tuple(0.06, "tsp"), tuple(0.01, "tsp"));
+    }
+
+    @Test
     void dropsOvenModeForAirFryerRecipes() {
         String content = """
                 {"recipes": [{"name": "Frytki", "oven_temperature": 200, "oven_mode": "FAN", "appliance": "AIR_FRYER",

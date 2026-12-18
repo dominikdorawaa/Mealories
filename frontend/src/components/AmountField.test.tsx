@@ -46,8 +46,9 @@ describe('AmountField', () => {
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.change(input, { target: { value: '51' } });
     fireEvent.change(input, { target: { value: '1.25' } });
+    fireEvent.change(input, { target: { value: '1.255' } });
 
-    expect(onChange.mock.calls).toEqual([[2.5], ['']]);
+    expect(onChange.mock.calls).toEqual([[2.5], [''], [1.25]]);
   });
 
   it('lets the unit be changed from the list', () => {

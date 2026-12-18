@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AppDataProvider, useAppData } from './AppDataContext'
+import { formatKitchenAmount } from './kitchenAmount'
 import { ApiError } from './apiClient'
 
 const CONSENT = '2026-12-09T10:00:00Z'
@@ -40,6 +41,7 @@ function AppDataProbe({ changes = {}, date = '2026-10-17', excludedMealId, onErr
       <p data-testid="loading">{String(data.loading)}</p>
       <p data-testid="meal-names">{meals.map((meal: { name: string }) => meal.name).join(', ')}</p>
       <p data-testid="status">{data.profileStatus}</p>
+      <p data-testid="kitchen-amount">{formatKitchenAmount(0.25, 'tbsp')}</p>
       <p data-testid="profile">{JSON.stringify(data.profile)}</p>
       <p data-testid="counts">{`recipes ${data.recipes.length}, meals ${data.userMeals.length}, items ${data.shoppingList.length}, list recipes ${data.shoppingListRecipes.map(recipe => `${recipe.id}x${recipe.portions}`).join(' ')}`}</p>
       <p data-testid="failed">{Object.entries(data.loadFailed).filter(([, failed]) => failed).map(([part]) => part).join(' ')}</p>
@@ -183,6 +185,17 @@ describe('AppDataProvider loading', () => {
 
     expect(text('counts')).toBe('recipes 0, meals 0, items 0, list recipes ')
     expect(text('profile')).toBe('null')
+  })
+
+  it('shows kitchen measures the way the account chose', async () => {
+    mocks.getProfile.mockResolvedValue({ target_kcal: 2000, health_consent_at: CONSENT, kitchen_fractions: false })
+    renderProvider()
+    await waitForLoad()
+
+    expect(text('kitchen-amount')).toBe('0.25')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply profile' }))
+    expect(text('kitchen-amount')).toBe('¼')
   })
 
   it('is ready when the profile has a calorie goal', async () => {

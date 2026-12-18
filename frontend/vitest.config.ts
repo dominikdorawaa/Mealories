@@ -96,6 +96,7 @@ export default defineConfig({
         'src/lib/SavedFoodProvider.tsx',
         'src/lib/productDraft.ts',
         'src/lib/inputLimits.ts',
+        'src/lib/kitchenAmount.ts',
         'src/lib/selectOnFocus.ts',
         'src/lib/compactNumber.ts',
         'src/lib/fitText.ts',

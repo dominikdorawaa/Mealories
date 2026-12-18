@@ -15,6 +15,7 @@ import {
   supportedIngredientUnit,
   recipeMacrosPerPortion,
 } from './recipeIngredient';
+import { setKitchenFractions } from './kitchenAmount';
 import { measure, withMeasures } from './measureFixtures';
 
 const skyr = { id: 'p1', name: 'Skyr', kcal: 65, protein: 12, fat: 0.2, carbs: 4.2, unit: '100g' };
@@ -157,16 +158,30 @@ describe('ingredientAmountLabel', () => {
     expect(ingredientAmountLabel({ amount: 2, unit: 'package', product: skyrIn(measure('package', 450)) })).toBe('2 opakowania (900 g)');
     expect(ingredientAmountLabel({ amount: 100, unit: 'package', product: skyrIn(measure('package', 50000)) })).toBe('100 opakowań (5 mln g)');
     expect(ingredientAmountLabel({ amount: 1, unit: 'package', product: juice })).toBe('1 opakowanie (1000 ml)');
-    expect(ingredientAmountLabel({ amount: 1.5, unit: 'tbsp', product: skyrIn(measure('tbsp', 20)) })).toBe('1.5 łyżki (30 g)');
+    expect(ingredientAmountLabel({ amount: 1.5, unit: 'tbsp', product: skyrIn(measure('tbsp', 20)) })).toBe('1\u00a0½ łyżki (30 g)');
+    expect(ingredientAmountLabel({ amount: 0.25, unit: 'tbsp', product: skyrIn(measure('tbsp', 20)) })).toBe('¼ łyżki (5 g)');
     expect(ingredientAmountLabel({ amount: 5, unit: 'tbsp', product: skyrIn(measure('tbsp', 20)) })).toBe('5 łyżek (100 g)');
     expect(ingredientAmountLabel({ amount: 2, unit: 'tbsp', product: withMeasures({ unit: '100ml' }, measure('tbsp', 15)) })).toBe('2 łyżki (30 ml)');
     expect(ingredientAmountLabel({ amount: 1, unit: 'pinch', product: skyrIn(measure('pinch', 0.5)) })).toBe('1 szczypta (0.5 g)');
-    expect(ingredientAmountLabel({ amount: 0.5, unit: 'pinch', product: skyrIn(measure('pinch', 0.5)) })).toBe('0.5 szczypty (0.3 g)');
+    expect(ingredientAmountLabel({ amount: 0.5, unit: 'pinch', product: skyrIn(measure('pinch', 0.5)) })).toBe('½ szczypty (0.3 g)');
+  });
+
+  it('declines the measure name by the number that is shown', () => {
+    const cups = (amount: number) => ingredientAmountLabel({ amount, unit: 'cup', product: null });
+    expect(cups(0.33 * 3)).toBe('1 szklanka');
+    expect(cups(5.01)).toBe('5 szklanek');
+    expect(cups(2.5)).toBe('2\u00a0½ szklanki');
+
+    setKitchenFractions(false);
+    expect(cups(0.33 * 3)).toBe('0.99 szklanki');
+    expect(cups(0.999)).toBe('1 szklanka');
+    setKitchenFractions(true);
   });
 
   it('shows the plain amount for base units, pieces of products counted per piece and old ingredients', () => {
     expect(ingredientAmountLabel({ amount: 150, unit: 'g', product: skyr })).toBe('150 g');
     expect(ingredientAmountLabel({ amount: 2, unit: 'piece', product: egg })).toBe('2 szt.');
+    expect(ingredientAmountLabel({ amount: 0.5, unit: 'piece', product: egg })).toBe('½ szt.');
     expect(ingredientAmountLabel({ amount: 1, unit: 'łyżka', product: null })).toBe('1 łyżka');
     expect(ingredientAmountLabel({ amount: 2, unit: 'package', product: null })).toBe('2 opak.');
     expect(ingredientAmountLabel({ amount: 1, unit: 'tbsp', product: skyr })).toBe('1 łyżka');
@@ -224,6 +239,10 @@ describe('ingredient variants', () => {
       .toEqual({ amount: 250, unit: 'g' });
     expect(swappedQuantity(edited, { label: 'karton', amount: 1, unit: 'piece', product: carton }))
       .toEqual({ amount: 1, unit: 'piece' });
+    expect(swappedQuantity({ ...edited, product: withMeasures(milk, measure('tbsp', 15)), amount: 4, unit: 'tbsp' }, { label: 'x', amount: 1, unit: 'cup', product: spelt }))
+      .toEqual({ amount: 0.48, unit: 'cup' });
+    expect(swappedQuantity({ ...edited, product: withMeasures(milk, measure('tbsp', 15)), amount: 0.5, unit: 'tbsp' }, { label: 'x', amount: 1, unit: 'cup', product: spelt }))
+      .toEqual({ amount: 0.06, unit: 'cup' });
   });
 
   it('takes the amount of another food and keeps it for a variant of the same food', () => {

@@ -42,10 +42,13 @@ describe('groupByShoppingCategory', () => {
 });
 
 describe('formatShoppingAmount', () => {
-  it('rounds weights and volumes to whole numbers and keeps fractions of pieces', () => {
+  it('rounds weights and volumes to whole numbers and shows kitchen measures as fractions', () => {
     expect(formatShoppingAmount(134.25, 'g')).toBe('134');
     expect(formatShoppingAmount(199.5, ' ML ')).toBe('200');
-    expect(formatShoppingAmount(1.255, 'pcs')).toBe('1.25');
+    expect(formatShoppingAmount(0.255, 'kg')).toBe('0.26');
+    expect(formatShoppingAmount(1.255, 'pcs')).toBe('1\u00a0¼');
+    expect(formatShoppingAmount(0.5, 'łyżki')).toBe('½');
+    expect(formatShoppingAmount(1.1, 'tbsp')).toBe('1.1');
     expect(formatShoppingAmount(2, null)).toBe('2');
   });
 });

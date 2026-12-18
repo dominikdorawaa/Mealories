@@ -27,6 +27,7 @@ export function apiProfile(overrides: Partial<ApiProfile> = {}): ApiProfile {
     target_carbs_max: null,
     meal_config: null,
     visible_meals: null,
+    kitchen_fractions: true,
     health_consent_at: null,
     health_consent_version: null,
     ...overrides,

@@ -1,5 +1,7 @@
 import type { Product } from './apiTypes';
 import { formatCompactNumber } from './compactNumber';
+import { roundedAmount } from './inputLimits';
+import { formatKitchenAmount, shownKitchenAmount } from './kitchenAmount';
 import {
   baseMeasureCode,
   defaultMeasure,
@@ -66,7 +68,7 @@ export function swappedQuantity(ingredient: IngredientDraft, variant: Ingredient
   if (isPerPiece(variant.product)) return { amount: variant.amount, unit: variant.unit };
   const grams = ingredientGrams(ingredient);
   const perUnit = measureBaseAmount(variant.product, variant.unit, 1);
-  if (grams && perUnit) return { amount: Math.max(0.1, Math.round((grams / perUnit) * 10) / 10), unit: variant.unit };
+  if (grams && perUnit) return { amount: roundedAmount(grams / perUnit), unit: variant.unit };
   return { amount: variant.amount, unit: variant.unit };
 }
 
@@ -158,7 +160,7 @@ export function recipeMacrosPerPortion(
 }
 
 export function ingredientUnitLabel(unit: string, amount = 1, product?: ScalableProduct | null): string {
-  return unitLabel(unit, amount, product);
+  return unitLabel(unit, shownKitchenAmount(amount), product);
 }
 
 export function ingredientBaseAmountLabel(ingredient: IngredientAmount): string | null {
@@ -170,7 +172,7 @@ export function ingredientBaseAmountLabel(ingredient: IngredientAmount): string 
 
 export function ingredientAmountLabel(ingredient: IngredientAmount): string {
   const amount = Number(ingredient.amount) || 0;
-  const label = `${formatCompactNumber(amount, 1)} ${ingredientUnitLabel(ingredient.unit, amount, ingredient.product)}`;
+  const label = `${formatKitchenAmount(amount, ingredient.unit)} ${ingredientUnitLabel(ingredient.unit, amount, ingredient.product)}`;
   const base = ingredientBaseAmountLabel(ingredient);
   return base ? `${label} (${base})` : label;
 }

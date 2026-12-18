@@ -25,13 +25,7 @@ public class ProfileService {
     public Optional<UserProfile> getProfileByEmail(String email) {
         return userRepository.findByEmail(email)
                 .map(user -> profileRepository.findById(user.getId())
-                        .orElseGet(() -> {
-                            UserProfile defaultProfile = new UserProfile();
-                            defaultProfile.setUser(user);
-                            defaultProfile.setId(user.getId());
-                            defaultProfile.setNewProfile(true);
-                            return profileRepository.save(defaultProfile);
-                        }));
+                        .orElseGet(() -> profileRepository.save(UserProfile.createFor(user))));
     }
 
     @Transactional
@@ -68,6 +62,7 @@ public class ProfileService {
         if (updatedProfile.getTargetCarbsMax() != null) existing.setTargetCarbsMax(updatedProfile.getTargetCarbsMax());
         if (updatedProfile.getMealConfig() != null) existing.setMealConfig(updatedProfile.getMealConfig());
         if (updatedProfile.getVisibleMeals() != null) existing.setVisibleMeals(updatedProfile.getVisibleMeals());
+        if (updatedProfile.getKitchenFractions() != null) existing.setKitchenFractions(updatedProfile.getKitchenFractions());
 
         return profileRepository.save(existing);
     }
@@ -93,13 +88,7 @@ public class ProfileService {
 
     private UserProfile profileOf(User user) {
         return profileRepository.findLockedById(user.getId())
-                .orElseGet(() -> {
-                    UserProfile profile = new UserProfile();
-                    profile.setUser(user);
-                    profile.setId(user.getId());
-                    profile.setNewProfile(true);
-                    return profile;
-                });
+                .orElseGet(() -> UserProfile.createFor(user));
     }
 
     private static void validate(UserProfile profile) {

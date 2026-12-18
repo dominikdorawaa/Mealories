@@ -179,6 +179,7 @@ describe('ShoppingList by recipes', () => {
       ingredients: [
         { name: 'Olive oil', amount: 1, unit: 'tbsp', product: oil },
         { name: 'Milk', amount: 100, unit: 'ml', product: oil },
+        { name: 'Flour', amount: 0.495, unit: 'cup' },
       ],
     }];
     renderPage();
@@ -187,6 +188,7 @@ describe('ShoppingList by recipes', () => {
 
     expect(screen.getByText('2 łyżki (30 ml)')).toBeTruthy();
     expect(screen.getByText('200 ml')).toBeTruthy();
+    expect(screen.getByText('1 szklanka')).toBeTruthy();
   });
 });
 
@@ -252,7 +254,7 @@ describe('ShoppingList products', () => {
     expect(screen.getByRole('heading', { name: t('shopping.category.grains') })).toBeTruthy();
     expect(screen.getByRole('heading', { name: t('shopping.category.other') })).toBeTruthy();
     expect(screen.getByText('500 g')).toBeTruthy();
-    expect(screen.getByText('1.25 pcs')).toBeTruthy();
+    expect(screen.getByText('1 ¼ pcs')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /Banana/ }) as HTMLInputElement).checked).toBe(true);
   });
 

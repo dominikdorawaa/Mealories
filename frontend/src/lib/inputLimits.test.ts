@@ -52,14 +52,15 @@ describe('acceptsLimitedNumber', () => {
     expect(acceptsLimitedNumber('5001', 5000)).toBe(false);
   });
 
-  it('accepts one decimal place by default and rejects more', () => {
+  it('accepts two decimal places by default and rejects more', () => {
     expect(acceptsLimitedNumber('1.', 100)).toBe(true);
-    expect(acceptsLimitedNumber('1.2', 100)).toBe(true);
-    expect(acceptsLimitedNumber('1.25', 100)).toBe(false);
+    expect(acceptsLimitedNumber('0.25', 100)).toBe(true);
+    expect(acceptsLimitedNumber('0,33', 100)).toBe(true);
+    expect(acceptsLimitedNumber('0.333', 100)).toBe(false);
   });
 
   it('respects a custom number of decimal places', () => {
-    expect(acceptsLimitedNumber('1.25', 100, 2)).toBe(true);
+    expect(acceptsLimitedNumber('1.25', 100, 1)).toBe(false);
     expect(acceptsLimitedNumber('1.5', 100, 0)).toBe(false);
     expect(acceptsLimitedNumber('15', 100, 0)).toBe(true);
   });
@@ -89,7 +90,7 @@ describe('isPositiveWithinLimit', () => {
 
 describe('numberFieldProps', () => {
   it('describes a decimal field without autofill suggestions', () => {
-    expect(numberFieldProps(5000)).toMatchObject({ type: 'number', inputMode: 'decimal', autoComplete: 'off', min: 0, max: 5000, step: 0.1 });
+    expect(numberFieldProps(5000)).toMatchObject({ type: 'number', inputMode: 'decimal', autoComplete: 'off', min: 0, max: 5000, step: 0.01 });
   });
 
   it('uses the numeric keyboard for whole numbers', () => {

@@ -1,4 +1,5 @@
 import { t, type MessageKey } from '../i18n';
+import { formatKitchenAmount } from './kitchenAmount';
 
 export type ShoppingCategoryId = 'produce' | 'bakery' | 'meat' | 'dairy' | 'grains' | 'condiments' | 'other';
 
@@ -97,5 +98,5 @@ export function withoutShoppingDepartment(departments: ShoppingDepartments, depa
 export function formatShoppingAmount(amount: number, unit: string | null | undefined): string {
   const normalized = (unit ?? '').toLowerCase().trim();
   if (['g', 'ml', 'kcal', 'mg'].includes(normalized)) return String(Math.round(amount));
-  return String(Math.round(amount * 100) / 100);
+  return formatKitchenAmount(amount, normalized);
 }

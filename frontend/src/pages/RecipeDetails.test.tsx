@@ -259,6 +259,24 @@ describe('RecipeDetails loading', () => {
     expect(screen.getByText('20 łyżek')).toBeTruthy();
   });
 
+  it('shows kitchen measures as fractions and keeps grams as numbers', async () => {
+    mocks.getRecipe.mockResolvedValue({
+      ...OWN_RECIPE,
+      ingredients: [
+        { id: 'i1', name: 'Sól', amount: 0.25, unit: 'tbsp', product: null },
+        { id: 'i2', name: 'Miód', amount: 12.5, unit: 'g', product: null },
+      ],
+    });
+    renderDetails();
+
+    const [salt, honey] = await screen.findAllByTestId('recipe-ingredient');
+    expect(within(salt).getByText('¼ łyżki')).toBeTruthy();
+    expect(within(honey).getByText('12.5 g')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: t('recipeDetails.morePortions') }));
+    expect(within(screen.getAllByTestId('recipe-ingredient')[0]).getByText('0.28 łyżki')).toBeTruthy();
+  });
+
   it('shows the nutrition of each ingredient in macro colors for the chosen portions', async () => {
     mocks.getRecipe.mockResolvedValue({
       ...OWN_RECIPE,
@@ -933,7 +951,7 @@ describe('RecipeDetails amount limits', () => {
 
     fireEvent.change(portions, { target: { value: '51' } });
     expect(portions.value).toBe('1');
-    fireEvent.change(portions, { target: { value: '1.25' } });
+    fireEvent.change(portions, { target: { value: '1.255' } });
     expect(portions.value).toBe('1');
     fireEvent.change(portions, { target: { value: '50' } });
     expect(portions.value).toBe('50');

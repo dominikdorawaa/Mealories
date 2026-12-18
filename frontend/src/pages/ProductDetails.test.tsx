@@ -193,7 +193,7 @@ describe('ProductDetails kitchen measures', () => {
     await screen.findByDisplayValue('100');
     expect(unitOptions()).toEqual(['ml', 'szklanka (250 ml)', 'łyżka (15 ml)', 'łyżeczka (5 ml)', 'szczypta (0.5 ml)']);
     chooseUnit('tbsp');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' }))).toHaveProperty('value', '6.7');
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' }))).toHaveProperty('value', '6.67');
     expect(screen.getByTestId('amount-kcal').textContent).toBe('60');
 
     fireEvent.change(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' })), { target: { value: '2' } });
@@ -210,6 +210,21 @@ describe('ProductDetails kitchen measures', () => {
     expect(mocks.addMeal).toHaveBeenCalledWith(expect.objectContaining({
       portions_consumed: 10, measure_code: 'tsp', measure_amount: 2,
     }));
+  });
+
+  it('keeps a quarter and a small amount when switching to a bigger measure', async () => {
+    mocks.getProduct.mockResolvedValue(MILK);
+    renderDetails();
+
+    fireEvent.change(await screen.findByDisplayValue('100'), { target: { value: '62.5' } });
+    chooseUnit('cup');
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'szklanki' }))).toHaveProperty('value', '0.25');
+    expect(screen.getByText('¼ szklanki (62.5 ml)')).toBeTruthy();
+
+    chooseUnit('ml');
+    fireEvent.change(screen.getByDisplayValue('62.5'), { target: { value: '5' } });
+    chooseUnit('cup');
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'szklanki' }))).toHaveProperty('value', '0.02');
   });
 
   it('opens a plan item saved in a kitchen measure in that measure', async () => {
@@ -698,7 +713,7 @@ describe('ProductDetails plan item editing', () => {
 });
 
 describe('ProductDetails amount limits', () => {
-  it('does not accept grams above 5000 or more than one decimal place', async () => {
+  it('does not accept grams above 5000 or more than two decimal places', async () => {
     mocks.getProduct.mockResolvedValue(SKYR);
     renderDetails();
 
@@ -707,7 +722,7 @@ describe('ProductDetails amount limits', () => {
     expect(grams.value).toBe('5000');
     fireEvent.change(grams, { target: { value: '5001' } });
     expect(grams.value).toBe('5000');
-    fireEvent.change(grams, { target: { value: '12.25' } });
+    fireEvent.change(grams, { target: { value: '12.255' } });
     expect(grams.value).toBe('5000');
     expect(grams.getAttribute('autocomplete')).toBe('off');
     expect(grams.getAttribute('inputmode')).toBe('decimal');

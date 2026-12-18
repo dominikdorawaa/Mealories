@@ -159,6 +159,7 @@ export type ApiProfile = {
   target_carbs_max: number | null;
   meal_config: unknown;
   visible_meals: unknown;
+  kitchen_fractions: boolean | null;
   health_consent_at: string | null;
   health_consent_version: string | null;
 };

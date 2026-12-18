@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback } f
 import { type AuthUser, ApiError, api } from './apiClient';
 import type { ApiShoppingRecipe, RecipeSummary } from './apiTypes';
 import { resolveMealProduct } from './mealProducts';
+import { setKitchenFractions } from './kitchenAmount';
 import { profileMealTypes } from './mealTypes';
 import { sortRecipes } from './recipeFilters';
 import { useMealStore, type MealDays } from './useMealStore';
@@ -115,6 +116,7 @@ interface AppDataProviderProps {
 
 export function AppDataProvider({ children, user, onLogout }: AppDataProviderProps) {
   const [profile, setProfile] = useState<any>(null);
+  setKitchenFractions(profile?.kitchen_fractions !== false);
   const [profileFetch, setProfileFetch] = useState<ProfileFetch>('loading');
   const [recipes, setRecipes] = useState<any[]>([]);
   const [shoppingList, setShoppingList] = useState<any[]>([]);

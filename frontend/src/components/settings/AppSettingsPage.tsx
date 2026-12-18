@@ -27,7 +27,9 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   const [language, setChosenLanguage] = useState<Language>(getLanguage);
   const [productLanguage, setProductLanguage] = useState<Language>('pl');
   const navigate = useNavigate();
-  const { profile, applyProfile } = useAppData();
+  const { profile, applyProfile, saveProfile } = useAppData();
+  const [kitchenFractions, setKitchenFractions] = useState<boolean>(profile?.kitchen_fractions !== false);
+  const [amountFormatFailed, setAmountFormatFailed] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawFailed, setWithdrawFailed] = useState(false);
@@ -50,6 +52,18 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
     navigate('/onboarding');
   };
 
+  const chooseAmountFormat = async (fractions: boolean) => {
+    const previous = kitchenFractions;
+    setKitchenFractions(fractions);
+    setAmountFormatFailed(false);
+    try {
+      await saveProfile({ kitchen_fractions: fractions });
+    } catch {
+      setKitchenFractions(previous);
+      setAmountFormatFailed(true);
+    }
+  };
+
   return (
     <SettingsPage title={t('settings.app')} onBack={onBack} depth={depth}>
       <SettingsSectionLabel>{t('settings.units.height')}</SettingsSectionLabel>
@@ -65,6 +79,18 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
           setHeightUnit(unit);
         }}
       />
+
+      <SettingsSectionLabel>{t('settings.units.amounts')}</SettingsSectionLabel>
+      <ChoiceList
+        label={t('settings.units.amounts')}
+        value={kitchenFractions ? 'fractions' : 'decimals'}
+        options={[
+          { value: 'fractions', label: t('settings.units.fractions') },
+          { value: 'decimals', label: t('settings.units.decimals') },
+        ]}
+        onChange={format => void chooseAmountFormat(format === 'fractions')}
+      />
+      {amountFormatFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.units.saveFailed')}</p>}
 
       <SettingsSectionLabel>{t('settings.app.languages')}</SettingsSectionLabel>
       <SettingsGroup>
