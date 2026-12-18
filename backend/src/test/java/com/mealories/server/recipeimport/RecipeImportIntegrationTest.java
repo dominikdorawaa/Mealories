@@ -53,7 +53,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"recipe-import.app-daily-limit=100000", "recipe-import.address-daily-limit=100000"})
+@SpringBootTest(properties = "recipe-import.app-daily-limit=100000")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class RecipeImportIntegrationTest {

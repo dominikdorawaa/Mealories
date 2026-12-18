@@ -75,7 +75,6 @@ public class RecipeImportJobs {
     private final PdfRecipeSource pdfSource;
     private final PushNotifier notifier;
     private final UploadMemory uploadMemory;
-    private final ImportAddressLimit addressLimit;
     private final MessageSource messages;
     private final JsonMapper mapper;
     private final TransactionTemplate transactions;
@@ -87,7 +86,7 @@ public class RecipeImportJobs {
                             RecipeImportRepository repository, RecipeImportAttemptRepository attempts,
                             RecipeService recipeService, RecipeImageStorage storage, RecipeImportWorker worker,
                             WebRecipeSource webSource, PdfRecipeSource pdfSource, PushNotifier notifier,
-                            UploadMemory uploadMemory, ImportAddressLimit addressLimit,
+                            UploadMemory uploadMemory,
                             MessageSource messages, JsonMapper mapper, PlatformTransactionManager transactionManager,
                             @Value("${recipe-import.time-budget:45s}") Duration timeBudget) {
         this.userService = userService;
@@ -102,7 +101,6 @@ public class RecipeImportJobs {
         this.pdfSource = pdfSource;
         this.notifier = notifier;
         this.uploadMemory = uploadMemory;
-        this.addressLimit = addressLimit;
         this.messages = messages;
         this.mapper = mapper;
         this.transactions = new TransactionTemplate(transactionManager);
@@ -111,24 +109,22 @@ public class RecipeImportJobs {
         this.bootedAt = clock.instant();
     }
 
-    public RecipeImportView submit(List<MultipartFile> files, String text, String link, String email,
-                                   String address) {
+    public RecipeImportView submit(List<MultipartFile> files, String text, String link, String email) {
         UUID userId = userService.requireUser(email).getId();
         checkFiles(files);
         checkLimits(userId, clock.instant());
         UploadMemory.Reservation memory = uploadMemory.reserve(files);
         try {
-            return submit(source(files, text, link), userId, email, address, memory);
+            return submit(source(files, text, link), userId, email, memory);
         } catch (RuntimeException exception) {
             memory.close();
             throw exception;
         }
     }
 
-    private RecipeImportView submit(Source source, UUID userId, String email, String address,
-                                    UploadMemory.Reservation memory) {
+    private RecipeImportView submit(Source source, UUID userId, String email, UploadMemory.Reservation memory) {
         Locale language = LocaleContextHolder.getLocale();
-        RecipeImport created = reserve(userId, address, language, source.label());
+        RecipeImport created = reserve(userId, language, source.label());
         Runnable task = () -> {
             try (memory) {
                 run(created.getId(), source.loader(), userId, email, language);
@@ -240,10 +236,9 @@ public class RecipeImportJobs {
         return name.length() > MAX_LABEL_LENGTH ? name.substring(0, MAX_LABEL_LENGTH) : name;
     }
 
-    private synchronized RecipeImport reserve(UUID userId, String address, Locale language, String sourceLabel) {
+    private synchronized RecipeImport reserve(UUID userId, Locale language, String sourceLabel) {
         Instant now = clock.instant();
         checkLimits(userId, now);
-        addressLimit.use(address);
         RecipeImportAttempt attempt = quota.start(userId);
         RecipeImport recipeImport = new RecipeImport(userId, attempt.getId(), language.toLanguageTag(), now);
         recipeImport.setSourceLabel(sourceLabel);
