@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AddFood, URL_SYNC_DELAY_MS } from './AddFood';
 import { ProductDetails } from './ProductDetails';
+import { SavedFoodProvider } from '../lib/SavedFoodContext';
 import { MEASURE_KINDS } from '../lib/measureFixtures';
 import { t } from '../i18n';
 
@@ -133,17 +134,23 @@ function LocationProbe() {
   );
 }
 
-function renderAddFood(url = ADD_FOOD_URL) {
-  return render(
-    <MemoryRouter initialEntries={['/', url]} initialIndex={1}>
-      <Routes>
-        <Route path="/" element={<PlanStub />} />
-        <Route path="/add-food" element={<><AddFood /><LocationProbe /></>} />
-        <Route path="/recipe/:id" element={<DetailsStub />} />
-        <Route path="/product/:id" element={<ProductDetails />} />
-      </Routes>
-    </MemoryRouter>
+function addFoodScreens(url = ADD_FOOD_URL) {
+  return (
+    <SavedFoodProvider>
+      <MemoryRouter initialEntries={['/', url]} initialIndex={1}>
+        <Routes>
+          <Route path="/" element={<PlanStub />} />
+          <Route path="/add-food" element={<><AddFood /><LocationProbe /></>} />
+          <Route path="/recipe/:id" element={<DetailsStub />} />
+          <Route path="/product/:id" element={<ProductDetails />} />
+        </Routes>
+      </MemoryRouter>
+    </SavedFoodProvider>
   );
+}
+
+function renderAddFood(url = ADD_FOOD_URL) {
+  return render(addFoodScreens(url));
 }
 
 function checkbox(name: string) {
@@ -178,7 +185,7 @@ beforeEach(() => {
   mocks.refreshMeals.mockResolvedValue(undefined);
   mocks.getProduct.mockResolvedValue({ id: 'p1', name: 'Jogurt', kcal: 60, protein: 4, fat: 3, carbs: 5 });
   mocks.recipes = [
-    { id: 'r1', name: 'Owsianka', kcal: 350, protein: 12, fat: 6, carbs: 60 },
+    { id: 'r1', name: 'Owsianka', kcal: 350, protein: 12, fat: 6, carbs: 60, saved: true },
     { id: 'r2', name: 'Omlet', kcal: 420, protein: 25, fat: 30, carbs: 4 },
     { id: 'r3', name: 'Moja sałatka', kcal: 210, protein: 5, fat: 15, carbs: 12, created_by: 'user-1' },
   ];
@@ -591,6 +598,7 @@ describe('AddFood tabs', () => {
   it('explains how to save items when nothing is saved', async () => {
     mocks.savedProducts.mockResolvedValue([]);
     mocks.savedRecipes.mockResolvedValue([]);
+    mocks.recipes = [{ id: 'r1', name: 'Owsianka', kcal: 350, saved: false }];
     renderAddFood();
     fireEvent.click(tab('Zapisane'));
 
@@ -840,6 +848,89 @@ describe('AddFood tabs', () => {
 
     expect(screen.getByText('Owsianka')).toBeTruthy();
     expect(screen.queryByText('Omlet')).toBeNull();
+  });
+});
+
+describe('AddFood remembered lists', () => {
+  const never = () => new Promise<never>(() => {});
+
+  it.each([['Zapisane', 'food.savedEmpty'], ['Własne', 'food.ownProductsEmpty']] as const)(
+    'shows a loading list instead of the empty state while %s load for the first time',
+    (tabName, emptyKey) => {
+      mocks.savedProducts.mockImplementation(never);
+      mocks.ownProducts.mockImplementation(never);
+      mocks.savedRecipes.mockImplementation(never);
+      renderAddFood();
+      fireEvent.click(tab(tabName));
+
+      expect(screen.getByRole('status', { name: t('food.loading') })).toBeTruthy();
+      expect(screen.queryByText(t(emptyKey))).toBeNull();
+    },
+  );
+
+  it('shows remembered products at once when the list is opened again', async () => {
+    const url = `${ADD_FOOD_URL}&tab=saved`;
+    const view = render(addFoodScreens(url));
+    await screen.findByText('Jogurt');
+
+    mocks.savedProducts.mockImplementation(never);
+    mocks.ownProducts.mockImplementation(never);
+    mocks.savedRecipes.mockImplementation(never);
+    view.rerender(<SavedFoodProvider><p>away</p></SavedFoodProvider>);
+    view.rerender(addFoodScreens(url));
+
+    expect(screen.getByText('Jogurt')).toBeTruthy();
+    expect(screen.queryByRole('status', { name: t('food.loading') })).toBeNull();
+    expect(mocks.savedProducts).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops an unsaved product from the saved list before the list reloads', async () => {
+    renderAddFood(`${ADD_FOOD_URL}&tab=saved`);
+    fireEvent.click(await screen.findByText('Jogurt'));
+    fireEvent.click(await screen.findByRole('button', { name: t('product.menu') }));
+    mocks.savedProducts.mockImplementation(never);
+    fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(t('product.unsave')) }));
+    await waitFor(() => expect(mocks.unsaveProduct).toHaveBeenCalledWith('p1'));
+    fireEvent.click(screen.getByText('arrow_back'));
+
+    expect(await screen.findByText('Owsianka')).toBeTruthy();
+    expect(screen.queryByText('Jogurt')).toBeNull();
+  });
+
+  it('adds a newly saved product to the saved list before the list reloads', async () => {
+    mocks.searchItems = [{ id: 'p5', name: 'Kefir', kcal: 50 }];
+    mocks.getProduct.mockResolvedValue({ id: 'p5', name: 'Kefir', kcal: 50, protein: 3, fat: 2, carbs: 4 });
+    renderAddFood(`${ADD_FOOD_URL}&tab=saved`);
+    await screen.findByText('Jogurt');
+    search('kef');
+    fireEvent.click(await screen.findByText('Kefir'));
+    fireEvent.click(await screen.findByRole('button', { name: t('product.menu') }));
+    mocks.savedProducts.mockImplementation(never);
+    fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(t('product.save')) }));
+    await waitFor(() => expect(mocks.saveProduct).toHaveBeenCalledWith('p5'));
+    fireEvent.click(screen.getByText('arrow_back'));
+    search('');
+
+    expect(await screen.findByText('Kefir')).toBeTruthy();
+    expect(screen.getByText('Jogurt')).toBeTruthy();
+  });
+
+  it('puts a created product on top of own products without waiting for the list to reload', async () => {
+    mocks.createProduct.mockResolvedValue({ id: 'p9', name: 'Nowy baton', kcal: 210, created_by: 'user-1' });
+    renderAddFood(`${ADD_FOOD_URL}&tab=own`);
+    await screen.findByText('Mój baton');
+    mocks.ownProducts.mockImplementation(never);
+    mocks.findProductByBarCode.mockResolvedValue({ product: null, prefill: { name: 'Nowy baton', kcal: 210, protein: 10, fat: 8, carbs: 20 } });
+    fireEvent.click(screen.getByRole('button', { name: t('addFood.scan') }));
+    fireEvent.click(screen.getByText('detect code'));
+    fireEvent.click(await screen.findByRole('button', { name: /Utwórz produkt/ }));
+
+    expect(await screen.findByText('Nowy baton')).toBeTruthy();
+    const names = screen.getAllByRole('checkbox').map(item => item.getAttribute('aria-label'));
+    expect(names.slice(0, 2)).toEqual([
+      t('addFood.selectItem', { name: 'Nowy baton' }),
+      t('addFood.selectItem', { name: 'Mój baton' }),
+    ]);
   });
 });
 

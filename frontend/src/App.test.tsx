@@ -34,7 +34,7 @@ vi.mock('./lib/AppDataContext', () => ({
       {children}
     </>
   ),
-  useAppData: vi.fn(() => ({})),
+  useAppData: vi.fn(() => ({ recipes: [] })),
 }));
 vi.mock('./pages/Plan', () => ({ Plan: () => <div>plan</div> }));
 

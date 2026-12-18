@@ -3,6 +3,7 @@ import { useLocation, useParams, useNavigate, useSearchParams } from 'react-rout
 import { api } from '../lib/apiClient';
 import type { ApiMeal, Product } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
+import { useSavedFood } from '../lib/savedFood';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';
 import { MealDayNotice } from '../components/MealDayNotice';
@@ -50,6 +51,7 @@ export function ProductDetails() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, refreshMeals, getConsumedForDay, profile } = useAppData();
+  const { setProductSaved, forgetProduct } = useSavedFood();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -173,6 +175,7 @@ export function ProductDetails() {
     if (!product) return;
     try {
       await api.products.delete(product.id);
+      forgetProduct(product.id);
       navigate('/?refresh=true');
     } catch (e: any) {
       alert(t('product.deleteFailed', { message: e.message }));
@@ -183,10 +186,13 @@ export function ProductDetails() {
     if (!product) return;
     const wasSaved = saved;
     setSaved(!wasSaved);
+    setProductSaved(product, !wasSaved);
     try {
       await (wasSaved ? api.products.unsave(product.id) : api.products.save(product.id));
+      setProductSaved(product, !wasSaved);
     } catch {
       setSaved(wasSaved);
+      setProductSaved(product, wasSaved);
     }
   };
 
