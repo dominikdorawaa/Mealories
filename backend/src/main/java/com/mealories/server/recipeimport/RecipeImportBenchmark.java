@@ -161,7 +161,8 @@ public final class RecipeImportBenchmark {
 
     private static Attempt attempt(HttpClient client, String endpoint, String apiKey, Duration timeout, String prompt,
                                    String model, BenchmarkCase benchmarkCase, int run) {
-        Map<String, Object> body = new LinkedHashMap<>(OpenRouterChat.request(List.of(model), prompt,
+        Map<String, Object> body = new LinkedHashMap<>(OpenRouterChat.request(List.of(model),
+                OpenRouterChat.DEFAULT_MAX_TOKENS, prompt,
                 OpenRouterRecipeReader.parts(benchmarkCase.source())));
         body.put("usage", Map.of("include", true));
         HttpRequest request = HttpRequest.newBuilder(URI.create(endpoint))

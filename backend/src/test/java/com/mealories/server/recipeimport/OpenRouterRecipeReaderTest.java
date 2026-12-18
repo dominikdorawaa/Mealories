@@ -55,7 +55,7 @@ class OpenRouterRecipeReaderTest {
         server.start();
         return new OpenRouterRecipeReader(new OpenRouterChat("http://127.0.0.1:" + server.getAddress().getPort(), apiKey,
                 "test/model", List.of(" fallback/one ", "", "test/model", "fallback/two", "fallback/three"),
-                Duration.ofSeconds(5)));
+                Duration.ofSeconds(5), OpenRouterChat.DEFAULT_MAX_TOKENS));
     }
 
     @AfterEach
@@ -113,12 +113,12 @@ class OpenRouterRecipeReaderTest {
     @Test
     void failsWithoutApiKey() {
         OpenRouterRecipeReader reader = new OpenRouterRecipeReader(new OpenRouterChat("http://127.0.0.1:1", " ", "test/model",
-                List.of(), Duration.ofSeconds(1)));
+                List.of(), Duration.ofSeconds(1), OpenRouterChat.DEFAULT_MAX_TOKENS));
 
         assertReason(() -> reader.read(new ImportSource("text", null), Locale.ENGLISH),
                 RecipeReaderException.Reason.NOT_CONFIGURED);
         OpenRouterRecipeReader nullKey = new OpenRouterRecipeReader(new OpenRouterChat("http://127.0.0.1:1", null, "test/model",
-                List.of(), Duration.ofSeconds(1)));
+                List.of(), Duration.ofSeconds(1), OpenRouterChat.DEFAULT_MAX_TOKENS));
         assertReason(() -> nullKey.read(new ImportSource("text", null), Locale.ENGLISH),
                 RecipeReaderException.Reason.NOT_CONFIGURED);
     }
@@ -159,7 +159,7 @@ class OpenRouterRecipeReaderTest {
         server.setExecutor(Executors.newCachedThreadPool());
         server.start();
         OpenRouterChat chat = new OpenRouterChat("http://127.0.0.1:" + server.getAddress().getPort(), "key",
-                "test/model", List.of(), Duration.ofSeconds(5));
+                "test/model", List.of(), Duration.ofSeconds(5), OpenRouterChat.DEFAULT_MAX_TOKENS);
 
         long start = System.nanoTime();
         assertReason(() -> chat.complete("prompt", "text", Duration.ofMillis(300)), RecipeReaderException.Reason.FAILED);
@@ -250,7 +250,7 @@ class OpenRouterRecipeReaderTest {
     @Test
     void failsWhenServerCannotBeReached() {
         OpenRouterRecipeReader reader = new OpenRouterRecipeReader(new OpenRouterChat("http://127.0.0.1:1", "key", "test/model",
-                List.of(), Duration.ofSeconds(1)));
+                List.of(), Duration.ofSeconds(1), OpenRouterChat.DEFAULT_MAX_TOKENS));
 
         assertReason(() -> reader.read(new ImportSource("text", null), Locale.ENGLISH),
                 RecipeReaderException.Reason.FAILED);
@@ -268,7 +268,8 @@ class OpenRouterRecipeReaderTest {
                 }
             });
             OpenRouterRecipeReader reader = new OpenRouterRecipeReader(new OpenRouterChat(
-                    "http://127.0.0.1:" + socket.getLocalPort(), "key", "test/model", List.of(), Duration.ofSeconds(5)));
+                    "http://127.0.0.1:" + socket.getLocalPort(), "key", "test/model", List.of(), Duration.ofSeconds(5),
+                    OpenRouterChat.DEFAULT_MAX_TOKENS));
             ImportSource source = new ImportSource("text",
                     List.of(new ImportSource.Image(new byte[20 * 1024 * 1024], RecipeImageType.JPEG)));
 

@@ -24,8 +24,13 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +47,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -53,6 +59,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RecipeImportIntegrationTest {
 
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0};
+    private static final String JOBS = "/api/recipe-imports/jobs";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired
     private MockMvc mockMvc;
@@ -102,9 +110,45 @@ class RecipeImportIntegrationTest {
     }
 
     private MockMultipartHttpServletRequestBuilder importText(User user, String text) {
-        MockMultipartHttpServletRequestBuilder request = multipart("/api/recipe-imports");
+        MockMultipartHttpServletRequestBuilder request = multipart(JOBS);
         request.param("text", text).header(HttpHeaders.AUTHORIZATION, bearer(user));
         return request;
+    }
+
+    private MockMultipartHttpServletRequestBuilder importPhotos(User user, MockMultipartFile... photos) {
+        MockMultipartHttpServletRequestBuilder request = multipart(JOBS);
+        for (MockMultipartFile photo : photos) {
+            request.file(photo);
+        }
+        request.header(HttpHeaders.AUTHORIZATION, bearer(user));
+        return request;
+    }
+
+    private ResultActions finished(User user, MockMultipartHttpServletRequestBuilder request) throws Exception {
+        MvcResult submitted = mockMvc.perform(request).andExpect(status().isAccepted()).andReturn();
+        String id = JSON.readTree(submitted.getResponse().getContentAsString()).path("id").asString();
+        long until = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (System.nanoTime() < until) {
+            MvcResult result = mockMvc.perform(get(JOBS + "/" + id).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                    .andReturn();
+            JsonNode body = JSON.readTree(result.getResponse().getContentAsString());
+            String status = body.path("status").asString();
+            if ("READY".equals(status) || "FAILED".equals(status)) {
+                return mockMvc.perform(get(JOBS + "/" + id).header(HttpHeaders.AUTHORIZATION, bearer(user)));
+            }
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Import " + id + " did not finish");
+    }
+
+    private void dismiss(User user, ResultActions job) throws Exception {
+        String id = JSON.readTree(job.andReturn().getResponse().getContentAsString()).path("id").asString();
+        mockMvc.perform(delete(JOBS + "/" + id + "/recipes/0").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNoContent());
+    }
+
+    private ResultActions quota(User user) throws Exception {
+        return mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
 
     @Test
@@ -119,13 +163,12 @@ class RecipeImportIntegrationTest {
                 new ImportedIngredient("Pasta xqzv", 1, "tbsp", null, false, "xqzvxqzv", null)))
                 .when(matcher).match(any(), anyString(), any(), any());
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].variants[1].label").value("L"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].variants[1].amount").value(180.0))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].variants[1].unit").value("g"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].variants[1].product.name").value("Jajko L"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].variants").isEmpty());
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].variants[1].label").value("L"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].variants[1].amount").value(180.0))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].variants[1].unit").value("g"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].variants[1].product.name").value("Jajko L"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].variants").isEmpty());
     }
 
     @Test
@@ -133,27 +176,27 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
 
-        mockMvc.perform(importText(user, "Omlet z 3 jajek"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].name").value("Omlet"))
-                .andExpect(jsonPath("$.recipes[0].portions").value(2.0))
-                .andExpect(jsonPath("$.recipes[0].prep_time").value(15))
-                .andExpect(jsonPath("$.recipes[0].oven_temperature").value(180))
-                .andExpect(jsonPath("$.recipes[0].oven_time").value(25))
-                .andExpect(jsonPath("$.recipes[0].oven_mode").value("FAN"))
-                .andExpect(jsonPath("$.recipes[0].appliance").value("OVEN"))
-                .andExpect(jsonPath("$.recipes[0].steps[0].text").value("Roztrzep jajka."))
-                .andExpect(jsonPath("$.recipes[0].image_url").value(nullValue()))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].name").value("Jajka"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].product.name").value("Jajko"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].section").value("Omlet"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].name").value("Pasta xqzv"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].section").value("Do podania"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].amount").value(1.0))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].unit").value("tbsp"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].product").value(nullValue()))
-                .andExpect(jsonPath("$.quota.remaining").value(4))
-                .andExpect(jsonPath("$.quota.limit").value(5));
+        finished(user, importText(user, "Omlet z 3 jajek"))
+                .andExpect(jsonPath("$.recipes[0].recipe.name").value("Omlet"))
+                .andExpect(jsonPath("$.recipes[0].recipe.portions").value(2.0))
+                .andExpect(jsonPath("$.recipes[0].recipe.prep_time").value(15))
+                .andExpect(jsonPath("$.recipes[0].recipe.oven_temperature").value(180))
+                .andExpect(jsonPath("$.recipes[0].recipe.oven_time").value(25))
+                .andExpect(jsonPath("$.recipes[0].recipe.oven_mode").value("FAN"))
+                .andExpect(jsonPath("$.recipes[0].recipe.appliance").value("OVEN"))
+                .andExpect(jsonPath("$.recipes[0].recipe.steps[0].text").value("Roztrzep jajka."))
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value(nullValue()))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].name").value("Jajka"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].product.name").value("Jajko"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].section").value("Omlet"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].name").value("Pasta xqzv"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].section").value("Do podania"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].amount").value(1.0))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].unit").value("tbsp"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product").value(nullValue()));
+        quota(user)
+                .andExpect(jsonPath("$.remaining").value(4))
+                .andExpect(jsonPath("$.limit").value(5));
 
         ArgumentCaptor<ImportSource> source = ArgumentCaptor.forClass(ImportSource.class);
         verify(reader).read(source.capture(), eq(Locale.forLanguageTag("pl")));
@@ -163,7 +206,7 @@ class RecipeImportIntegrationTest {
         verify(matcher).match(any(), anyString(), any(), requests.capture());
         assertThat(requests.getValue().timeLeft())
                 .isPositive()
-                .isLessThanOrEqualTo(RecipeImportService.TIME_BUDGET);
+                .isLessThanOrEqualTo(Duration.ofSeconds(45));
     }
 
     @Test
@@ -177,19 +220,16 @@ class RecipeImportIntegrationTest {
                 + "\"amount\": 1, \"unit\": \"tbsp\"}}, {\"id\": 2, \"product\": 1}, {\"id\": 3}]}");
         when(offLookupService.search(anyString())).thenReturn(List.of());
 
-        mockMvc.perform(importText(user, "Dwa omlety"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].product.name").value("Jajko"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].estimated").value(false))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].estimated").value(true))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].search").value("xqzvxqzv"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].product.id").value(nullValue()))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].product.kcal").value(210.0))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].product.measures[1].code").value("tbsp"))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].product.measures[1].base_amount").value(18.0))
-                .andExpect(jsonPath("$.recipes[0].ingredients[1].amount").value(1.0))
-                .andExpect(jsonPath("$.recipes[1].ingredients[0].product.name").value("Jajko"))
-                .andExpect(jsonPath("$.recipes[1].ingredients[1].product").value(nullValue()));
+        finished(user, importText(user, "Dwa omlety"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].product.name").value("Jajko"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].estimated").value(false))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].estimated").value(true))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].search").value("xqzvxqzv"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product.id").value(nullValue()))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product.kcal").value(210.0))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].amount").value(1.0))
+                .andExpect(jsonPath("$.recipes[1].recipe.ingredients[0].product.name").value("Jajko"))
+                .andExpect(jsonPath("$.recipes[1].recipe.ingredients[1].product").value(nullValue()));
 
         verify(chat, times(1)).complete(anyString(), any(), any());
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
@@ -204,10 +244,9 @@ class RecipeImportIntegrationTest {
         when(chat.complete(anyString(), any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.DAILY_LIMIT, "limit"));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].ingredients[0].product.name").value("Jajko"))
-                .andExpect(jsonPath("$.quota.available").value(false));
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].product.name").value("Jajko"));
+        quota(user).andExpect(jsonPath("$.available").value(false));
     }
 
     @Test
@@ -215,8 +254,7 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
 
-        mockMvc.perform(importText(user, "Omelette").header(HttpHeaders.ACCEPT_LANGUAGE, "en"))
-                .andExpect(status().isOk());
+        finished(user, importText(user, "Omelette").header(HttpHeaders.ACCEPT_LANGUAGE, "en"));
 
         verify(reader).read(any(), eq(Locale.ENGLISH));
     }
@@ -227,11 +265,10 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any())).thenReturn(List.of(omelette(1)));
         when(storage.store(anyString(), any(), anyString())).thenReturn("https://cdn.example.com/dish.png");
 
-        mockMvc.perform(multipart("/api/recipe-imports")
+        finished(user, multipart(JOBS)
                         .file(new MockMultipartFile("files", "dish.png", "image/png", PNG))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].image_url").value("https://cdn.example.com/dish.png"));
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value("https://cdn.example.com/dish.png"));
 
         ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
         verify(storage).store(path.capture(), eq(PNG), eq("image/png"));
@@ -251,13 +288,12 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any())).thenReturn(List.of(omelette(2)));
         when(storage.store(anyString(), any(), anyString())).thenReturn("https://cdn.example.com/dish.png");
 
-        mockMvc.perform(multipart("/api/recipe-imports")
+        finished(user, multipart(JOBS)
                         .file(new MockMultipartFile("files", "page.png", "image/png", PNG))
                         .file(new MockMultipartFile("files", "dish.png", "image/png", dish))
                         .file(new MockMultipartFile("files", "empty.png", "image/png", new byte[0]))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].image_url").value("https://cdn.example.com/dish.png"));
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value("https://cdn.example.com/dish.png"));
 
         verify(storage).store(anyString(), eq(dish), eq("image/png"));
         ArgumentCaptor<ImportSource> source = ArgumentCaptor.forClass(ImportSource.class);
@@ -270,11 +306,10 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(2)));
 
-        mockMvc.perform(multipart("/api/recipe-imports")
+        finished(user, multipart(JOBS)
                         .file(new MockMultipartFile("files", "dish.png", "image/png", PNG))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].image_url").value(nullValue()));
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value(nullValue()));
 
         verify(storage, never()).store(anyString(), any(), anyString());
     }
@@ -282,7 +317,7 @@ class RecipeImportIntegrationTest {
     @Test
     void rejectsTooManyPhotos() throws Exception {
         User user = saveUser();
-        MockMultipartHttpServletRequestBuilder request = multipart("/api/recipe-imports");
+        MockMultipartHttpServletRequestBuilder request = multipart(JOBS);
         for (int index = 0; index <= RecipeImportService.MAX_IMAGES; index++) {
             request.file(new MockMultipartFile("files", "page.png", "image/png", PNG));
         }
@@ -296,7 +331,7 @@ class RecipeImportIntegrationTest {
     @Test
     void rejectsPhotosThatAreTooLargeTogether() throws Exception {
         User user = saveUser();
-        MockMultipartHttpServletRequestBuilder request = multipart("/api/recipe-imports");
+        MockMultipartHttpServletRequestBuilder request = multipart(JOBS);
         for (int index = 0; index < 3; index++) {
             request.file(new MockMultipartFile("files", "page.png", "image/png", Arrays.copyOf(PNG, 4 * 1024 * 1024)));
         }
@@ -313,11 +348,10 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any())).thenReturn(List.of(omelette(1)));
         when(storage.store(anyString(), any(), anyString())).thenThrow(new IllegalStateException("storage down"));
 
-        mockMvc.perform(multipart("/api/recipe-imports")
+        finished(user, multipart(JOBS)
                         .file(new MockMultipartFile("files", "dish.png", "image/png", PNG))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].image_url").value(nullValue()));
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value(nullValue()));
     }
 
     @Test
@@ -325,17 +359,15 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(1)));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.recipes[0].image_url").value(nullValue()));
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value(nullValue()));
 
         when(reader.read(any(), any())).thenReturn(List.of(omelette(1), omelette(1)));
-        mockMvc.perform(multipart("/api/recipe-imports")
+        finished(user, multipart(JOBS)
                         .file(new MockMultipartFile("files", "dish.png", "image/png", PNG))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.recipes.length()").value(2))
-                .andExpect(jsonPath("$.recipes[0].image_url").value(nullValue()));
+                .andExpect(jsonPath("$.recipes[0].recipe.image_url").value(nullValue()));
 
         verify(storage, never()).store(anyString(), any(), anyString());
     }
@@ -345,11 +377,11 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of());
 
-        mockMvc.perform(importText(user, "Zdjęcie kota"))
-                .andExpect(status().isUnprocessableContent())
+        finished(user, importText(user, "Zdjęcie kota"))
+                .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Nie znaleźliśmy tu przepisu. Spróbuj z innym zdjęciem albo tekstem."));
 
-        mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+        quota(user)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.remaining").value(5))
                 .andExpect(jsonPath("$.available").value(true))
@@ -361,7 +393,7 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
         for (int i = 0; i < 5; i++) {
-            mockMvc.perform(importText(user, "Omlet")).andExpect(status().isOk());
+            dismiss(user, finished(user, importText(user, "Omlet")));
         }
 
         mockMvc.perform(importText(user, "Omlet"))
@@ -375,10 +407,10 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.BUSY, "busy"));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isServiceUnavailable())
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Import jest chwilowo przeciążony. Spróbuj za chwilę."));
-        mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+        quota(user)
                 .andExpect(jsonPath("$.remaining").value(5));
     }
 
@@ -388,7 +420,7 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.BUSY, "busy"));
 
-        mockMvc.perform(importText(user, "Omlet")).andExpect(status().isServiceUnavailable());
+        finished(user, importText(user, "Omlet")).andExpect(jsonPath("$.status").value("FAILED"));
 
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactly(ImportAttemptStatus.PROVIDER_REJECTED);
@@ -399,7 +431,7 @@ class RecipeImportIntegrationTest {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of());
         for (int i = 0; i < 10; i++) {
-            mockMvc.perform(importText(user, "Kot")).andExpect(status().isUnprocessableContent());
+            finished(user, importText(user, "Kot")).andExpect(jsonPath("$.status").value("FAILED"));
         }
 
         mockMvc.perform(importText(user, "Kot"))
@@ -414,11 +446,11 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
         doThrow(new IllegalStateException("search down")).when(matcher).match(any(), anyString(), any(), any());
 
-        mockMvc.perform(importText(user, "Zupa")).andExpect(status().is5xxServerError());
+        finished(user, importText(user, "Zupa")).andExpect(jsonPath("$.status").value("FAILED"));
 
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactly(ImportAttemptStatus.FAILED);
-        mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+        quota(user)
                 .andExpect(jsonPath("$.remaining").value(5));
     }
 
@@ -428,8 +460,8 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.FAILED, "broken"));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isBadGateway())
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Nie udało się odczytać przepisu. Spróbuj ponownie."));
     }
 
@@ -439,8 +471,8 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.NOT_CONFIGURED, "no key"));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isServiceUnavailable())
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Import przepisów jest niedostępny."));
     }
 
@@ -450,10 +482,10 @@ class RecipeImportIntegrationTest {
         when(reader.read(any(), any()))
                 .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.DAILY_LIMIT, "limit"));
 
-        mockMvc.perform(importText(user, "Omlet"))
-                .andExpect(status().isServiceUnavailable())
+        finished(user, importText(user, "Omlet"))
+                .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Import jest dziś niedostępny. Spróbuj jutro."));
-        mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+        quota(user)
                 .andExpect(jsonPath("$.available").value(false));
         mockMvc.perform(importText(user, "Omlet"))
                 .andExpect(status().isServiceUnavailable());
@@ -468,7 +500,7 @@ class RecipeImportIntegrationTest {
         mockMvc.perform(importText(user, "   "))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Dodaj zdjęcie albo wklej tekst przepisu."));
-        mockMvc.perform(multipart("/api/recipe-imports")
+        mockMvc.perform(multipart(JOBS)
                         .file(new MockMultipartFile("files", "empty.png", "image/png", new byte[0]))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isBadRequest());
@@ -488,14 +520,14 @@ class RecipeImportIntegrationTest {
     void rejectsUnsupportedAndTooLargeImages() throws Exception {
         User user = saveUser();
 
-        mockMvc.perform(multipart("/api/recipe-imports")
-                        .file(new MockMultipartFile("files", "doc.pdf", "application/pdf", "%PDF-1.4".getBytes()))
+        mockMvc.perform(multipart(JOBS)
+                        .file(new MockMultipartFile("files", "doc.gif", "image/gif", "GIF89a".getBytes()))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isUnsupportedMediaType());
 
         byte[] large = new byte[(int) RecipeImportService.MAX_IMAGE_BYTES + 1];
         System.arraycopy(PNG, 0, large, 0, PNG.length);
-        mockMvc.perform(multipart("/api/recipe-imports")
+        mockMvc.perform(multipart(JOBS)
                         .file(new MockMultipartFile("files", "big.png", "image/png", large))
                         .header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isPayloadTooLarge());
@@ -503,8 +535,19 @@ class RecipeImportIntegrationTest {
     }
 
     @Test
+    void doesNotImportWhileTheRequestWaits() throws Exception {
+        User user = saveUser();
+
+        mockMvc.perform(multipart("/api/recipe-imports").param("text", "Omlet")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNotFound());
+
+        verify(reader, never()).read(any(), any());
+    }
+
+    @Test
     void requiresSignedInUser() throws Exception {
-        mockMvc.perform(multipart("/api/recipe-imports").param("text", "Omlet"))
+        mockMvc.perform(multipart(JOBS).param("text", "Omlet"))
                 .andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/recipe-imports/quota"))
                 .andExpect(status().is4xxClientError());

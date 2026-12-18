@@ -233,6 +233,23 @@ class RecipeImportJobsIntegrationTest {
     }
 
     @Test
+    void failsAnImportWhoseAnswerWasCutAsTooLong() throws Exception {
+        User user = saveUser();
+        when(reader.read(any(), any()))
+                .thenThrow(new RecipeReaderException(RecipeReaderException.Reason.TOO_LONG, "cut"));
+
+        UUID id = start(user, "Omlet");
+        awaitFinished(user, id);
+
+        mockMvc.perform(authorized(get(JOBS + "/" + id), user))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error").value(
+                        "Ten przepis jest za długi. Wklej krótszy fragment albo podziel go na części."));
+        assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
+                .containsExactly(ImportAttemptStatus.FAILED);
+    }
+
+    @Test
     void showsAFinishedImportOnlyTogetherWithItsQuota() throws Exception {
         User user = saveUser();
         AtomicReference<RecipeImportStatus> visible = captureVisibleStatusWhenQuotaIsUpdated();
