@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from './BottomNav'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function TabPage() {
   const location = useLocation()
@@ -23,6 +26,7 @@ function DetailsPage() {
   return (
     <>
       <output data-testid="path">details</output>
+      <input aria-label="search" />
       <button type="button" onClick={() => navigate(-1)}>system back</button>
     </>
   )
@@ -51,6 +55,19 @@ function swipe(dx: number) {
   const startX = 200
   fireEvent.touchStart(document.body, { touches: [{ clientX: startX, clientY: 300 }] })
   fireEvent.touchEnd(document.body, { changedTouches: [{ clientX: startX + dx, clientY: 305 }] })
+}
+
+function stubViewport(width: number, height: number) {
+  const viewport = Object.assign(new EventTarget(), { width, height, scale: 1 })
+  vi.stubGlobal('visualViewport', viewport)
+  return (size: { width?: number; height?: number; scale?: number }) => act(() => {
+    Object.assign(viewport, size)
+    viewport.dispatchEvent(new Event('resize'))
+  })
+}
+
+function barHidden() {
+  return screen.getByRole('navigation', { hidden: true }).getAttribute('aria-hidden') === 'true'
 }
 
 function tab(name: string) {
@@ -240,5 +257,58 @@ describe('BottomNav', () => {
     act(() => sheet.remove())
 
     await waitFor(() => expect(screen.getByRole('navigation').getAttribute('aria-hidden')).toBeNull())
+  })
+
+  it('shows after going back from a page whose text field still had focus', () => {
+    renderApp(['/recipes'])
+    fireEvent.click(screen.getByText('open details'))
+    act(() => screen.getByRole('textbox', { name: 'search' }).focus())
+
+    fireEvent.click(screen.getByText('system back'))
+
+    expect(currentPath()).toBe('/recipes')
+    expect(barHidden()).toBe(false)
+  })
+
+  it('follows the keyboard when the back gesture closes it but the field keeps focus', () => {
+    const resize = stubViewport(360, 780)
+    renderApp()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+
+    act(() => input.focus())
+    resize({ height: 600 })
+    resize({ height: 460 })
+    expect(barHidden()).toBe(true)
+
+    resize({ height: 780 })
+    expect(document.activeElement).toBe(input)
+    expect(barHidden()).toBe(false)
+
+    resize({ height: 460 })
+    expect(barHidden()).toBe(true)
+
+    input.remove()
+  })
+
+  it('stays hidden while typing when the screen rotates, zooms or the address bar collapses', () => {
+    const resize = stubViewport(780, 360)
+    renderApp()
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    act(() => input.focus())
+    resize({ height: 160 })
+
+    resize({ width: 360, height: 460 })
+    expect(barHidden()).toBe(true)
+
+    resize({ height: 516 })
+    expect(barHidden()).toBe(true)
+
+    resize({ width: 180, height: 230, scale: 2 })
+    resize({ width: 360, height: 460, scale: 1 })
+    expect(barHidden()).toBe(true)
+
+    input.remove()
   })
 })

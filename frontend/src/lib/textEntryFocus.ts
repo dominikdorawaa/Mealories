@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
+const KEYBOARD_MIN_HEIGHT_PX = 120;
+
+let lowestViewport = { width: 0, height: 0 };
 
 export function isTextEntry(element: Element | null): boolean {
   if (!(element instanceof HTMLElement)) return false;
@@ -9,28 +12,43 @@ export function isTextEntry(element: Element | null): boolean {
   return element.isContentEditable === true;
 }
 
-export function useTextEntryFocused(): boolean {
-  const [focused, setFocused] = useState(() => isTextEntry(document.activeElement));
+function viewportSize() {
+  const viewport = window.visualViewport;
+  if (!viewport) return { width: window.innerWidth, height: window.innerHeight };
+  return { width: Math.round(viewport.width * viewport.scale), height: viewport.height * viewport.scale };
+}
 
-  useEffect(() => {
-    const onFocusIn = (event: FocusEvent) => setFocused(isTextEntry(event.target as Element | null));
-    const onFocusOut = (event: FocusEvent) => setFocused(isTextEntry(event.relatedTarget as Element | null));
-    document.addEventListener('focusin', onFocusIn);
-    document.addEventListener('focusout', onFocusOut);
-    return () => {
-      document.removeEventListener('focusin', onFocusIn);
-      document.removeEventListener('focusout', onFocusOut);
-    };
-  }, []);
+function isTyping(): boolean {
+  const keyboardClosed = viewportSize().height - lowestViewport.height >= KEYBOARD_MIN_HEIGHT_PX;
+  return isTextEntry(document.activeElement) && !keyboardClosed;
+}
 
-  useEffect(() => {
-    if (!focused) return;
-    const observer = new MutationObserver(() => {
-      if (!isTextEntry(document.activeElement)) setFocused(false);
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [focused]);
+function subscribe(onChange: () => void): () => void {
+  const restart = () => {
+    lowestViewport = viewportSize();
+    onChange();
+  };
+  const onResize = () => {
+    const size = viewportSize();
+    if (size.width !== lowestViewport.width || size.height < lowestViewport.height) lowestViewport = size;
+    onChange();
+  };
+  const observer = new MutationObserver(onChange);
+  const viewport = window.visualViewport ?? window;
 
-  return focused;
+  restart();
+  document.addEventListener('focusin', restart);
+  document.addEventListener('focusout', onChange);
+  viewport.addEventListener('resize', onResize);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    document.removeEventListener('focusin', restart);
+    document.removeEventListener('focusout', onChange);
+    viewport.removeEventListener('resize', onResize);
+    observer.disconnect();
+  };
+}
+
+export function useTyping(): boolean {
+  return useSyncExternalStore(subscribe, isTyping);
 }
