@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { t } from '../i18n';
 import { HOME_TAB, TABS, useHomeBelowTabs, useTabNavigation } from '../lib/tabNavigation';
 import { useTabSwipe } from '../lib/tabSwipe';
-import { useTextEntryFocused } from '../lib/textEntryFocus';
+import { useTyping } from '../lib/textEntryFocus';
 
 function isPlainClick(event: MouseEvent) {
   return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
@@ -13,7 +13,7 @@ export function BottomNav() {
   const path = useLocation().pathname;
   useHomeBelowTabs();
   const goToTab = useTabNavigation();
-  const hidden = useTextEntryFocused();
+  const hidden = useTyping();
   useTabSwipe(path, path !== HOME_TAB, goToTab);
 
   return (
