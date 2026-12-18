@@ -179,6 +179,7 @@ describe('ShoppingList by recipes', () => {
       ingredients: [
         { name: 'Olive oil', amount: 1, unit: 'tbsp', product: oil },
         { name: 'Milk', amount: 100, unit: 'ml', product: oil },
+        { name: 'Flour', amount: 0.495, unit: 'cup' },
       ],
     }];
     renderPage();
@@ -187,6 +188,7 @@ describe('ShoppingList by recipes', () => {
 
     expect(screen.getByText('2 łyżki (30 ml)')).toBeTruthy();
     expect(screen.getByText('200 ml')).toBeTruthy();
+    expect(screen.getByText('1 szklanka')).toBeTruthy();
   });
 });
 

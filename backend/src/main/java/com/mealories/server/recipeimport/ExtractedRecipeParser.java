@@ -50,7 +50,8 @@ final class ExtractedRecipeParser {
     static final int MAX_NAME_LENGTH = 255;
     static final int MAX_STEP_TEXT_LENGTH = 2000;
     static final double MAX_AMOUNT = 5000;
-    static final double MIN_AMOUNT = 0.1;
+    private static final double MIN_WEIGHT_OR_VOLUME = 0.1;
+    private static final double MIN_MEASURE_AMOUNT = 0.01;
     static final double WEIGHT_MISMATCH = 2;
     static final double MAX_PORTIONS = 50;
     static final int MAX_PREP_MINUTES = 1440;
@@ -180,17 +181,18 @@ final class ExtractedRecipeParser {
             return new Measure(1, UNITS.contains(unit) ? unit : "pinch");
         }
         if (!UNITS.contains(unit)) {
-            return grams != null ? new Measure(grams, "g") : new Measure(rounded(amount), "piece");
+            return grams != null ? new Measure(grams, "g") : new Measure(rounded(amount, "piece"), "piece");
         }
         if (("g".equals(unit) || "ml".equals(unit)) && grams != null
                 && Math.max(grams, amount) >= WEIGHT_MISMATCH * Math.min(grams, amount)) {
             return new Measure(grams, unit);
         }
-        return new Measure(rounded(amount), unit);
+        return new Measure(rounded(amount, unit), unit);
     }
 
-    private static double rounded(double amount) {
-        return Math.max(MIN_AMOUNT, Math.round(Math.min(amount, MAX_AMOUNT) * 100) / 100.0);
+    static double rounded(double amount, String unit) {
+        double min = "g".equals(unit) || "ml".equals(unit) ? MIN_WEIGHT_OR_VOLUME : MIN_MEASURE_AMOUNT;
+        return Math.max(min, Math.round(Math.min(amount, MAX_AMOUNT) * 100) / 100.0);
     }
 
     private static List<RecipeStep> steps(JsonNode nodes) {

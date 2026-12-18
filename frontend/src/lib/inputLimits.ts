@@ -12,6 +12,8 @@ export type AmountLimitUnit = keyof typeof AMOUNT_LIMITS;
 
 export const AMOUNT_DECIMALS = 2;
 
+export const MEASURE_WEIGHT_DECIMALS = 1;
+
 export const NUTRITION_LIMITS = {
   kcal: 900,
   protein: 100,
@@ -45,6 +47,11 @@ export const PROFILE_LIMITS = {
 
 export function amountLimit(unit: string): number {
   return unit in AMOUNT_LIMITS ? AMOUNT_LIMITS[unit as AmountLimitUnit] : AMOUNT_LIMITS.g;
+}
+
+export function roundedAmount(amount: number): number {
+  const scale = 10 ** AMOUNT_DECIMALS;
+  return Math.max(1, Math.round(amount * scale)) / scale;
 }
 
 function numberPattern(decimals: number): RegExp {

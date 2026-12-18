@@ -37,6 +37,7 @@ import { addSelectionAfterItem, readPlanSelection } from '../lib/planSelection';
 import { scaleMacros } from '../lib/macros';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { formatCompactNumber } from '../lib/compactNumber';
+import { roundedAmount } from '../lib/inputLimits';
 import { AmountField } from '../components/AmountField';
 import { DayBalanceCard } from '../components/DayBalanceCard';
 import { DetailsTopBar } from '../components/DetailsTopBar';
@@ -220,7 +221,7 @@ export function ProductDetails() {
     const next = findMeasure(product, code);
     if (!next) return;
     if (currentWeight > 0) {
-      const carried = Math.min(next.max_amount, Math.max(0.1, Math.round((currentWeight / next.base_amount) * 10) / 10));
+      const carried = Math.min(next.max_amount, roundedAmount(currentWeight / next.base_amount));
       setValues(previous => ({ ...previous, [next.code]: carried }));
     }
     setActiveCode(next.code);

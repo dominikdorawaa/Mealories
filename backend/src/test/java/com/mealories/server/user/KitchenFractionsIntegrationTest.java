@@ -16,7 +16,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,5 +69,15 @@ class KitchenFractionsIntegrationTest {
         send(get("/api/profile"))
                 .andExpect(jsonPath("$.kitchen_fractions").value(false))
                 .andExpect(jsonPath("$.display_name").value("Ola"));
+    }
+
+    @Test
+    void keepsTheChoiceWhenHealthConsentIsWithdrawn() throws Exception {
+        send(post("/api/profile/health-consent")).andExpect(status().isOk());
+        send(put("/api/profile").content("{\"kitchen_fractions\":false}")).andExpect(status().isOk());
+
+        send(delete("/api/profile/health-consent"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kitchen_fractions").value(false));
     }
 }

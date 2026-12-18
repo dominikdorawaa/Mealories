@@ -142,6 +142,22 @@ class IngredientMatcherTest {
     }
 
     @Test
+    void keepsTwoDecimalPlacesWhenTheModelConvertsTheUnit() {
+        Product cream = basic("Cream", "100g");
+        cream.addMeasure(kind("cup", 250), 240);
+        found("cream", cream);
+        ExtractedIngredient ladle = new ExtractedIngredient("Cream", "cream", 1, "ladle", 60.0);
+
+        answers("{\"ingredients\": [{\"id\": 0, \"product\": 1, \"amount\": 0.25, \"unit\": \"cup\"}]}",
+                "{\"ingredients\": [{\"id\": 0, \"product\": 1, \"amount\": 0.6667, \"unit\": \"cup\"}]}",
+                "{\"ingredients\": [{\"id\": 0, \"product\": 1, \"amount\": 0.04, \"unit\": \"cup\"}]}");
+
+        assertThat(matchOne(ladle)).isEqualTo(imported("Cream", 0.25, "cup", cream, "cream"));
+        assertThat(matchOne(ladle)).isEqualTo(imported("Cream", 0.67, "cup", cream, "cream"));
+        assertThat(matchOne(ladle)).isEqualTo(imported("Cream", 0.04, "cup", cream, "cream"));
+    }
+
+    @Test
     void passesTimeLeftToTheModel() {
         answers("{\"ingredients\": [{\"id\": 0, \"product\": null}]}");
 
@@ -427,7 +443,7 @@ class IngredientMatcherTest {
 
         ImportedIngredient ingredient = matchOne(new ExtractedIngredient("Oliwa", "oliwa", 2, "clove", 30.0));
 
-        assertThat(ingredient).isEqualTo(imported("Oliwa", 2.0, "tbsp", oil, "oliwa"));
+        assertThat(ingredient).isEqualTo(imported("Oliwa", 2.04, "tbsp", oil, "oliwa"));
     }
 
     @Test

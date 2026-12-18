@@ -280,6 +280,8 @@ describe('NewProductSheet measures', () => {
 
     await addMeasure();
     fireEvent.change(amountField('sztuka'), { target: { value: '120.5' } });
+    fireEvent.change(amountField('sztuka'), { target: { value: '120.55' } });
+    expect(amountField('sztuka').value).toBe('120.5');
     fireEvent.click(screen.getByRole('button', { name: t('productForm.measureDefault', { name: 'sztuka' }) }));
     await addMeasure();
     fireEvent.change(screen.getByLabelText(t('productForm.measureKind', { index: 2 })), { target: { value: 'tbsp' } });
