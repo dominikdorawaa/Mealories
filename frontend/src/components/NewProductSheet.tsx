@@ -86,7 +86,7 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
   const { kinds, failed: kindsFailed, retry: retryKinds } = useMeasureKinds();
   const [scanMessage, setScanMessage] = useState(draft.message ?? null);
   const [creating, setCreating] = useState(false);
-  const { addOwnProduct, updateProduct } = useSavedFood();
+  const { addOwnProduct, addOwnVersion, updateProduct } = useSavedFood();
 
   const values = useMemo(() => ({
     name: form.name.trim(),
@@ -132,6 +132,7 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
         unit,
       });
       if (mode === 'edit') updateProduct(product);
+      else if (mode === 'ownVersion' && source) addOwnVersion(source, product);
       else addOwnProduct(product);
       onCreated(product);
     } catch (err) {

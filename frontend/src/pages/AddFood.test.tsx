@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AddFood, URL_SYNC_DELAY_MS } from './AddFood';
 import { ProductDetails } from './ProductDetails';
-import { SavedFoodProvider } from '../lib/SavedFoodContext';
+import { SavedFoodProvider } from '../lib/SavedFoodProvider';
 import { MEASURE_KINDS } from '../lib/measureFixtures';
 import { t } from '../i18n';
 
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   updateMeal: vi.fn(),
   getMeal: vi.fn(),
   refreshMeals: vi.fn(),
+  refreshRecipes: vi.fn(),
   getProduct: vi.fn(),
   createProduct: vi.fn(),
   findProductByBarCode: vi.fn(),
@@ -64,6 +65,7 @@ vi.mock('../lib/AppDataContext', () => ({
     profile: null,
     loading: false,
     refreshMeals: mocks.refreshMeals,
+    refreshRecipes: mocks.refreshRecipes,
     user: { userId: 'user-1' },
     getConsumedForDay: () => ({ kcal: 0, protein: 0, fat: 0, carbs: 0 }),
   }),
@@ -882,6 +884,33 @@ describe('AddFood remembered lists', () => {
     expect(screen.getByText('Jogurt')).toBeTruthy();
     expect(screen.queryByRole('status', { name: t('food.loading') })).toBeNull();
     expect(mocks.savedProducts).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([['Zapisane', 'food.savedEmpty'], ['Własne', 'food.ownProductsEmpty']] as const)(
+    'offers a retry instead of the empty state when %s fail to load',
+    async (tabName, emptyKey) => {
+      mocks.recipes = [];
+      mocks.savedRecipes.mockResolvedValue([]);
+      mocks.savedProducts.mockRejectedValueOnce(new Error('offline'));
+      mocks.ownProducts.mockRejectedValueOnce(new Error('offline'));
+      renderAddFood();
+      fireEvent.click(tab(tabName));
+
+      expect(await screen.findByText(t('food.productsFailed'))).toBeTruthy();
+      expect(screen.queryByText(t(emptyKey))).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: t('food.retry') }));
+      expect(screen.getByRole('status', { name: t('food.loading') })).toBeTruthy();
+      expect(await screen.findByText(tabName === 'Zapisane' ? 'Jogurt' : 'Mój baton')).toBeTruthy();
+    },
+  );
+
+  it('still shows saved recipes when saved products fail to load', async () => {
+    mocks.savedProducts.mockRejectedValue(new Error('offline'));
+    renderAddFood(`${ADD_FOOD_URL}&tab=saved`);
+
+    expect(await screen.findByText(t('food.productsFailed'))).toBeTruthy();
+    expect(screen.getByText('Owsianka')).toBeTruthy();
   });
 
   it('drops an unsaved product from the saved list before the list reloads', async () => {

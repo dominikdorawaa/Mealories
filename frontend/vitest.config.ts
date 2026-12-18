@@ -93,7 +93,7 @@ export default defineConfig({
         'src/pages/ProductDetails.tsx',
         'src/components/FoodRows.tsx',
         'src/lib/savedFood.ts',
-        'src/lib/SavedFoodContext.tsx',
+        'src/lib/SavedFoodProvider.tsx',
         'src/lib/productDraft.ts',
         'src/lib/inputLimits.ts',
         'src/lib/selectOnFocus.ts',

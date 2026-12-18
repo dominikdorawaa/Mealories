@@ -118,6 +118,20 @@ function NoResults() {
   return <EmptyBox message={t('food.noResults')} />;
 }
 
+function ProductsFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <EmptyBox message={t('food.productsFailed')}>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 h-10 px-5 rounded-full text-sm font-bold text-on-primary bg-primary active:scale-95 transition-transform"
+      >
+        {t('food.retry')}
+      </button>
+    </EmptyBox>
+  );
+}
+
 function hasFilters(filters: NutritionFiltersValues) {
   return Object.values(filters).some(value => value !== '');
 }
@@ -299,9 +313,12 @@ export function AddFood() {
   const recentItems = allRecentItems.filter(entry => (entry.kind === 'product' ? matchesProduct(entry.item) : matchesRecipe(entry.item)));
   const ownRecipes = recipes.filter(recipe => isOwnItem(recipe, user) && matchesRecipe(recipe));
   const savedRecipes = savedFood.savedRecipes.filter(matchesRecipe);
-  const listLoading = contextLoading || (!savedFood.loaded && (selectedTab === 'saved' || selectedTab === 'own'));
-  const savedProducts = savedFood.savedProducts.filter(matchesProduct);
-  const ownProducts = savedFood.ownProducts.filter(matchesProduct);
+  const savedProducts = savedFood.savedProducts?.filter(matchesProduct) ?? [];
+  const ownProducts = savedFood.ownProducts?.filter(matchesProduct) ?? [];
+  const tabProductsUnknown = (selectedTab === 'saved' && savedFood.savedProducts === null)
+    || (selectedTab === 'own' && savedFood.ownProducts === null);
+  const tabProductsFailed = tabProductsUnknown && savedFood.failed;
+  const listLoading = contextLoading || (tabProductsUnknown && !savedFood.failed);
 
   const productsSettled = productSearch.resultsMatchQuery || productSearch.error;
   const isSearchingProducts = !productsSettled && productSearch.items.length === 0;
@@ -586,15 +603,7 @@ export function AddFood() {
                   ) : isSearchingProducts ? (
                     <p className="py-6 text-center text-sm font-medium text-on-surface-variant">{t('food.searching')}</p>
                   ) : (
-                    <EmptyBox message={t('food.productsFailed')}>
-                      <button
-                        type="button"
-                        onClick={productSearch.reload}
-                        className="mt-3 h-10 px-5 rounded-full text-sm font-bold text-on-primary bg-primary active:scale-95 transition-transform"
-                      >
-                        {t('food.retry')}
-                      </button>
-                    </EmptyBox>
+                    <ProductsFailed onRetry={productSearch.reload} />
                   )}
                 </section>
               )}
@@ -611,8 +620,10 @@ export function AddFood() {
             )
           )}
 
+          {!listLoading && tabProductsFailed && <div className="mb-5"><ProductsFailed onRetry={refreshSavedFood} /></div>}
+
           {!listLoading && selectedTab === 'saved' && (
-            savedRecipes.length === 0 && savedProducts.length === 0 ? (
+            savedRecipes.length === 0 && savedProducts.length === 0 ? !tabProductsFailed && (
               searching ? <NoResults /> : <FoodSection title={t('food.tabSaved')} empty={t('food.savedEmpty')}>{[]}</FoodSection>
             ) : (
               <>
@@ -623,9 +634,9 @@ export function AddFood() {
           )}
 
           {!listLoading && selectedTab === 'own' && (
-            searching && ownProducts.length === 0 && ownRecipes.length === 0 ? <NoResults /> : (
+            searching && !tabProductsFailed && ownProducts.length === 0 && ownRecipes.length === 0 ? <NoResults /> : (
               <>
-                <FoodSection title={t('food.products')} empty={searching ? null : t('food.ownProductsEmpty')}>
+                <FoodSection title={t('food.products')} empty={searching || tabProductsFailed ? null : t('food.ownProductsEmpty')}>
                   {ownProducts.map(renderProduct)}
                 </FoodSection>
                 <FoodSection title={t('food.recipes')} empty={searching ? null : t('food.ownRecipesEmpty')}>
@@ -666,7 +677,6 @@ export function AddFood() {
           onCreated={() => {
             setNewProduct(null);
             productSearch.reload();
-            void refreshSavedFood();
           }}
           existingProductAction={{ onOpen: handleSelectProduct }}
         />

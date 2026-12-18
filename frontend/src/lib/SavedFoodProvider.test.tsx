@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import type { Product, RecipeSummary } from './apiTypes';
-import { SavedFoodProvider } from './SavedFoodContext';
+import { SavedFoodProvider } from './SavedFoodProvider';
 import { currentSavedRecipes, useSavedFood } from './savedFood';
 
 const mocks = vi.hoisted(() => ({
@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   savedRecipes: vi.fn(),
   user: { userId: 'user-1' } as { userId: string } | null,
   recipes: [] as object[],
+  recipesLoading: false,
+  refreshRecipes: vi.fn(),
 }));
 
 vi.mock('./apiClient', () => ({
@@ -21,7 +23,7 @@ vi.mock('./apiClient', () => ({
 }));
 
 vi.mock('./AppDataContext', () => ({
-  useAppData: () => ({ user: mocks.user, recipes: mocks.recipes }),
+  useAppData: () => ({ user: mocks.user, recipes: mocks.recipes, loading: mocks.recipesLoading, refreshRecipes: mocks.refreshRecipes }),
 }));
 
 const yogurt = { id: 'p1', name: 'Yogurt', kcal: 60 } as Product;
@@ -43,6 +45,7 @@ function renderStore() {
 beforeEach(() => {
   mocks.user = { userId: 'user-1' };
   mocks.recipes = [];
+  mocks.recipesLoading = false;
   mocks.savedProducts.mockResolvedValue([yogurt]);
   mocks.ownProducts.mockResolvedValue([bar]);
   mocks.savedRecipes.mockResolvedValue([oats]);
@@ -54,14 +57,14 @@ afterEach(() => {
 });
 
 describe('SavedFoodProvider', () => {
-  it('starts empty and not loaded, then keeps the loaded lists', async () => {
+  it('does not know the lists at first, then keeps the loaded ones', async () => {
     const { result } = renderStore();
-    expect(result.current.loaded).toBe(false);
-    expect(result.current.savedProducts).toEqual([]);
+    expect(result.current.savedProducts).toBeNull();
+    expect(result.current.ownProducts).toBeNull();
 
     await act(() => result.current.refresh());
 
-    expect(result.current.loaded).toBe(true);
+    expect(result.current.failed).toBe(false);
     expect(result.current.savedProducts).toEqual([yogurt]);
     expect(result.current.ownProducts).toEqual([bar]);
     expect(result.current.savedRecipes).toEqual([oats]);
@@ -81,16 +84,41 @@ describe('SavedFoodProvider', () => {
     expect(result.current.savedRecipes).toEqual([oats]);
   });
 
-  it('shows empty lists after the first load fails', async () => {
-    mocks.savedProducts.mockRejectedValue(new Error('offline'));
-    mocks.ownProducts.mockRejectedValue(new Error('offline'));
+  it('reports a failed first load instead of empty lists and recovers on the next try', async () => {
+    mocks.savedProducts.mockRejectedValueOnce(new Error('offline'));
     const { result } = renderStore();
 
     await act(() => result.current.refresh());
 
-    expect(result.current.loaded).toBe(true);
-    expect(result.current.savedProducts).toEqual([]);
-    expect(result.current.ownProducts).toEqual([]);
+    expect(result.current.failed).toBe(true);
+    expect(result.current.savedProducts).toBeNull();
+    expect(result.current.ownProducts).toEqual([bar]);
+
+    let retrying!: Promise<void>;
+    act(() => { retrying = result.current.refresh(); });
+    expect(result.current.failed).toBe(false);
+    await act(() => retrying);
+    expect(result.current.savedProducts).toEqual([yogurt]);
+  });
+
+  it('does not report a failure when the lists are already known', async () => {
+    const { result } = renderStore();
+    await act(() => result.current.refresh());
+    mocks.savedProducts.mockRejectedValue(new Error('offline'));
+
+    await act(() => result.current.refresh());
+
+    expect(result.current.failed).toBe(false);
+  });
+
+  it('keeps lists unknown when a product changes before they load', () => {
+    const { result } = renderStore();
+
+    act(() => result.current.setProductSaved(yogurt, true));
+    act(() => result.current.addOwnProduct(bar));
+
+    expect(result.current.savedProducts).toBeNull();
+    expect(result.current.ownProducts).toBeNull();
   });
 
   it('asks again when a product changes while the first lists are loading', async () => {
@@ -106,7 +134,6 @@ describe('SavedFoodProvider', () => {
       await refreshing;
     });
 
-    expect(result.current.loaded).toBe(true);
     expect(result.current.savedProducts).toEqual([]);
   });
 
@@ -170,7 +197,7 @@ describe('SavedFoodProvider', () => {
     await act(() => result.current.refresh());
 
     expect(mocks.savedProducts).not.toHaveBeenCalled();
-    expect(result.current.loaded).toBe(false);
+    expect(result.current.savedProducts).toBeNull();
   });
 
   it('forgets the previous user lists when another user signs in', async () => {
@@ -180,11 +207,54 @@ describe('SavedFoodProvider', () => {
     mocks.user = { userId: 'user-2' };
     rerender();
 
-    expect(result.current.loaded).toBe(false);
-    expect(result.current.savedProducts).toEqual([]);
+    expect(result.current.savedProducts).toBeNull();
+    expect(result.current.ownProducts).toBeNull();
     mocks.savedProducts.mockResolvedValue([bar]);
     await act(() => result.current.refresh());
-    await waitFor(() => expect(result.current.savedProducts).toEqual([bar]));
+    expect(result.current.savedProducts).toEqual([bar]);
+  });
+
+  it('never shows lists requested by the previous user', async () => {
+    const previousUserList = deferred<Product[]>();
+    mocks.savedProducts.mockReturnValueOnce(previousUserList.promise);
+    const { result, rerender } = renderStore();
+    let refreshing!: Promise<void>;
+    act(() => { refreshing = result.current.refresh(); });
+    const previousUser = result.current;
+
+    mocks.user = { userId: 'user-2' };
+    rerender();
+    await act(async () => {
+      previousUserList.resolve([yogurt]);
+      await refreshing;
+    });
+    expect(result.current.savedProducts).toBeNull();
+
+    mocks.savedProducts.mockResolvedValue([bar]);
+    await act(() => result.current.refresh());
+    act(() => previousUser.setProductSaved(yogurt, true));
+    expect(result.current.savedProducts).toEqual([bar]);
+  });
+
+  it('refreshes recipes when the saved list shows a change made on another device', async () => {
+    const { result } = renderStore();
+
+    await act(() => result.current.refresh());
+
+    expect(mocks.refreshRecipes).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['recipes already match the saved list', { ...oats, saved: true }, false],
+    ['recipes are still loading', { ...oats, saved: false }, true],
+  ])('does not refresh recipes when %s', async (_case, recipe, loading) => {
+    mocks.recipes = [recipe];
+    mocks.recipesLoading = loading;
+    const { result } = renderStore();
+
+    await act(() => result.current.refresh());
+
+    expect(mocks.refreshRecipes).not.toHaveBeenCalled();
   });
 });
 

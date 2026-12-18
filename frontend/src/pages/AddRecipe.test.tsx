@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AddRecipe from './AddRecipe';
+import { SavedFoodProvider } from '../lib/SavedFoodProvider';
+import { useSavedFood } from '../lib/savedFood';
 import { t } from '../i18n';
 import { MEASURE_KINDS, measure, withMeasures } from '../lib/measureFixtures';
 import { ApiError } from '../lib/apiClient';
@@ -25,8 +27,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../lib/apiClient', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),
   api: {
-    recipes: { getById: mocks.getRecipe, create: mocks.createRecipe, update: mocks.updateRecipe, uploadImage: mocks.uploadImage },
-    products: { search: mocks.searchProducts, create: mocks.createProduct },
+    recipes: { getById: mocks.getRecipe, create: mocks.createRecipe, update: mocks.updateRecipe, uploadImage: mocks.uploadImage, saved: async () => [] },
+    products: { search: mocks.searchProducts, create: mocks.createProduct, saved: async () => [], own: async () => [] },
     measureKinds: { list: () => Promise.resolve(MEASURE_KINDS) },
     recipeImports: { saveRecipe: mocks.saveImportedRecipe, dismissRecipe: mocks.dismissImportedRecipe },
   },
@@ -60,6 +62,11 @@ const PACKAGES = t('amount.countOf', { name: 'opakowania' });
 const EGG = { id: 'p3', name: 'Jajko', kcal: 75, protein: 6, fat: 5, carbs: 0, unit: 'pc' };
 const OATS = { id: 'p2', name: 'Płatki owsiane', kcal: 370, protein: 13, fat: 7, carbs: 60, unit: '100g' };
 const alertMock = vi.fn();
+
+function OwnListProbe() {
+  const { ownProducts, refresh } = useSavedFood();
+  return <button onClick={() => void refresh()}>{`own products: ${ownProducts?.length ?? 'unknown'}`}</button>;
+}
 
 function renderAddRecipe(path = '/add-recipe') {
   return render(
@@ -1370,6 +1377,27 @@ describe('AddRecipe imported recipe', () => {
     expect(mocks.createRecipe.mock.calls[0][0].ingredients[1]).toEqual({
       name: 'Gochujang', amount: 2, unit: 'tbsp', product: { id: 'p9' },
     });
+  });
+
+  it('adds created products to the own list without waiting for a refresh', async () => {
+    mocks.createProduct.mockResolvedValue({ ...PASTE, id: 'p9' });
+    render(
+      <SavedFoodProvider>
+        <OwnListProbe />
+        <MemoryRouter initialEntries={[{ pathname: '/add-recipe', state: { importedRecipe: withEstimate } }]}>
+          <Routes>
+            <Route path="/add-recipe" element={<AddRecipe />} />
+            <Route path="*" element={<p>saved recipe screen</p>} />
+          </Routes>
+        </MemoryRouter>
+      </SavedFoodProvider>
+    );
+    fireEvent.click(screen.getByText('own products: unknown'));
+    await screen.findByText('own products: 0');
+    fireEvent.click(screen.getByRole('button', { name: t('recipeForm.estimateConfirmFor', { name: 'Gochujang' }) }));
+    fireEvent.click(screen.getByRole('button', { name: t('recipeForm.saveRecipe') }));
+
+    expect(await screen.findByText('own products: 1')).toBeTruthy();
   });
 
   it('creates an estimated product only once when saving the recipe fails', async () => {

@@ -14,7 +14,7 @@ import { Profile } from './pages/Profile';
 import { ProductDetails } from './pages/ProductDetails';
 import { Privacy } from './pages/Privacy';
 import { AppDataProvider } from './lib/AppDataContext';
-import { SavedFoodProvider } from './lib/SavedFoodContext';
+import { SavedFoodProvider } from './lib/SavedFoodProvider';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AuthenticateWithRedirectCallback, useAuth } from '@clerk/react';
 import { api, ApiError, clearSession, type AuthUser } from './lib/apiClient';

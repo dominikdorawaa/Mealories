@@ -51,7 +51,7 @@ export function ProductDetails() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, refreshMeals, getConsumedForDay, profile } = useAppData();
-  const { setProductSaved, forgetProduct } = useSavedFood();
+  const { refresh: refreshSavedFood, setProductSaved, forgetProduct } = useSavedFood();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +73,7 @@ export function ProductDetails() {
   const [showTarget, setShowTarget] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [isTogglingSaved, setIsTogglingSaved] = useState(false);
   const [formMode, setFormMode] = useState<ProductFormMode | null>(null);
 
   useCloseOnBack(showMenu, () => setShowMenu(false));
@@ -183,16 +184,19 @@ export function ProductDetails() {
   };
 
   const toggleSaved = async () => {
-    if (!product) return;
+    if (!product || isTogglingSaved) return;
     const wasSaved = saved;
+    setIsTogglingSaved(true);
     setSaved(!wasSaved);
     setProductSaved(product, !wasSaved);
     try {
       await (wasSaved ? api.products.unsave(product.id) : api.products.save(product.id));
-      setProductSaved(product, !wasSaved);
     } catch {
       setSaved(wasSaved);
       setProductSaved(product, wasSaved);
+    } finally {
+      setIsTogglingSaved(false);
+      void refreshSavedFood();
     }
   };
 
