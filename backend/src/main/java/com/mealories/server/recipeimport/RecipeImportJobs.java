@@ -118,18 +118,17 @@ public class RecipeImportJobs {
         checkLimits(userId, clock.instant());
         UploadMemory.Reservation memory = uploadMemory.reserve(files);
         try {
-            Source source = source(files, text, link);
-            addressLimit.use(address);
-            return submit(source, userId, email, memory);
+            return submit(source(files, text, link), userId, email, address, memory);
         } catch (RuntimeException exception) {
             memory.close();
             throw exception;
         }
     }
 
-    private RecipeImportView submit(Source source, UUID userId, String email, UploadMemory.Reservation memory) {
+    private RecipeImportView submit(Source source, UUID userId, String email, String address,
+                                    UploadMemory.Reservation memory) {
         Locale language = LocaleContextHolder.getLocale();
-        RecipeImport created = reserve(userId, language, source.label());
+        RecipeImport created = reserve(userId, address, language, source.label());
         Runnable task = () -> {
             try (memory) {
                 run(created.getId(), source.loader(), userId, email, language);
@@ -241,9 +240,10 @@ public class RecipeImportJobs {
         return name.length() > MAX_LABEL_LENGTH ? name.substring(0, MAX_LABEL_LENGTH) : name;
     }
 
-    private synchronized RecipeImport reserve(UUID userId, Locale language, String sourceLabel) {
+    private synchronized RecipeImport reserve(UUID userId, String address, Locale language, String sourceLabel) {
         Instant now = clock.instant();
         checkLimits(userId, now);
+        addressLimit.use(address);
         RecipeImportAttempt attempt = quota.start(userId);
         RecipeImport recipeImport = new RecipeImport(userId, attempt.getId(), language.toLanguageTag(), now);
         recipeImport.setSourceLabel(sourceLabel);

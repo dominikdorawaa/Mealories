@@ -89,7 +89,7 @@ class RecipeImportAddressLimitIntegrationTest {
         MockMultipartHttpServletRequestBuilder request = multipart(JOBS);
         request.param("text", "Omlet").header(HttpHeaders.AUTHORIZATION, "Bearer " + ClerkTokens.forUser(user));
         if (address != null) {
-            request.header("CF-Connecting-IP", address);
+            request.header(RecipeImportJobController.CLOUDFLARE_ADDRESS, address);
         }
         return request;
     }
