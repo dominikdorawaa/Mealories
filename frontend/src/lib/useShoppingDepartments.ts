@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './apiClient';
 import {
+  assignedDepartment,
   NO_SHOPPING_DEPARTMENTS,
   normalizeProductName,
+  withRenamedProduct,
   withShoppingAssignment,
   withoutShoppingDepartment,
   type ShoppingDepartments,
@@ -37,6 +39,7 @@ export function useShoppingDepartments(events: DepartmentEvents) {
   const [saved, setSaved] = useState<ShoppingDepartments>(NO_SHOPPING_DEPARTMENTS);
   const [moves, setMoves] = useState<PendingMoves>({});
   const [deletes, setDeletes] = useState<string[]>([]);
+  const departments = useMemo(() => applyPendingDepartments(saved, moves, deletes), [saved, moves, deletes]);
   const lastRequest = useRef(0);
   const lastApplied = useRef(0);
   const deleteTimers = useRef(new Map<string, number>());
@@ -70,6 +73,14 @@ export function useShoppingDepartments(events: DepartmentEvents) {
     if (!apply(response, requestId)) reload();
   }, [apply, reload]);
 
+  const dropMove = (key: string, requestId: number) =>
+    setMoves(current => {
+      if (current[key]?.id !== requestId) return current;
+      const rest = { ...current };
+      delete rest[key];
+      return rest;
+    });
+
   const move = async (productName: string, request: DepartmentMove, label: string) => {
     const requestId = ++lastRequest.current;
     const key = normalizeProductName(productName);
@@ -78,16 +89,28 @@ export function useShoppingDepartments(events: DepartmentEvents) {
     try {
       finish(await api.shoppingList.assignDepartment({ product_name: productName, ...request }), requestId);
       latestEvents.current.onMoved(label);
+      return true;
     } catch (err) {
       console.error('Error moving item:', err);
       latestEvents.current.onMoveFailed();
+      return false;
     } finally {
-      setMoves(current => {
-        if (current[key]?.id !== requestId) return current;
-        const rest = { ...current };
-        delete rest[key];
-        return rest;
-      });
+      dropMove(key, requestId);
+    }
+  };
+
+  const copyDepartmentToNewName = async (oldName: string, newName: string, renaming: Promise<unknown>) => {
+    const requestId = ++lastRequest.current;
+    const key = normalizeProductName(newName);
+    const department = assignedDepartment(newName, withRenamedProduct(departments, oldName, newName));
+    setMoves(current => (current[key] ? current : { ...current, [key]: { id: requestId, department } }));
+    try {
+      await renaming;
+      await reload();
+    } catch {
+      return;
+    } finally {
+      dropMove(key, requestId);
     }
   };
 
@@ -125,7 +148,5 @@ export function useShoppingDepartments(events: DepartmentEvents) {
     };
   }, []);
 
-  const departments = useMemo(() => applyPendingDepartments(saved, moves, deletes), [saved, moves, deletes]);
-
-  return { departments, move, remove };
+  return { departments, move, remove, copyDepartmentToNewName };
 }

@@ -5,6 +5,7 @@ import { normalizeProductName } from './shoppingCategories';
 export interface ShoppingItem {
   id: string;
   ingredient_name: string;
+  original_name?: string | null;
   quantity: number | null;
   unit: string | null;
   is_checked?: boolean;

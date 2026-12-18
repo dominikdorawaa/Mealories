@@ -375,6 +375,9 @@ export const api = {
     async toggleItem(id: string, is_checked: boolean): Promise<ApiShoppingItem> {
       return request<ApiShoppingItem>('PATCH', `/api/shopping-list/${id}`, { is_checked });
     },
+    async renameItem(id: string, ingredient_name: string, keep_department: boolean): Promise<ApiShoppingItem> {
+      return request<ApiShoppingItem>('PATCH', `/api/shopping-list/${id}`, { ingredient_name, keep_department });
+    },
     async addNames(names: string[]): Promise<ApiShoppingItem[]> {
       return request<ApiShoppingItem[]>('POST', '/api/shopping-list/names', { names });
     },
