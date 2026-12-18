@@ -8,6 +8,7 @@ import { readHeightUnit } from './settingsFormat';
 const mocks = vi.hoisted(() => ({
   withdrawHealthConsent: vi.fn(),
   applyProfile: vi.fn(),
+  saveProfile: vi.fn(),
   navigate: vi.fn(),
   profile: null as Record<string, unknown> | null,
 }));
@@ -17,7 +18,7 @@ vi.mock('../../lib/apiClient', () => ({
 }));
 
 vi.mock('../../lib/AppDataContext', () => ({
-  useAppData: () => ({ profile: mocks.profile, applyProfile: mocks.applyProfile }),
+  useAppData: () => ({ profile: mocks.profile, applyProfile: mocks.applyProfile, saveProfile: mocks.saveProfile }),
 }));
 
 vi.mock('react-router-dom', async importOriginal => ({
@@ -30,6 +31,7 @@ const renderPage = () => render(<MemoryRouter><AppSettingsPage depth={1} onBack=
 beforeEach(() => {
   mocks.profile = { target_kcal: 2000, health_consent_at: '2026-12-09T10:00:00Z' };
   mocks.withdrawHealthConsent.mockResolvedValue({ target_kcal: null, health_consent_at: null });
+  mocks.saveProfile.mockResolvedValue({});
 });
 
 afterEach(() => {
@@ -101,6 +103,36 @@ describe('AppSettingsPage', () => {
     expect(screen.getByRole('alert').textContent).toBe('Nie udało się wycofać zgody. Spróbuj ponownie.');
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(mocks.applyProfile).not.toHaveBeenCalled();
+  });
+
+  it('shows kitchen measures as fractions unless the account chose decimals', () => {
+    renderPage();
+    expect(screen.getByRole('radio', { name: 'Ułamki (¼ łyżki)' }).getAttribute('aria-checked')).toBe('true');
+    cleanup();
+
+    mocks.profile = { ...mocks.profile, kitchen_fractions: false };
+    renderPage();
+    expect(screen.getByRole('radio', { name: 'Liczby dziesiętne (0.25 łyżki)' }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('saves the chosen amount format in the account', async () => {
+    renderPage();
+
+    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Liczby dziesiętne (0.25 łyżki)' })));
+
+    expect(mocks.saveProfile).toHaveBeenCalledWith({ kitchen_fractions: false });
+    expect(screen.getByRole('radio', { name: 'Liczby dziesiętne (0.25 łyżki)' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the previous amount format when saving fails', async () => {
+    mocks.saveProfile.mockRejectedValue(new Error('offline'));
+    renderPage();
+
+    await act(async () => fireEvent.click(screen.getByRole('radio', { name: 'Liczby dziesiętne (0.25 łyżki)' })));
+
+    expect(screen.getByRole('alert').textContent).toBe('Nie udało się zapisać ustawienia. Spróbuj ponownie.');
+    expect(screen.getByRole('radio', { name: 'Ułamki (¼ łyżki)' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('remembers the chosen height unit', () => {

@@ -14,6 +14,12 @@ const FRACTIONS: [number, string][] = [
   [1, ''],
 ];
 
+let showFractions = true;
+
+export function setKitchenFractions(fractions: boolean) {
+  showFractions = fractions;
+}
+
 function asFraction(amount: number): string | null {
   const whole = Math.floor(amount);
   const match = FRACTIONS.find(([value]) => Math.abs(amount - whole - value) <= TOLERANCE);
@@ -27,5 +33,5 @@ function asFraction(amount: number): string | null {
 export function formatKitchenAmount(amount: number, unit: string): string {
   const baseDecimals = BASE_DECIMALS[unit.trim().toLowerCase()];
   if (baseDecimals != null) return formatCompactNumber(amount, baseDecimals);
-  return asFraction(amount) ?? formatCompactNumber(amount, KITCHEN_DECIMALS);
+  return (showFractions ? asFraction(amount) : null) ?? formatCompactNumber(amount, KITCHEN_DECIMALS);
 }

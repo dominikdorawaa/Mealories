@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { formatKitchenAmount } from './kitchenAmount';
+import { afterEach, describe, expect, it } from 'vitest';
+import { formatKitchenAmount, setKitchenFractions } from './kitchenAmount';
+
+afterEach(() => setKitchenFractions(true));
 
 describe('formatKitchenAmount', () => {
   it('shows common fractions of kitchen measures as fraction characters', () => {
@@ -29,5 +31,12 @@ describe('formatKitchenAmount', () => {
     expect(formatKitchenAmount(1.5, ' L ')).toBe('1.5');
     expect(formatKitchenAmount(12.5, 'g')).toBe('12.5');
     expect(formatKitchenAmount(250.25, 'ml')).toBe('250.3');
+  });
+
+  it('shows kitchen measures as decimals when fractions are turned off', () => {
+    setKitchenFractions(false);
+    expect(formatKitchenAmount(0.25, 'tbsp')).toBe('0.25');
+    expect(formatKitchenAmount(1.5, 'cup')).toBe('1.5');
+    expect(formatKitchenAmount(12.5, 'g')).toBe('12.5');
   });
 });

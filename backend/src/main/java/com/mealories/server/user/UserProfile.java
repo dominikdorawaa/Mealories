@@ -104,11 +104,23 @@ public class UserProfile implements Persistable<UUID> {
     @Column(name = "visible_meals")
     private JsonNode visibleMeals;
 
+    @Column(name = "kitchen_fractions")
+    private Boolean kitchenFractions;
+
     @Column(name = "health_consent_at")
     private Instant healthConsentAt;
 
     @Column(name = "health_consent_version", length = 20)
     private String healthConsentVersion;
+
+    static UserProfile createFor(User user) {
+        UserProfile profile = new UserProfile();
+        profile.setUser(user);
+        profile.setId(user.getId());
+        profile.setNewProfile(true);
+        profile.setKitchenFractions(true);
+        return profile;
+    }
 
     public boolean hasHealthData() {
         return Stream.of(gender, age, weight, height, targetWeight, lifestyleActivity, exerciseActivity, activity, goal,
