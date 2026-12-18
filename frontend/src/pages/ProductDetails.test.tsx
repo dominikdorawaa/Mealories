@@ -1,7 +1,10 @@
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { ProductDetails } from './ProductDetails';
+import { SavedFoodProvider } from '../lib/SavedFoodProvider';
+import { useSavedFood } from '../lib/savedFood';
 import { t } from '../i18n';
 import { MEASURE_KINDS, measure, withGenericMeasures, withMeasures } from '../lib/measureFixtures';
 
@@ -11,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   getMeal: vi.fn(),
   getProduct: vi.fn(),
   saved: vi.fn(),
+  own: vi.fn(),
   save: vi.fn(),
   unsave: vi.fn(),
   update: vi.fn(),
@@ -32,11 +36,13 @@ vi.mock('../lib/apiClient', () => ({
       getById: mocks.getProduct,
       delete: mocks.deleteProduct,
       saved: mocks.saved,
+      own: mocks.own,
       save: mocks.save,
       unsave: mocks.unsave,
       update: mocks.update,
       createOwnVersion: mocks.createOwnVersion,
     },
+    recipes: { saved: () => Promise.resolve([]) },
     measureKinds: { list: () => Promise.resolve(MEASURE_KINDS) },
   },
 }));
@@ -50,6 +56,8 @@ vi.mock('../lib/AppDataContext', () => ({
     user: mocks.user,
     profile: mocks.profile,
     userMeals: mocks.userMeals,
+    recipes: [],
+    refreshRecipes: vi.fn(),
     refreshMeals: vi.fn().mockResolvedValue(undefined),
     mealDays: { statusOf: () => mocks.dayStatus, load: mocks.loadDays, retry: mocks.retryDays },
     getConsumedForDay: mocks.getConsumedForDay,
@@ -58,7 +66,21 @@ vi.mock('../lib/AppDataContext', () => ({
 
 const SKYR = { id: 'p1', name: 'Skyr', kcal: 60, protein: 12, fat: 0, carbs: 3, unit: '100g' };
 
-function renderDetails(query = '?selectDate=2026-10-17&selectType=lunch') {
+function SavedListProbe() {
+  const { savedProducts, refresh } = useSavedFood();
+  useEffect(() => { void refresh(); }, [refresh]);
+  return <p data-testid="saved-list">{savedProducts?.map(product => product.name).join(', ') ?? 'unknown'}</p>;
+}
+
+function withSavedList({ children }: { children: ReactNode }) {
+  return <SavedFoodProvider><SavedListProbe />{children}</SavedFoodProvider>;
+}
+
+function savedList() {
+  return screen.getByTestId('saved-list').textContent;
+}
+
+function renderDetails(query = '?selectDate=2026-10-17&selectType=lunch', wrapper?: typeof withSavedList) {
   return render(
     <MemoryRouter initialEntries={[`/product/p1${query}`]}>
       <Routes>
@@ -66,7 +88,8 @@ function renderDetails(query = '?selectDate=2026-10-17&selectType=lunch') {
         <Route path="/product/p2" element={<p>own version screen</p>} />
         <Route path="/product/:id" element={<ProductDetails />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter>,
+    { wrapper }
   );
 }
 
@@ -88,6 +111,7 @@ beforeEach(() => {
   mocks.getMeal.mockResolvedValue(null);
   mocks.user = { userId: 'user-1' };
   mocks.saved.mockResolvedValue([]);
+  mocks.own.mockResolvedValue([]);
   mocks.save.mockResolvedValue(undefined);
   mocks.unsave.mockResolvedValue(undefined);
   mocks.deleteProduct.mockResolvedValue(undefined);
@@ -437,6 +461,24 @@ describe('ProductDetails saving and ownership', () => {
     expect(await screen.findByRole('menuitem', { name: /Zapisz produkt/ })).toBeTruthy();
   });
 
+  it('ignores another save tap until the first one finishes', async () => {
+    let finishSaving!: () => void;
+    mocks.save.mockReturnValue(new Promise<void>(resolve => { finishSaving = resolve; }));
+    mocks.getProduct.mockResolvedValue(BASE);
+    renderDetails();
+    await screen.findByRole('button', { name: t('product.menu') });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Zapisz produkt/ }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Usuń z zapisanych/ }));
+    expect(mocks.unsave).not.toHaveBeenCalled();
+
+    await act(async () => finishSaving());
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Usuń z zapisanych/ }));
+    await waitFor(() => expect(mocks.unsave).toHaveBeenCalledTimes(1));
+  });
+
   it('offers removing from saved once, then an own version instead of edit and delete on a base product', async () => {
     mocks.saved.mockResolvedValue([{ id: 'p1' }]);
     mocks.getProduct.mockResolvedValue(BASE);
@@ -477,6 +519,56 @@ describe('ProductDetails saving and ownership', () => {
     expect(mocks.createOwnVersion).toHaveBeenCalledWith('p1', expect.objectContaining({
       name: 'Mój skyr', kcal: 60, bar_code: '5900820000318', unit: '100g',
     }));
+  });
+
+  it('drops the original from saved products after making an own version', async () => {
+    mocks.saved.mockResolvedValue([BASE]);
+    mocks.getProduct.mockResolvedValue(BASE);
+    mocks.createOwnVersion.mockResolvedValue({ ...BASE, id: 'p2', name: 'Mój skyr' });
+    renderDetails(undefined, withSavedList);
+    await waitFor(() => expect(savedList()).toBe('Skyr'));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Zrób własną wersję/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Zapisz moją wersję/ }));
+
+    await screen.findByText('own version screen');
+    expect(savedList()).toBe('');
+  });
+
+  it('keeps the edited product in the saved list when an earlier save finishes late', async () => {
+    let finishSaving!: () => void;
+    mocks.save.mockReturnValue(new Promise<void>(resolve => { finishSaving = resolve; }));
+    mocks.getProduct.mockResolvedValue(OWN);
+    mocks.update.mockResolvedValue({ ...OWN, name: 'Skyr waniliowy' });
+    renderDetails(undefined, withSavedList);
+    await screen.findByText('Twój');
+    await waitFor(() => expect(savedList()).toBe(''));
+    mocks.saved.mockImplementation(() => new Promise(() => {}));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Zapisz produkt/ }));
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: /Edytuj/ }));
+    fireEvent.change(screen.getByLabelText(t('productForm.name')), { target: { value: 'Skyr waniliowy' } });
+    fireEvent.click(screen.getByRole('button', { name: /Zapisz zmiany/ }));
+    await screen.findByRole('heading', { name: 'Skyr waniliowy' });
+
+    await act(async () => finishSaving());
+
+    expect(savedList()).toBe('Skyr waniliowy');
+  });
+
+  it('puts a product back on the saved list when removing it fails', async () => {
+    mocks.saved.mockResolvedValue([BASE]);
+    mocks.unsave.mockRejectedValue(new Error('offline'));
+    mocks.getProduct.mockResolvedValue(BASE);
+    renderDetails(undefined, withSavedList);
+    await waitFor(() => expect(savedList()).toBe('Skyr'));
+    openMenu();
+    mocks.saved.mockImplementation(() => new Promise(() => {}));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Usuń z zapisanych/ }));
+    expect(savedList()).toBe('');
+
+    await waitFor(() => expect(savedList()).toBe('Skyr'));
   });
 
   it('marks base products', async () => {

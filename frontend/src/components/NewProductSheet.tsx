@@ -6,6 +6,7 @@ import { EXTRA_NUTRIENTS, extraNutrientInputs, measureUnit, type ExtraNutrientVa
 import { checkNutrition, formNutritionHints, nutritionIssueMessageKey, parseNutritionValue } from '../lib/nutritionCheck';
 import { PACKAGE_CODE, isBaseMeasure } from '../lib/measures';
 import { useExistingBarCodeProduct } from '../lib/useExistingBarCodeProduct';
+import { useSavedFood } from '../lib/savedFood';
 import { t, type MessageKey } from '../i18n';
 import { BarCodeField, type ExistingProductAction } from './BarCodeField';
 import { MoreNutrientsFields } from './MoreNutrientsFields';
@@ -85,6 +86,7 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
   const { kinds, failed: kindsFailed, retry: retryKinds } = useMeasureKinds();
   const [scanMessage, setScanMessage] = useState(draft.message ?? null);
   const [creating, setCreating] = useState(false);
+  const { addOwnProduct, addOwnVersion, updateProduct } = useSavedFood();
 
   const values = useMemo(() => ({
     name: form.name.trim(),
@@ -129,6 +131,9 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
         brand: form.brand.trim() || null,
         unit,
       });
+      if (mode === 'edit') updateProduct(product);
+      else if (mode === 'ownVersion' && source) addOwnVersion(source, product);
+      else addOwnProduct(product);
       onCreated(product);
     } catch (err) {
       alert(t('productForm.saveFailed', { message: err instanceof Error ? err.message : String(err) }));

@@ -3,6 +3,7 @@ import { useLocation, useParams, useNavigate, useSearchParams } from 'react-rout
 import { api } from '../lib/apiClient';
 import type { ApiMeal, Product } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
+import { useSavedFood } from '../lib/savedFood';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';
 import { MealDayNotice } from '../components/MealDayNotice';
@@ -50,6 +51,7 @@ export function ProductDetails() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, refreshMeals, getConsumedForDay, profile } = useAppData();
+  const { refresh: refreshSavedFood, setProductSaved, forgetProduct } = useSavedFood();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,6 +73,7 @@ export function ProductDetails() {
   const [showTarget, setShowTarget] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [isTogglingSaved, setIsTogglingSaved] = useState(false);
   const [formMode, setFormMode] = useState<ProductFormMode | null>(null);
 
   useCloseOnBack(showMenu, () => setShowMenu(false));
@@ -173,6 +176,7 @@ export function ProductDetails() {
     if (!product) return;
     try {
       await api.products.delete(product.id);
+      forgetProduct(product.id);
       navigate('/?refresh=true');
     } catch (e: any) {
       alert(t('product.deleteFailed', { message: e.message }));
@@ -180,13 +184,19 @@ export function ProductDetails() {
   };
 
   const toggleSaved = async () => {
-    if (!product) return;
+    if (!product || isTogglingSaved) return;
     const wasSaved = saved;
+    setIsTogglingSaved(true);
     setSaved(!wasSaved);
+    setProductSaved(product, !wasSaved);
     try {
       await (wasSaved ? api.products.unsave(product.id) : api.products.save(product.id));
     } catch {
       setSaved(wasSaved);
+      setProductSaved(product, wasSaved);
+    } finally {
+      setIsTogglingSaved(false);
+      void refreshSavedFood();
     }
   };
 

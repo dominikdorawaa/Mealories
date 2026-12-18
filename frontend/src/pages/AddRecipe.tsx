@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAppData } from '../lib/AppDataContext';
+import { useSavedFood } from '../lib/savedFood';
 import { api, ApiError } from '../lib/apiClient';
 import type { Product, RecipeSummary } from '../lib/apiTypes';
 import { useBarcodeLookup } from '../lib/useBarcodeLookup';
@@ -119,6 +120,7 @@ export default function AddRecipe() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, upsertRecipe } = useAppData();
+  const { addOwnProduct } = useSavedFood();
   const [imported] = useState<RecipeDraft | null>(() => {
     const importedRecipe = (location.state as { importedRecipe?: unknown } | null)?.importedRecipe;
     return !isEditMode && isImportedRecipe(importedRecipe) ? importedRecipeDraft(importedRecipe, number => t('recipeForm.sectionFallback', { number })) : null;
@@ -359,7 +361,9 @@ export default function AddRecipe() {
     try {
       const missing = new Set(ingredients.map(ingredient => ingredient.product).filter(needsCreating));
       const results = await Promise.allSettled([...missing].map(async product => {
-        created.set(product, await api.products.create(estimatedProductPayload(product)));
+        const ownProduct = await api.products.create(estimatedProductPayload(product));
+        created.set(product, ownProduct);
+        addOwnProduct(ownProduct);
       }));
       const failed = results.find(result => result.status === 'rejected');
       if (failed) throw failed.reason;

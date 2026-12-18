@@ -14,6 +14,7 @@ import { Profile } from './pages/Profile';
 import { ProductDetails } from './pages/ProductDetails';
 import { Privacy } from './pages/Privacy';
 import { AppDataProvider } from './lib/AppDataContext';
+import { SavedFoodProvider } from './lib/SavedFoodProvider';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AuthenticateWithRedirectCallback, useAuth } from '@clerk/react';
 import { api, ApiError, clearSession, type AuthUser } from './lib/apiClient';
@@ -108,38 +109,40 @@ function AppRoutes() {
 
   return (
     <AppDataProvider user={user} onLogout={handleLogout}>
-      <ScrollMemory />
-      <BackendLoader />
-      {isLoggedIn && <DeletedRecipeSnackbar />}
-      {isLoggedIn && <ImportNotificationRedirect />}
-      {isLoggedIn && <SharedRecipeRedirect />}
-      {isLoggedIn && <HealthConsentRedirect />}
-      <Routes>
-        <Route path="/privacy" element={<Privacy />} />
-        <Route path="/login/*" element={!isLoggedIn ? <Login key="sign-in" error={signInError} /> : <Navigate to="/" />} />
-        <Route path="/sign-up/*" element={!isLoggedIn ? <Login key="sign-up" mode="sign-up" error={signInError} /> : <Navigate to="/onboarding" />} />
-        <Route
-          path="/sso-callback"
-          element={
-            <>
-              <AppLoading message={t('auth.ssoCallback')} />
-              <AuthenticateWithRedirectCallback signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/onboarding" />
-            </>
-          }
-        />
-        <Route path="/" element={isLoggedIn ? <Plan /> : <Navigate to={signedOut} />} />
-        <Route path="/add-food" element={isLoggedIn ? <AddFood /> : <Navigate to={signedOut} />} />
-        <Route path="/add-recipe" element={isLoggedIn ? <AddRecipe /> : <Navigate to={signedOut} />} />
-        <Route path="/import-recipe" element={isLoggedIn ? <ImportRecipe /> : <Navigate to={signedOut} />} />
-        <Route path="/edit-recipe/:id" element={isLoggedIn ? <AddRecipe /> : <Navigate to={signedOut} />} />
-        <Route path="/recipe/:id" element={isLoggedIn ? <RecipeDetails /> : <Navigate to={signedOut} />} />
-        <Route path="/product/:id" element={isLoggedIn ? <ProductDetails /> : <Navigate to={signedOut} />} />
-        <Route path="/recipes" element={isLoggedIn ? <Recipes /> : <Navigate to={signedOut} />} />
-        <Route path="/cart" element={isLoggedIn ? <ShoppingList /> : <Navigate to={signedOut} />} />
-        <Route path="/onboarding" element={isLoggedIn ? <Onboarding /> : <Navigate to={signedOut} />} />
-        <Route path="/health-consent" element={isLoggedIn ? <HealthConsent /> : <Navigate to={signedOut} />} />
-        <Route path="/profile" element={isLoggedIn ? <Profile /> : <Navigate to={signedOut} />} />
-      </Routes>
+      <SavedFoodProvider>
+        <ScrollMemory />
+        <BackendLoader />
+        {isLoggedIn && <DeletedRecipeSnackbar />}
+        {isLoggedIn && <ImportNotificationRedirect />}
+        {isLoggedIn && <SharedRecipeRedirect />}
+        {isLoggedIn && <HealthConsentRedirect />}
+        <Routes>
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/login/*" element={!isLoggedIn ? <Login key="sign-in" error={signInError} /> : <Navigate to="/" />} />
+          <Route path="/sign-up/*" element={!isLoggedIn ? <Login key="sign-up" mode="sign-up" error={signInError} /> : <Navigate to="/onboarding" />} />
+          <Route
+            path="/sso-callback"
+            element={
+              <>
+                <AppLoading message={t('auth.ssoCallback')} />
+                <AuthenticateWithRedirectCallback signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/onboarding" />
+              </>
+            }
+          />
+          <Route path="/" element={isLoggedIn ? <Plan /> : <Navigate to={signedOut} />} />
+          <Route path="/add-food" element={isLoggedIn ? <AddFood /> : <Navigate to={signedOut} />} />
+          <Route path="/add-recipe" element={isLoggedIn ? <AddRecipe /> : <Navigate to={signedOut} />} />
+          <Route path="/import-recipe" element={isLoggedIn ? <ImportRecipe /> : <Navigate to={signedOut} />} />
+          <Route path="/edit-recipe/:id" element={isLoggedIn ? <AddRecipe /> : <Navigate to={signedOut} />} />
+          <Route path="/recipe/:id" element={isLoggedIn ? <RecipeDetails /> : <Navigate to={signedOut} />} />
+          <Route path="/product/:id" element={isLoggedIn ? <ProductDetails /> : <Navigate to={signedOut} />} />
+          <Route path="/recipes" element={isLoggedIn ? <Recipes /> : <Navigate to={signedOut} />} />
+          <Route path="/cart" element={isLoggedIn ? <ShoppingList /> : <Navigate to={signedOut} />} />
+          <Route path="/onboarding" element={isLoggedIn ? <Onboarding /> : <Navigate to={signedOut} />} />
+          <Route path="/health-consent" element={isLoggedIn ? <HealthConsent /> : <Navigate to={signedOut} />} />
+          <Route path="/profile" element={isLoggedIn ? <Profile /> : <Navigate to={signedOut} />} />
+        </Routes>
+      </SavedFoodProvider>
     </AppDataProvider>
   );
 }

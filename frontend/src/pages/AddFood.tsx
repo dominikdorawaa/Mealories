@@ -9,7 +9,7 @@ import { productDisplayName } from '../lib/productName';
 import { LoadMoreTrigger } from '../components/LoadMoreTrigger';
 import { recentMealItems } from '../lib/mealProducts';
 import { useProductSearch } from '../lib/useProductSearch';
-import { useSavedFood } from '../lib/useSavedFood';
+import { useSavedFood } from '../lib/savedFood';
 import { isBaseProduct, isOwnItem, isUnverified } from '../lib/productPermissions';
 import { ProductRow, RecipeRow } from '../components/FoodRows';
 import { BottomPanel } from '../components/BottomPanel';
@@ -118,6 +118,20 @@ function NoResults() {
   return <EmptyBox message={t('food.noResults')} />;
 }
 
+function ProductsFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <EmptyBox message={t('food.productsFailed')}>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-3 h-10 px-5 rounded-full text-sm font-bold text-on-primary bg-primary active:scale-95 transition-transform"
+      >
+        {t('food.retry')}
+      </button>
+    </EmptyBox>
+  );
+}
+
 function hasFilters(filters: NutritionFiltersValues) {
   return Object.values(filters).some(value => value !== '');
 }
@@ -218,7 +232,12 @@ export function AddFood() {
     filters,
     enabled: searching,
   });
-  const savedFood = useSavedFood(recipes);
+  const savedFood = useSavedFood();
+  const { refresh: refreshSavedFood } = savedFood;
+
+  useEffect(() => {
+    void refreshSavedFood();
+  }, [refreshSavedFood]);
 
   const [isAdding, setIsAdding] = useState(false);
   const [selection, setSelection] = useState(() => readPlanSelection(location.state) ?? newPlanSelection());
@@ -294,8 +313,12 @@ export function AddFood() {
   const recentItems = allRecentItems.filter(entry => (entry.kind === 'product' ? matchesProduct(entry.item) : matchesRecipe(entry.item)));
   const ownRecipes = recipes.filter(recipe => isOwnItem(recipe, user) && matchesRecipe(recipe));
   const savedRecipes = savedFood.savedRecipes.filter(matchesRecipe);
-  const savedProducts = savedFood.savedProducts.filter(matchesProduct);
-  const ownProducts = savedFood.ownProducts.filter(matchesProduct);
+  const savedProducts = savedFood.savedProducts?.filter(matchesProduct) ?? [];
+  const ownProducts = savedFood.ownProducts?.filter(matchesProduct) ?? [];
+  const tabProductsUnknown = (selectedTab === 'saved' && savedFood.savedProducts === null)
+    || (selectedTab === 'own' && savedFood.ownProducts === null);
+  const tabProductsFailed = tabProductsUnknown && savedFood.failed;
+  const listLoading = contextLoading || (tabProductsUnknown && !savedFood.failed);
 
   const productsSettled = productSearch.resultsMatchQuery || productSearch.error;
   const isSearchingProducts = !productsSettled && productSearch.items.length === 0;
@@ -552,13 +575,13 @@ export function AddFood() {
       {!mealId && (
         <main className="flex-1 w-full max-w-xl mx-auto px-4 pt-3 pb-6">
 
-          {contextLoading && (
+          {listLoading && (
             <div role="status" aria-label={t('food.loading')} className="flex flex-col gap-2 motion-safe:animate-pulse">
               {[0, 1, 2].map(index => <div key={index} className="h-16 rounded-2xl bg-surface-container-low" />)}
             </div>
           )}
 
-          {!contextLoading && selectedTab === null && (
+          {!listLoading && selectedTab === null && (
             <>
               <FoodSection title={t('food.recipes')} empty={null}>
                 {searchedRecipes.map(renderRecipe)}
@@ -580,24 +603,16 @@ export function AddFood() {
                   ) : isSearchingProducts ? (
                     <p className="py-6 text-center text-sm font-medium text-on-surface-variant">{t('food.searching')}</p>
                   ) : (
-                    <EmptyBox message={t('food.productsFailed')}>
-                      <button
-                        type="button"
-                        onClick={productSearch.reload}
-                        className="mt-3 h-10 px-5 rounded-full text-sm font-bold text-on-primary bg-primary active:scale-95 transition-transform"
-                      >
-                        {t('food.retry')}
-                      </button>
-                    </EmptyBox>
+                    <ProductsFailed onRetry={productSearch.reload} />
                   )}
                 </section>
               )}
             </>
           )}
 
-          {!contextLoading && selectedTab === 'recent' && <MealHistoryNotice className="mb-4" />}
+          {!listLoading && selectedTab === 'recent' && <MealHistoryNotice className="mb-4" />}
 
-          {!contextLoading && selectedTab === 'recent' && (recentItems.length > 0 || !mealHistoryFailed) && (
+          {!listLoading && selectedTab === 'recent' && (recentItems.length > 0 || !mealHistoryFailed) && (
             searching && recentItems.length === 0 ? <NoResults /> : (
               <FoodSection title={t('food.recentTitle')} empty={t('food.recentEmpty')}>
                 {recentItems.map(entry => entry.kind === 'product' ? renderProduct(entry.item) : renderRecipe(entry.item))}
@@ -605,8 +620,10 @@ export function AddFood() {
             )
           )}
 
-          {!contextLoading && selectedTab === 'saved' && (
-            savedRecipes.length === 0 && savedProducts.length === 0 ? (
+          {!listLoading && tabProductsFailed && <div className="mb-5"><ProductsFailed onRetry={refreshSavedFood} /></div>}
+
+          {!listLoading && selectedTab === 'saved' && (
+            savedRecipes.length === 0 && savedProducts.length === 0 ? !tabProductsFailed && (
               searching ? <NoResults /> : <FoodSection title={t('food.tabSaved')} empty={t('food.savedEmpty')}>{[]}</FoodSection>
             ) : (
               <>
@@ -616,10 +633,10 @@ export function AddFood() {
             )
           )}
 
-          {!contextLoading && selectedTab === 'own' && (
-            searching && ownProducts.length === 0 && ownRecipes.length === 0 ? <NoResults /> : (
+          {!listLoading && selectedTab === 'own' && (
+            searching && !tabProductsFailed && ownProducts.length === 0 && ownRecipes.length === 0 ? <NoResults /> : (
               <>
-                <FoodSection title={t('food.products')} empty={searching ? null : t('food.ownProductsEmpty')}>
+                <FoodSection title={t('food.products')} empty={searching || tabProductsFailed ? null : t('food.ownProductsEmpty')}>
                   {ownProducts.map(renderProduct)}
                 </FoodSection>
                 <FoodSection title={t('food.recipes')} empty={searching ? null : t('food.ownRecipesEmpty')}>
@@ -660,7 +677,6 @@ export function AddFood() {
           onCreated={() => {
             setNewProduct(null);
             productSearch.reload();
-            savedFood.reload();
           }}
           existingProductAction={{ onOpen: handleSelectProduct }}
         />
