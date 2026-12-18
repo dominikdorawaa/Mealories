@@ -88,6 +88,13 @@ export function withShoppingAssignment(departments: ShoppingDepartments, product
   return { ...departments, assignments: [...others, { product_name: key, department }] };
 }
 
+export function withRenamedProduct(departments: ShoppingDepartments, oldName: string, newName: string): ShoppingDepartments {
+  const departmentOf = (name: string) =>
+    departments.assignments.find(assignment => assignment.product_name === normalizeProductName(name))?.department;
+  const remembered = departmentOf(oldName);
+  return remembered && !departmentOf(newName) ? withShoppingAssignment(departments, newName, remembered) : departments;
+}
+
 export function withoutShoppingDepartment(departments: ShoppingDepartments, departmentId: string): ShoppingDepartments {
   return {
     custom: departments.custom.filter(department => department.id !== departmentId),

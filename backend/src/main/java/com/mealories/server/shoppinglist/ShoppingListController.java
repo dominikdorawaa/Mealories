@@ -20,6 +20,9 @@ import java.util.UUID;
 @RequestMapping("/api/shopping-list")
 public class ShoppingListController {
 
+    public record ItemUpdate(String ingredientName, Boolean isChecked) {
+    }
+
     @Autowired
     private ShoppingListRepository shoppingListRepository;
 
@@ -31,6 +34,9 @@ public class ShoppingListController {
 
     @Autowired
     private RecipeService recipeService;
+
+    @Autowired
+    private ShoppingDepartmentService departmentService;
 
     private ResponseEntity<?> unauthorized() {
         throw new AuthenticationCredentialsNotFoundException("Authentication required");
@@ -63,6 +69,7 @@ public class ShoppingListController {
             return unauthorized();
         User user = getUser(authentication);
         InputChecks.requireName(item.getIngredientName(), "shopping.item-name-missing");
+        InputChecks.requireNameLength(item.getOriginalName());
         item.setId(null);
         item.setUser(user);
         item.setRecipe(recipeService.findReferenced(item.getRecipe(), user.getEmail()));
@@ -83,12 +90,20 @@ public class ShoppingListController {
         return ResponseEntity.ok(shoppingListRecipeRepository.save(recipe));
     }
 
+    @Transactional
     @PatchMapping("/{id}")
-    public ResponseEntity<?> toggleItem(@PathVariable UUID id,
-            @RequestBody ShoppingListItem partialUpdate, Authentication authentication) {
-        return shoppingListRepository.findByIdAndUser(id, getUser(authentication)).map(item -> {
-            if (partialUpdate.getIsChecked() != null) {
-                item.setIsChecked(partialUpdate.getIsChecked());
+    public ResponseEntity<?> updateItem(@PathVariable UUID id,
+            @RequestBody ItemUpdate update, Authentication authentication) {
+        User user = getUser(authentication);
+        String newName = update.ingredientName();
+        return shoppingListRepository.findByIdAndUser(id, user).map(item -> {
+            if (newName != null) {
+                InputChecks.requireName(newName, "shopping.item-name-missing");
+                departmentService.keepAfterRename(user.getId(), item.getIngredientName(), newName);
+                item.rename(newName);
+            }
+            if (update.isChecked() != null) {
+                item.setIsChecked(update.isChecked());
             }
             return ResponseEntity.ok(shoppingListRepository.save(item));
         }).orElse(ResponseEntity.notFound().build());

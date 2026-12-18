@@ -327,6 +327,7 @@ describe('apiClient typed endpoints', () => {
     ['shopping recipe creation', () => api.shoppingList.addRecipe({ recipe: { id: 'r1' }, portions: 2 }), 'POST', '/api/shopping-list/recipes',
       { recipe: { id: 'r1' }, portions: 2 }],
     ['shopping item toggle', () => api.shoppingList.toggleItem('s1', true), 'PATCH', '/api/shopping-list/s1', { is_checked: true }],
+    ['shopping item rename', () => api.shoppingList.renameItem('s1', 'Oat milk'), 'PATCH', '/api/shopping-list/s1', { ingredient_name: 'Oat milk' }],
     ['shopping item removal', () => api.shoppingList.deleteItem('s1'), 'DELETE', '/api/shopping-list/s1', undefined],
     ['shopping list clearing', () => api.shoppingList.clearAll(), 'DELETE', '/api/shopping-list/clear', undefined],
   ])('calls the %s endpoint', async (_name, call, method, path, body) => {

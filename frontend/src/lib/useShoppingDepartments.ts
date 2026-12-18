@@ -3,6 +3,7 @@ import { api } from './apiClient';
 import {
   NO_SHOPPING_DEPARTMENTS,
   normalizeProductName,
+  withRenamedProduct,
   withShoppingAssignment,
   withoutShoppingDepartment,
   type ShoppingDepartments,
@@ -78,9 +79,11 @@ export function useShoppingDepartments(events: DepartmentEvents) {
     try {
       finish(await api.shoppingList.assignDepartment({ product_name: productName, ...request }), requestId);
       latestEvents.current.onMoved(label);
+      return true;
     } catch (err) {
       console.error('Error moving item:', err);
       latestEvents.current.onMoveFailed();
+      return false;
     } finally {
       setMoves(current => {
         if (current[key]?.id !== requestId) return current;
@@ -90,6 +93,9 @@ export function useShoppingDepartments(events: DepartmentEvents) {
       });
     }
   };
+
+  const keepAfterRename = (oldName: string, newName: string) =>
+    setSaved(current => withRenamedProduct(current, oldName, newName));
 
   const commitDelete = useCallback(async (departmentId: string) => {
     deleteTimers.current.delete(departmentId);
@@ -127,5 +133,5 @@ export function useShoppingDepartments(events: DepartmentEvents) {
 
   const departments = useMemo(() => applyPendingDepartments(saved, moves, deletes), [saved, moves, deletes]);
 
-  return { departments, move, remove };
+  return { departments, move, remove, keepAfterRename, reload };
 }

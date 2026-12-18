@@ -81,6 +81,11 @@ public class ShoppingDepartmentService {
         return list(userId);
     }
 
+    @Transactional
+    public void keepAfterRename(UUID userId, String oldName, String newName) {
+        assignmentRepository.copyIfMissing(userId, normalizeProductName(oldName), normalizeProductName(newName));
+    }
+
     private Optional<ShoppingDepartment> ownDepartment(UUID userId, String departmentId) {
         try {
             return departmentRepository.lockByIdAndUserId(UUID.fromString(departmentId), userId);
