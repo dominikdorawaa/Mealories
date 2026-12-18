@@ -1,12 +1,15 @@
 package com.mealories.server.shoppinglist;
 
+import com.mealories.server.handler.ApiException;
 import com.mealories.server.handler.InputChecks;
 import com.mealories.server.user.User;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static com.mealories.server.shoppinglist.ShoppingDepartmentService.normalizeProductName;
@@ -14,7 +17,10 @@ import static com.mealories.server.shoppinglist.ShoppingDepartmentService.normal
 @Service
 public class ShoppingQuickAddService {
 
-    static final int MAX_NAMES = 128;
+    static final int MAX_NEW_ITEMS = 128;
+
+    public record NewItem(UUID id, String name) {
+    }
 
     public record HistoryEntry(String name, int timesAdded) {
     }
@@ -28,26 +34,33 @@ public class ShoppingQuickAddService {
     }
 
     @Transactional
-    public List<ShoppingListItem> addNames(User user, List<String> names) {
-        InputChecks.require(names != null && !names.isEmpty(), "shopping.item-name-missing");
-        InputChecks.require(names.size() <= MAX_NAMES, "error.validation-failed");
-        names.forEach(name -> InputChecks.requireName(name, "shopping.item-name-missing"));
+    public List<ShoppingListItem> addItems(User user, List<NewItem> newItems) {
+        InputChecks.require(newItems != null && !newItems.isEmpty(), "shopping.item-name-missing");
+        InputChecks.require(newItems.size() <= MAX_NEW_ITEMS, "error.validation-failed");
+        newItems.forEach(newItem -> {
+            InputChecks.require(newItem != null && newItem.id() != null, "error.validation-failed");
+            InputChecks.requireName(newItem.name(), "shopping.item-name-missing");
+        });
 
         List<ShoppingListItem> items = new ArrayList<>(shoppingListRepository.findByUserOrderByIsCheckedAscIngredientNameAsc(user));
-        return names.stream().map(name -> addName(user, name.strip(), items)).toList();
+        return newItems.stream().map(newItem -> addItem(user, newItem.id(), newItem.name().strip(), items)).toList();
     }
 
-    private ShoppingListItem addName(User user, String name, List<ShoppingListItem> items) {
+    private ShoppingListItem addItem(User user, UUID id, String name, List<ShoppingListItem> items) {
         String key = normalizeProductName(name);
-        historyRepository.remember(user.getId(), name, key);
+        historyRepository.remember(user.getId(), name, key, id);
+        Optional<ShoppingListItem> alreadyAdded = items.stream().filter(item -> item.getId().equals(id)).findFirst();
+        if (alreadyAdded.isPresent()) {
+            return alreadyAdded.get();
+        }
         List<ShoppingListItem> sameName = items.stream()
                 .filter(item -> normalizeProductName(item.getIngredientName()).equals(key))
                 .toList();
         if (sameName.isEmpty()) {
-            ShoppingListItem created = new ShoppingListItem();
-            created.setUser(user);
-            created.setIngredientName(name);
-            items.add(shoppingListRepository.save(created));
+            shoppingListRepository.insertNew(id, user.getId(), name);
+            ShoppingListItem created = shoppingListRepository.findByIdAndUser(id, user)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "error.validation-failed"));
+            items.add(created);
             return created;
         }
         ShoppingListItem reused = sameName.stream()
@@ -66,13 +79,14 @@ public class ShoppingQuickAddService {
 
     @Transactional(readOnly = true)
     public List<HistoryEntry> history(User user) {
-        return historyRepository.findTop200ByUserIdOrderByTimesAddedDescLastAddedAtDescNameAsc(user.getId()).stream()
+        return historyRepository.findTop1000ByUserIdOrderByTimesAddedDescLastAddedAtDescNameAsc(user.getId()).stream()
                 .map(entry -> new HistoryEntry(entry.getName(), entry.getTimesAdded()))
                 .toList();
     }
 
     @Transactional
-    public void forget(User user, String name) {
-        historyRepository.deleteByUserIdAndNameKey(user.getId(), normalizeProductName(name));
+    public void stopSuggesting(User user, String name) {
+        InputChecks.requireName(name, "shopping.item-name-missing");
+        historyRepository.stopSuggesting(user.getId(), name.strip(), normalizeProductName(name));
     }
 }

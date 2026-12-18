@@ -28,6 +28,9 @@ public class ShoppingHistoryEntry {
     @Column(name = "times_added", nullable = false)
     private int timesAdded;
 
+    @Column(name = "last_add_id")
+    private UUID lastAddId;
+
     @Column(name = "last_added_at", nullable = false)
     private OffsetDateTime lastAddedAt;
 }

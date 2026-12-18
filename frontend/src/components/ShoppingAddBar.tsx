@@ -11,7 +11,7 @@ interface ShoppingAddBarProps {
   products: string[];
   listed: string[];
   onAdd: (names: string[]) => void;
-  onForget: (name: string) => void;
+  onStopSuggesting: (name: string) => void;
 }
 
 function readCommaUsed(): boolean {
@@ -30,7 +30,7 @@ function writeCommaUsed() {
   }
 }
 
-export function ShoppingAddBar({ history, products, listed, onAdd, onForget }: ShoppingAddBarProps) {
+export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggesting }: ShoppingAddBarProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const holdTimer = useRef<number | undefined>(undefined);
   const [text, setText] = useState('');
@@ -72,7 +72,7 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onForget }: S
       onBlur={closeWhenLeft}
       data-add-bar
       data-suggesting={suggestions.length > 0 || undefined}
-      className={`fixed bottom-0 inset-x-0 z-40 mx-auto w-full max-w-xl px-3 pt-2.5 bg-surface-container-lowest rounded-t-[26px] shadow-ambient ${typing ? 'pb-[calc(0.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(4.75rem+env(safe-area-inset-bottom))]'}`}
+      className={`fixed bottom-0 inset-x-0 z-40 mx-auto w-full max-w-xl px-3 pt-2.5 bg-surface-container-lowest rounded-t-[28px] shadow-ambient ${typing ? 'pb-[calc(0.5rem+env(safe-area-inset-bottom))]' : 'pb-[calc(4.75rem+env(safe-area-inset-bottom))]'}`}
     >
       {suggestions.length > 0 && (
         <ul
@@ -89,7 +89,7 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onForget }: S
                     type="button"
                     onClick={() => {
                       setHeld(null);
-                      onForget(name);
+                      onStopSuggesting(name);
                       inputRef.current?.focus();
                     }}
                     aria-label={t('shopping.stopSuggestingName', { name })}
@@ -105,13 +105,13 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onForget }: S
                     add(withLastNameReplaced(text, name));
                     inputRef.current?.focus();
                   }}
-                  onPointerDown={fromHistory ? () => startHold(name) : undefined}
+                  onPointerDown={() => startHold(name)}
                   onPointerUp={cancelHold}
                   onPointerLeave={cancelHold}
                   onPointerCancel={cancelHold}
                   onContextMenu={event => {
                     event.preventDefault();
-                    if (fromHistory) setHeld(name);
+                    setHeld(name);
                   }}
                   className="w-full h-12 px-4 flex items-center gap-3 text-left text-[15px] text-on-surface active:bg-surface-container-high transition-colors"
                 >

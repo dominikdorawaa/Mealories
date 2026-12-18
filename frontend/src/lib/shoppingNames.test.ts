@@ -44,6 +44,12 @@ describe('shoppingSuggestions', () => {
     expect(suggest('ilk')).toEqual([]);
   });
 
+  it('does not offer hidden names, also when a product has the same name', () => {
+    const hidden = [{ name: 'MILK', times_added: 0 }, { name: 'muesli', times_added: 0 }];
+    expect(shoppingSuggestions({ text: 'm', history: hidden, products, listed: [] }).map(suggestion => suggestion.name)).toEqual(['Almond milk']);
+    expect(shoppingSuggestions({ text: '', history: hidden, products, listed: [] })).toEqual([]);
+  });
+
   it('offers at most four names', () => {
     expect(suggest('m').map(suggestion => suggestion.name)).toEqual(['Milk', 'Sour milk', 'Mlik', 'Almond milk']);
   });

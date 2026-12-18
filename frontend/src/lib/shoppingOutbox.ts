@@ -1,6 +1,7 @@
 import { ApiError, api } from './apiClient';
 import type { ApiShoppingItem } from './apiTypes';
 import { normalizeProductName } from './shoppingCategories';
+import type { NewShoppingItem } from './shoppingNames';
 
 export interface ShoppingItem {
   id: string;
@@ -13,16 +14,13 @@ export interface ShoppingItem {
 
 export interface ShownShoppingItem extends ShoppingItem {
   unsaved?: boolean;
-}
-
-interface PendingAdd {
-  id: string;
-  name: string;
+  addIds?: string[];
 }
 
 export interface PendingShopping {
-  adds: PendingAdd[];
+  adds: NewShoppingItem[];
   checks: Record<string, boolean>;
+  removals: string[];
 }
 
 export interface ShoppingOutboxState {
@@ -35,22 +33,37 @@ export interface ShoppingOutboxEvents {
   onSaved: () => void;
 }
 
-export const NOTHING_PENDING: PendingShopping = { adds: [], checks: {} };
+export const NOTHING_PENDING: PendingShopping = { adds: [], checks: {}, removals: [] };
 export const FIRST_RETRY_MS = 5000;
+export const SLOW_SAVE_MS = 5000;
 const LAST_RETRY_MS = 60000;
 const MAX_NAMES_PER_REQUEST = 128;
-const UNSAVED_ID_PREFIX = 'unsaved-';
 const RETRYABLE_STATUSES = new Set([401, 408, 429]);
+const BAD_REQUEST = 400;
 
 const storageKey = (userId: string) => `mp_shopping_outbox_${userId}`;
 
-export const isUnsavedId = (id: string) => id.startsWith(UNSAVED_ID_PREFIX);
+function newItemId(): string {
+  const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
+const isEmpty = ({ adds, checks, removals }: PendingShopping) =>
+  adds.length === 0 && removals.length === 0 && Object.keys(checks).length === 0;
+
+export function pendingOf({ adds, checks }: PendingShopping, ids: Set<string>): PendingShopping {
+  return {
+    adds: adds.filter(add => ids.has(add.id)),
+    checks: Object.fromEntries(Object.entries(checks).filter(([id]) => ids.has(id))),
+    removals: [],
+  };
+}
 
 function readPending(userId: string | null): PendingShopping {
   if (!userId) return NOTHING_PENDING;
   try {
     const stored = JSON.parse(localStorage.getItem(storageKey(userId)) ?? 'null');
-    return Array.isArray(stored?.adds) && stored.checks ? { adds: stored.adds, checks: stored.checks } : NOTHING_PENDING;
+    return Array.isArray(stored?.adds) && stored.checks ? { ...NOTHING_PENDING, ...stored } : NOTHING_PENDING;
   } catch {
     return NOTHING_PENDING;
   }
@@ -59,7 +72,7 @@ function readPending(userId: string | null): PendingShopping {
 function writePending(userId: string | null, pending: PendingShopping) {
   if (!userId) return;
   try {
-    if (pending.adds.length === 0 && Object.keys(pending.checks).length === 0) localStorage.removeItem(storageKey(userId));
+    if (isEmpty(pending)) localStorage.removeItem(storageKey(userId));
     else localStorage.setItem(storageKey(userId), JSON.stringify(pending));
   } catch {
     return;
@@ -82,18 +95,21 @@ function withItem<T extends ShoppingItem>(items: T[], item: T): T[] {
   return next < 0 ? [...items, item] : [...items.slice(0, next), item, ...items.slice(next)];
 }
 
-export function withPendingShopping(items: ShoppingItem[], { adds, checks }: PendingShopping): ShownShoppingItem[] {
+export function withPendingShopping(items: ShoppingItem[], { adds, checks, removals }: PendingShopping): ShownShoppingItem[] {
+  const kept = removals.length > 0 ? items.filter(item => !removals.includes(item.id)) : items;
   const added = adds.reduce<ShownShoppingItem[]>((current, { id, name }) => {
     const known = findShoppingItem(current, name);
     return withItem(current, known
-      ? { ...known, is_checked: false, unsaved: true }
-      : { id, ingredient_name: name, quantity: null, unit: null, is_checked: false, unsaved: true });
-  }, items);
+      ? { ...known, is_checked: false, unsaved: true, addIds: [...(known.addIds ?? []), id] }
+      : { id, ingredient_name: name, quantity: null, unit: null, is_checked: false, unsaved: true, addIds: [id] });
+  }, kept);
   return added.map(item => (item.id in checks ? { ...item, is_checked: checks[item.id], unsaved: true } : item));
 }
 
 const canRetry = (error: unknown) =>
   !(error instanceof ApiError) || error.status >= 500 || RETRYABLE_STATUSES.has(error.status);
+
+const isRefused = (error: unknown) => error instanceof ApiError && error.status === BAD_REQUEST;
 
 export function createShoppingOutbox(userId: string | null) {
   let state: ShoppingOutboxState = { pending: readPending(userId), stalled: false };
@@ -101,7 +117,6 @@ export function createShoppingOutbox(userId: string | null) {
   let events: ShoppingOutboxEvents | null = null;
   let retryTimer: number | undefined;
   let retryDelay = FIRST_RETRY_MS;
-  let lastAdd = 0;
   const savedIds = new Map<string, string>();
   const listeners = new Set<() => void>();
   const rejectionListeners = new Set<() => void>();
@@ -116,37 +131,41 @@ export function createShoppingOutbox(userId: string | null) {
 
   const reject = () => rejectionListeners.forEach(listener => listener());
 
-  const dropAdds = (adds: PendingAdd[]) => {
-    const ids = new Set(adds.map(add => add.id));
-    return {
-      adds: state.pending.adds.filter(add => !ids.has(add.id)),
-      checks: withoutKeys(state.pending.checks, ids),
-    };
-  };
+  const change = (next: Partial<PendingShopping>) => update({ pending: { ...state.pending, ...next } });
 
-  const sendAdds = async (batch: PendingAdd[]) => {
+  const dropAdds = (ids: Set<string>) => ({
+    adds: state.pending.adds.filter(add => !ids.has(add.id)),
+    checks: withoutKeys(state.pending.checks, ids),
+  });
+
+  const sendAdds = async (batch: NewShoppingItem[]) => {
+    const ids = new Set(batch.map(add => add.id));
     let saved: ApiShoppingItem[];
     try {
-      saved = await api.shoppingList.addNames(batch.map(add => add.name));
+      saved = await api.shoppingList.addNewItems(batch);
     } catch (error) {
-      if (canRetry(error)) throw error;
+      if (!isRefused(error)) throw error;
       console.error('Error adding shopping items:', error);
-      update({ pending: dropAdds(batch) });
+      change(dropAdds(ids));
       reject();
       return;
     }
     const wanted = new Set(state.pending.adds.map(add => add.id));
     const checks: Record<string, boolean> = {};
-    batch.forEach((add, index) => {
-      savedIds.set(add.id, saved[index].id);
-      if (add.id in state.pending.checks) checks[saved[index].id] = state.pending.checks[add.id];
+    batch.forEach(({ id }, index) => {
+      if (saved[index].id !== id) savedIds.set(id, saved[index].id);
+      if (id in state.pending.checks) checks[saved[index].id] = state.pending.checks[id];
     });
     const kept = saved.filter((_item, index) => wanted.has(batch[index].id));
-    const removed = saved.filter(item => !kept.some(other => other.id === item.id));
-    const rest = dropAdds(batch);
+    const rest = dropAdds(ids);
     events?.onListChange(items => kept.reduce<ShoppingItem[]>(withItem, items));
-    update({ pending: { adds: rest.adds, checks: { ...rest.checks, ...checks } } });
-    if (removed.length > 0) await api.shoppingList.removeItems([...new Set(removed.map(item => item.id))]);
+    change({ adds: rest.adds, checks: { ...checks, ...rest.checks } });
+  };
+
+  const sendRemovals = async (ids: string[]) => {
+    await api.shoppingList.removeItems(ids);
+    events?.onListChange(items => items.filter(item => !ids.includes(item.id)));
+    change({ removals: state.pending.removals.filter(id => !ids.includes(id)) });
   };
 
   const sendCheck = async (id: string, checked: boolean) => {
@@ -159,14 +178,15 @@ export function createShoppingOutbox(userId: string | null) {
       if (!(error instanceof ApiError && error.status === 404)) reject();
     }
     if (state.pending.checks[id] === checked) {
-      update({ pending: { ...state.pending, checks: withoutKeys(state.pending.checks, new Set([id])) } });
+      change({ checks: withoutKeys(state.pending.checks, new Set([id])) });
     }
   };
 
   const sendNext = async (): Promise<boolean> => {
-    const { adds, checks } = state.pending;
+    const { adds, checks, removals } = state.pending;
     const [check] = Object.entries(checks);
-    if (adds.length > 0) await sendAdds(adds.slice(0, MAX_NAMES_PER_REQUEST));
+    if (removals.length > 0) await sendRemovals(removals);
+    else if (adds.length > 0) await sendAdds(adds.slice(0, MAX_NAMES_PER_REQUEST));
     else if (check) await sendCheck(...check);
     else return false;
     return true;
@@ -176,6 +196,7 @@ export function createShoppingOutbox(userId: string | null) {
     if (sending || !events) return;
     window.clearTimeout(retryTimer);
     sending = true;
+    const slowTimer = window.setTimeout(() => update({ stalled: true }), SLOW_SAVE_MS);
     try {
       let sentAny = false;
       while (events && await sendNext()) sentAny = true;
@@ -188,6 +209,7 @@ export function createShoppingOutbox(userId: string | null) {
       if (events) retryTimer = window.setTimeout(send, retryDelay);
       retryDelay = Math.min(retryDelay * 2, LAST_RETRY_MS);
     } finally {
+      window.clearTimeout(slowTimer);
       sending = false;
     }
   };
@@ -214,7 +236,7 @@ export function createShoppingOutbox(userId: string | null) {
       events = nextEvents;
       window.addEventListener('online', send);
       document.addEventListener('visibilitychange', sendWhenVisible);
-      if (state.pending.adds.length > 0 || Object.keys(state.pending.checks).length > 0) void send();
+      if (!isEmpty(state.pending)) void send();
     },
     stop() {
       events = null;
@@ -223,37 +245,50 @@ export function createShoppingOutbox(userId: string | null) {
       document.removeEventListener('visibilitychange', sendWhenVisible);
     },
     add(names: string[], shown: ShoppingItem[]) {
-      const reused = new Set(names.map(name => findShoppingItem(shown, name)?.id).filter(id => id !== undefined));
-      const adds = names.map(name => ({ id: `${UNSAVED_ID_PREFIX}${Date.now()}-${++lastAdd}`, name }));
-      update({ pending: { adds: [...state.pending.adds, ...adds], checks: withoutKeys(state.pending.checks, reused) } });
+      const unique = [...new Map(names.map(name => [normalizeProductName(name), name])).values()];
+      const reused = new Set(unique.map(name => findShoppingItem(shown, name)?.id).filter(id => id !== undefined));
+      change({
+        adds: [...state.pending.adds, ...unique.map(name => ({ id: newItemId(), name }))],
+        checks: withoutKeys(state.pending.checks, reused),
+      });
       void send();
     },
     check(id: string, checked: boolean) {
-      update({ pending: { ...state.pending, checks: { ...state.pending.checks, [resolveId(id)]: checked } } });
+      change({ checks: { ...state.pending.checks, [resolveId(id)]: checked } });
       void send();
     },
-    discard(items: ShoppingItem[]): PendingShopping {
-      const previous = state.pending;
-      const ids = new Set(items.map(item => resolveId(item.id)));
-      const names = new Set(items.map(item => normalizeProductName(item.ingredient_name)));
-      update({
-        pending: {
-          adds: state.pending.adds.filter(add => !names.has(normalizeProductName(add.name))),
-          checks: withoutKeys(state.pending.checks, ids),
-        },
+    isUnsaved: (id: string) => state.pending.adds.some(add => add.id === id),
+    rename(id: string, name: string) {
+      const renamed = { id: newItemId(), name };
+      const { adds, checks, removals } = state.pending;
+      change({
+        adds: adds.map(add => (add.id === id ? renamed : add)),
+        checks: id in checks ? { ...withoutKeys(checks, new Set([id])), [renamed.id]: checks[id] } : checks,
+        removals: [...removals, id],
       });
-      return {
-        adds: previous.adds.filter(add => !state.pending.adds.includes(add)),
-        checks: withoutKeys(previous.checks, new Set(Object.keys(state.pending.checks))),
-      };
+      void send();
+    },
+    discard(items: ShownShoppingItem[]): PendingShopping {
+      const ids = new Set(items.flatMap(item => [item.id, ...(item.addIds ?? [])]));
+      const discarded = pendingOf(state.pending, ids);
+      const created = items.map(item => item.id).filter(id => discarded.adds.some(add => add.id === id));
+      change({ ...dropAdds(ids), removals: [...state.pending.removals, ...created] });
+      void send();
+      return discarded;
     },
     clear(): PendingShopping {
-      const previous = state.pending;
-      update({ pending: NOTHING_PENDING });
-      return previous;
+      const { adds, checks, removals } = state.pending;
+      change({ adds: [], checks: {}, removals: [...removals, ...adds.map(add => add.id)] });
+      void send();
+      return { adds, checks, removals: [] };
     },
     restore({ adds, checks }: PendingShopping) {
-      update({ pending: { adds: [...adds, ...state.pending.adds], checks: { ...checks, ...state.pending.checks } } });
+      const ids = new Set(adds.map(add => add.id));
+      change({
+        adds: [...adds, ...state.pending.adds],
+        checks: { ...checks, ...state.pending.checks },
+        removals: state.pending.removals.filter(id => !ids.has(id)),
+      });
       void send();
     },
     resolveId,

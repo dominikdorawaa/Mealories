@@ -25,8 +25,8 @@ export function ShoppingOutboxProvider({ children }: { children: ReactNode }) {
   }, [outbox]);
 
   const value = useMemo(() => {
-    const { add, check, discard, clear, restore, resolveId, onRejected } = outbox;
-    return { pending, stalled, add, check, discard, clear, restore, resolveId, onRejected };
+    const { add, check, isUnsaved, rename, discard, clear, restore, resolveId, onRejected } = outbox;
+    return { pending, stalled, add, check, isUnsaved, rename, discard, clear, restore, resolveId, onRejected };
   }, [pending, stalled, outbox]);
 
   return <ShoppingOutboxContext.Provider value={value}>{children}</ShoppingOutboxContext.Provider>;

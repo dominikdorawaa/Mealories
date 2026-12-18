@@ -3,6 +3,7 @@ package com.mealories.server.shoppinglist;
 import com.mealories.server.database.Collations;
 import com.mealories.server.user.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
@@ -20,4 +21,9 @@ public interface ShoppingListRepository extends JpaRepository<ShoppingListItem, 
     void deleteByUser(User user);
 
     void deleteByUserAndIdIn(User user, List<UUID> ids);
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into shopping_list (id, user_id, ingredient_name, is_checked, created_at) "
+            + "values (:id, :userId, :name, false, now()) on conflict (id) do nothing", nativeQuery = true)
+    void insertNew(UUID id, UUID userId, String name);
 }

@@ -69,6 +69,7 @@ export default defineConfig({
         'src/lib/shoppingOutbox.ts',
         'src/lib/ShoppingOutboxProvider.tsx',
         'src/lib/useShoppingHistory.ts',
+        'src/lib/useJustChecked.ts',
         'src/components/ShoppingAddBar.tsx',
         'src/components/ShoppingItemRow.tsx',
         'src/components/ShoppingDepartmentSheet.tsx',

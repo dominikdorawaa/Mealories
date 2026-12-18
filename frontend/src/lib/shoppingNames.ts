@@ -5,6 +5,11 @@ export interface ShoppingHistoryEntry {
   times_added: number;
 }
 
+export interface NewShoppingItem {
+  id: string;
+  name: string;
+}
+
 export interface ShoppingSuggestion {
   name: string;
   fromHistory: boolean;
@@ -45,11 +50,13 @@ interface SuggestionSource {
 export function shoppingSuggestions({ text, history, products, listed }: SuggestionSource): ShoppingSuggestion[] {
   const parts = splitAtCommas(text).map(normalizeProductName);
   const typed = parts.at(-1) ?? '';
-  const taken = new Set([...listed.map(normalizeProductName), ...parts.slice(0, -1)]);
+  const known = history.filter(entry => entry.times_added > 0);
+  const hidden = history.filter(entry => entry.times_added === 0).map(({ name }) => name);
+  const taken = new Set([...[...listed, ...hidden].map(normalizeProductName), ...parts.slice(0, -1)]);
   const candidates = typed
-    ? [...history.map(({ name }) => ({ name, fromHistory: true })), ...products.map(name => ({ name, fromHistory: false }))]
+    ? [...known.map(({ name }) => ({ name, fromHistory: true })), ...products.map(name => ({ name, fromHistory: false }))]
         .filter(({ name }) => startsWord(name, typed))
-    : history.filter(entry => entry.times_added >= MIN_TIMES_TO_SUGGEST_UNASKED).map(({ name }) => ({ name, fromHistory: true }));
+    : known.filter(entry => entry.times_added >= MIN_TIMES_TO_SUGGEST_UNASKED).map(({ name }) => ({ name, fromHistory: true }));
 
   const suggestions: ShoppingSuggestion[] = [];
   for (const candidate of candidates) {

@@ -13,10 +13,11 @@ import { ShoppingDepartmentSheet } from '../components/ShoppingDepartmentSheet';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { UndoSnackbar } from '../components/UndoSnackbar';
 import { useShoppingDepartments, type DepartmentMove } from '../lib/useShoppingDepartments';
+import { useJustChecked } from '../lib/useJustChecked';
 import { useShoppingHistory } from '../lib/useShoppingHistory';
 import { useShoppingOutbox } from '../lib/useShoppingOutbox';
 import { useSavedFood } from '../lib/savedFood';
-import { findShoppingItem, isUnsavedId, withPendingShopping, type ShoppingItem, type ShownShoppingItem } from '../lib/shoppingOutbox';
+import { findShoppingItem, pendingOf, withPendingShopping, type PendingShopping, type ShoppingItem, type ShownShoppingItem } from '../lib/shoppingOutbox';
 import { pluralForm, t } from '../i18n';
 import { ingredientBaseAmountLabel, ingredientUnitLabel } from '../lib/recipeIngredient';
 import { profileMealTypes } from '../lib/mealTypes';
@@ -33,7 +34,6 @@ import {
 
 const SUCCESS_TOAST_MS = 3500;
 const HIGHLIGHT_MS = 1600;
-export const BOUGHT_DELAY_MS = 1000;
 const ABOVE_ADD_BAR = 'pb-[calc(10.5rem+env(safe-area-inset-bottom))] has-[[data-suggesting]]:pb-[19rem] [--snackbar-bottom:9.5rem] has-[[data-suggesting]]:[--snackbar-bottom:18rem]';
 export const SHOPPING_GROUPED_STORAGE_KEY = 'mp_shopping_grouped';
 
@@ -122,9 +122,8 @@ export function ShoppingList() {
   const [grouped, setGrouped] = useState(readGrouped);
   const [showConfirm, setShowConfirm] = useState(false);
   const [showBought, setShowBought] = useState(false);
-  const [justChecked, setJustChecked] = useState<string[]>([]);
+  const { justChecked, keepInPlace, forget: forgetJustChecked } = useJustChecked();
   const [highlighted, setHighlighted] = useState<string[]>([]);
-  const checkTimers = useRef(new Set<number>());
   const [showFromPlan, setShowFromPlan] = useState(false);
   const [fromPlanSubmitting, setFromPlanSubmitting] = useState(false);
   const [fromPlanError, setFromPlanError] = useState<string | null>(null);
@@ -145,7 +144,7 @@ export function ShoppingList() {
     onDeleteFailed: () => showSnackbar(t('shopping.deleteDepartmentFailed')),
   });
   const closeSnackbar = useCallback(() => setSnackbar(null), []);
-  const { history, remember, forget } = useShoppingHistory(user?.userId ?? null, () => showSnackbar(t('shopping.forgetFailed')));
+  const { history, remember, stopSuggesting } = useShoppingHistory(user?.userId ?? null, () => showSnackbar(t('shopping.forgetFailed')));
 
   const { onRejected } = outbox;
   useEffect(() => onRejected(() => showSnackbar(t('shopping.saveFailed'))), [onRejected]);
@@ -156,11 +155,6 @@ export function ShoppingList() {
     const timer = window.setTimeout(() => setHighlighted([]), HIGHLIGHT_MS);
     return () => window.clearTimeout(timer);
   }, [highlighted]);
-
-  useEffect(() => {
-    const timers = checkTimers.current;
-    return () => timers.forEach(timer => window.clearTimeout(timer));
-  }, []);
 
   const runMutation = async (action: () => Promise<void>, label: string, onFailure: () => void) => {
     pendingMutations.current += 1;
@@ -192,18 +186,17 @@ export function ShoppingList() {
 
   const toggleCheck = (id: string, currentStatus: boolean) => {
     outbox.check(id, !currentStatus);
-    setJustChecked(current => (currentStatus ? current.filter(other => other !== id) : [...current, id]));
-    if (currentStatus) return;
-    const timer = window.setTimeout(() => {
-      checkTimers.current.delete(timer);
-      setJustChecked(current => current.filter(other => other !== id));
-    }, BOUGHT_DELAY_MS);
-    checkTimers.current.add(timer);
+    if (currentStatus) forgetJustChecked(id);
+    else keepInPlace(id);
   };
 
-  const removeItems = (removed: ShoppingItem[], message: string) => {
+  const latestItem = (opened: ShownShoppingItem) => items.find(item => item.id === outbox.resolveId(opened.id)) ?? opened;
+
+  const removeItems = (opened: ShownShoppingItem[], message: string) => {
     setMovingItem(null);
-    const saved = removed.map(item => ({ ...item, id: outbox.resolveId(item.id) })).filter(item => !isUnsavedId(item.id));
+    const removed = opened.map(latestItem);
+    const unsavedIds = new Set(removed.map(item => item.id).filter(outbox.isUnsaved));
+    const saved = removed.filter(item => !unsavedIds.has(item.id));
     const ids = saved.map(item => item.id);
     const previous: ShoppingItem[] = shoppingList;
     const discarded = outbox.discard(removed);
@@ -211,7 +204,7 @@ export function ShoppingList() {
     return runMutation(
       async () => {
         if (ids.length > 0) await api.shoppingList.removeItems(ids);
-        showSnackbar(message, () => restoreItems(removed));
+        showSnackbar(message, () => restoreItems(saved, pendingOf(discarded, unsavedIds)));
       },
       'Error removing item:',
       () => {
@@ -222,17 +215,19 @@ export function ShoppingList() {
     );
   };
 
-  const restoreItems = (removed: ShoppingItem[]) => {
+  const restoreItems = (saved: ShoppingItem[], unsaved: PendingShopping) => {
     setSnackbar(null);
+    outbox.restore(unsaved);
     return runMutation(
       async () => {
-        await Promise.all(removed.map(item => api.shoppingList.addItem({
+        const results = await Promise.allSettled(saved.map(item => api.shoppingList.addItem({
           ingredient_name: item.ingredient_name,
           original_name: item.original_name,
           quantity: item.quantity,
           unit: item.unit,
           is_checked: !!item.is_checked,
         })));
+        if (results.some(result => result.status === 'rejected')) showSnackbar(t('shopping.addFailed'));
       },
       'Error restoring item:',
       () => showSnackbar(t('shopping.addFailed')),
@@ -264,10 +259,9 @@ export function ShoppingList() {
   const renameItem = (opened: ShoppingItem, name: string, moving = Promise.resolve(true)) => {
     setMovingItem(null);
     if (name === opened.ingredient_name) return;
-    const item = { ...opened, id: outbox.resolveId(opened.id) };
-    if (isUnsavedId(item.id)) {
-      outbox.discard([item]);
-      outbox.add([name], items);
+    const item = latestItem(opened);
+    if (outbox.isUnsaved(item.id)) {
+      outbox.rename(item.id, name);
       return;
     }
     const renamed = { ...item, ingredient_name: name, original_name: item.original_name ?? item.ingredient_name };
@@ -544,7 +538,7 @@ export function ShoppingList() {
           products={productNames}
           listed={openItems.map(item => item.ingredient_name)}
           onAdd={addNames}
-          onForget={forget}
+          onStopSuggesting={stopSuggesting}
         />
       )}
       <BottomNav />

@@ -4,7 +4,7 @@ import { COMMA_USED_STORAGE_KEY, ShoppingAddBar } from './ShoppingAddBar';
 import { setLanguage, t } from '../i18n';
 
 const onAdd = vi.fn();
-const onForget = vi.fn();
+const onStopSuggesting = vi.fn();
 
 const field = () => screen.getByRole('textbox', { name: t('shopping.addField') }) as HTMLInputElement;
 const submitButton = () => screen.getByRole('button', { name: t('shopping.addToList') }) as HTMLButtonElement;
@@ -12,14 +12,14 @@ const type = (text: string) => fireEvent.change(field(), { target: { value: text
 
 function renderBar() {
   return render(
-    <ShoppingAddBar history={[{ name: 'Milk', times_added: 3 }]} products={['Muesli']} listed={[]} onAdd={onAdd} onForget={onForget} />
+    <ShoppingAddBar history={[{ name: 'Milk', times_added: 3 }]} products={['Muesli']} listed={[]} onAdd={onAdd} onStopSuggesting={onStopSuggesting} />
   );
 }
 
 beforeEach(() => {
   setLanguage('en');
   onAdd.mockReset();
-  onForget.mockReset();
+  onStopSuggesting.mockReset();
 });
 
 afterEach(() => {
@@ -120,7 +120,7 @@ describe('ShoppingAddBar', () => {
     expect(screen.getByRole('button', { name: 'Milk' })).toBeTruthy();
   });
 
-  it('offers to stop suggesting a held name from the history only', () => {
+  it('offers to stop suggesting a held name', () => {
     vi.useFakeTimers();
     renderBar();
     act(() => field().focus());
@@ -129,14 +129,15 @@ describe('ShoppingAddBar', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Milk' }));
     fireEvent.pointerUp(screen.getByRole('button', { name: 'Milk' }));
     act(() => vi.advanceTimersByTime(500));
-    fireEvent.contextMenu(screen.getByRole('button', { name: 'Muesli' }));
     expect(screen.queryByText(t('shopping.stopSuggesting'))).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Muesli' }));
+    expect(screen.getByRole('button', { name: t('shopping.stopSuggestingName', { name: 'Muesli' }) })).toBeTruthy();
 
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Milk' }));
     act(() => vi.advanceTimersByTime(500));
     fireEvent.click(screen.getByRole('button', { name: t('shopping.stopSuggestingName', { name: 'Milk' }) }));
 
-    expect(onForget).toHaveBeenCalledWith('Milk');
+    expect(onStopSuggesting).toHaveBeenCalledWith('Milk');
     expect(onAdd).not.toHaveBeenCalled();
   });
 });

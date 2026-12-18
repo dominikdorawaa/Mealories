@@ -4,6 +4,7 @@ CREATE TABLE shopping_history (
     name varchar(255) NOT NULL,
     name_key text NOT NULL,
     times_added integer NOT NULL,
+    last_add_id uuid,
     last_added_at timestamp(6) with time zone NOT NULL DEFAULT now(),
     CONSTRAINT shopping_history_pkey PRIMARY KEY (id),
     CONSTRAINT shopping_history_user_fkey FOREIGN KEY (user_id) REFERENCES app_users (id) ON DELETE CASCADE,

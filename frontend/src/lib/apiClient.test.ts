@@ -329,10 +329,10 @@ describe('apiClient typed endpoints', () => {
     ['shopping item toggle', () => api.shoppingList.toggleItem('s1', true), 'PATCH', '/api/shopping-list/s1', { is_checked: true }],
     ['shopping item rename', () => api.shoppingList.renameItem('s1', 'Oat milk', true), 'PATCH', '/api/shopping-list/s1',
       { ingredient_name: 'Oat milk', keep_department: true }],
-    ['shopping names', () => api.shoppingList.addNames(['Milk', 'Bread']), 'POST', '/api/shopping-list/names', { names: ['Milk', 'Bread'] }],
+    ['new shopping items', () => api.shoppingList.addNewItems([{ id: 'a1', name: 'Milk' }]), 'POST', '/api/shopping-list/items', { items: [{ id: 'a1', name: 'Milk' }] }],
     ['shopping item removal', () => api.shoppingList.removeItems(['s1', 's2']), 'POST', '/api/shopping-list/removals', { ids: ['s1', 's2'] }],
     ['shopping history', () => api.shoppingList.getHistory(), 'GET', '/api/shopping-list/history', undefined],
-    ['forgetting a shopping name', () => api.shoppingList.forgetName('Milk'), 'POST', '/api/shopping-list/history/forget', { name: 'Milk' }],
+    ['hiding a shopping suggestion', () => api.shoppingList.stopSuggesting('Milk'), 'POST', '/api/shopping-list/history/hidden', { name: 'Milk' }],
     ['shopping list clearing', () => api.shoppingList.clearAll(), 'DELETE', '/api/shopping-list/clear', undefined],
   ])('calls the %s endpoint', async (_name, call, method, path, body) => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));

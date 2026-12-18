@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react';
-import { NOTHING_PENDING, type PendingShopping, type ShoppingItem, type ShoppingOutboxState } from './shoppingOutbox';
+import { NOTHING_PENDING, type PendingShopping, type ShoppingItem, type ShoppingOutboxState, type ShownShoppingItem } from './shoppingOutbox';
 
 export interface ShoppingOutboxActions extends ShoppingOutboxState {
   add: (names: string[], shown: ShoppingItem[]) => void;
   check: (id: string, checked: boolean) => void;
-  discard: (items: ShoppingItem[]) => PendingShopping;
+  isUnsaved: (id: string) => boolean;
+  rename: (id: string, name: string) => void;
+  discard: (items: ShownShoppingItem[]) => PendingShopping;
   clear: () => PendingShopping;
   restore: (pending: PendingShopping) => void;
   resolveId: (id: string) => string;
@@ -16,6 +18,8 @@ export const ShoppingOutboxContext = createContext<ShoppingOutboxActions>({
   stalled: false,
   add: () => {},
   check: () => {},
+  isUnsaved: () => false,
+  rename: () => {},
   discard: () => NOTHING_PENDING,
   clear: () => NOTHING_PENDING,
   restore: () => {},

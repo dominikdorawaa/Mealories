@@ -14,13 +14,13 @@ import java.util.UUID;
 @RequestMapping("/api/shopping-list")
 public class ShoppingQuickAddController {
 
-    public record AddNamesRequest(List<String> names) {
+    public record AddItemsRequest(List<ShoppingQuickAddService.NewItem> items) {
     }
 
     public record RemovalRequest(List<UUID> ids) {
     }
 
-    public record ForgetRequest(String name) {
+    public record StopSuggestingRequest(String name) {
     }
 
     private final ShoppingQuickAddService quickAddService;
@@ -36,9 +36,9 @@ public class ShoppingQuickAddController {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
 
-    @PostMapping("/names")
-    public List<ShoppingListItem> addNames(@RequestBody AddNamesRequest request, Authentication authentication) {
-        return quickAddService.addNames(user(authentication), request.names());
+    @PostMapping("/items")
+    public List<ShoppingListItem> addItems(@RequestBody AddItemsRequest request, Authentication authentication) {
+        return quickAddService.addItems(user(authentication), request.items());
     }
 
     @PostMapping("/removals")
@@ -52,9 +52,9 @@ public class ShoppingQuickAddController {
         return quickAddService.history(user(authentication));
     }
 
-    @PostMapping("/history/forget")
+    @PostMapping("/history/hidden")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void forget(@RequestBody ForgetRequest request, Authentication authentication) {
-        quickAddService.forget(user(authentication), request.name());
+    public void stopSuggesting(@RequestBody StopSuggestingRequest request, Authentication authentication) {
+        quickAddService.stopSuggesting(user(authentication), request.name());
     }
 }

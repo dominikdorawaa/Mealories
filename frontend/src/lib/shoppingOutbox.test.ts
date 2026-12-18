@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, api } from './apiClient';
-import { FIRST_RETRY_MS, createShoppingOutbox, withPendingShopping, type ShoppingItem, type ShoppingOutbox } from './shoppingOutbox';
+import { FIRST_RETRY_MS, SLOW_SAVE_MS, createShoppingOutbox, withPendingShopping, type ShoppingItem, type ShoppingOutbox } from './shoppingOutbox';
 
 const item = (id: string, name: string, checked = false): ShoppingItem =>
   ({ id, ingredient_name: name, quantity: null, unit: null, is_checked: checked });
@@ -9,12 +9,14 @@ let list: ShoppingItem[];
 let outbox: ShoppingOutbox;
 const onSaved = vi.fn();
 const onRejected = vi.fn();
-const addNames = vi.spyOn(api.shoppingList, 'addNames');
+const addNewItems = vi.spyOn(api.shoppingList, 'addNewItems');
 const toggleItem = vi.spyOn(api.shoppingList, 'toggleItem');
 const removeItems = vi.spyOn(api.shoppingList, 'removeItems');
 
 const shown = () => withPendingShopping(list, outbox.getState().pending);
 const summary = () => shown().map(({ ingredient_name, is_checked }) => `${ingredient_name}${is_checked ? ' x' : ''}`);
+const sentNames = () => addNewItems.mock.calls.map(([items]) => items.map(({ name }) => name));
+const idOf = (name: string) => shown().find(entry => entry.ingredient_name === name)!.id;
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
 function startOutbox(userId: string | null = 'u1') {
@@ -26,7 +28,7 @@ function startOutbox(userId: string | null = 'u1') {
 
 function holdNextAdd() {
   let finish!: (items: ShoppingItem[]) => void;
-  addNames.mockImplementationOnce(() => new Promise(resolve => { finish = items => resolve(items as never); }));
+  addNewItems.mockImplementationOnce(() => new Promise(resolve => { finish = items => resolve(items as never); }));
   return (items: ShoppingItem[]) => finish(items);
 }
 
@@ -36,7 +38,7 @@ beforeEach(() => {
   list = [item('s1', 'Bread'), item('s2', 'Rice', true)];
   onSaved.mockReset();
   onRejected.mockReset();
-  addNames.mockReset().mockImplementation(async names => names.map(name => item(`saved-${name}`, name)) as never);
+  addNewItems.mockReset().mockImplementation(async items => items.map(({ id, name }) => item(id, name)) as never);
   toggleItem.mockReset().mockResolvedValue(undefined as never);
   removeItems.mockReset().mockResolvedValue(undefined);
   outbox = startOutbox();
@@ -56,7 +58,8 @@ describe('shopping outbox', () => {
     expect(shown().filter(entry => entry.unsaved)).toHaveLength(2);
     await settle();
 
-    expect(addNames).toHaveBeenCalledExactlyOnceWith(['Milk', 'Apples']);
+    expect(sentNames()).toEqual([['Milk', 'Apples']]);
+    expect(idOf('Milk')).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(summary()).toEqual(['Apples', 'Bread', 'Milk', 'Rice x']);
     expect(shown().some(entry => entry.unsaved)).toBe(false);
     expect(onSaved).toHaveBeenCalledOnce();
@@ -67,7 +70,7 @@ describe('shopping outbox', () => {
     toggleItem.mockRejectedValueOnce(new TypeError('offline'));
     outbox.check('s1', true);
     await settle();
-    addNames.mockResolvedValueOnce([item('s1', 'Bread'), item('s2', 'Rice')] as never);
+    addNewItems.mockResolvedValueOnce([item('s1', 'Bread'), item('s2', 'Rice')] as never);
 
     outbox.add(['bread', 'RICE'], shown());
     expect(summary()).toEqual(['Bread', 'Rice']);
@@ -78,19 +81,19 @@ describe('shopping outbox', () => {
   });
 
   it('keeps changes without a connection and sends them again by itself', async () => {
-    addNames.mockRejectedValueOnce(new TypeError('offline')).mockRejectedValueOnce(new ApiError('Unavailable', 503));
+    addNewItems.mockRejectedValueOnce(new TypeError('offline')).mockRejectedValueOnce(new ApiError('Unavailable', 503));
     outbox.add(['Milk'], shown());
     await settle();
 
     expect(outbox.getState().stalled).toBe(true);
     expect(summary()).toContain('Milk');
     await vi.advanceTimersByTimeAsync(FIRST_RETRY_MS);
-    expect(addNames).toHaveBeenCalledTimes(2);
+    expect(addNewItems).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(FIRST_RETRY_MS);
-    expect(addNames).toHaveBeenCalledTimes(2);
+    expect(addNewItems).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(FIRST_RETRY_MS);
 
-    expect(addNames).toHaveBeenCalledTimes(3);
+    expect(addNewItems).toHaveBeenCalledTimes(3);
     expect(outbox.getState().stalled).toBe(false);
     expect(onRejected).not.toHaveBeenCalled();
   });
@@ -111,7 +114,7 @@ describe('shopping outbox', () => {
   });
 
   it('sends changes left from the previous visit of the same user', async () => {
-    addNames.mockRejectedValueOnce(new TypeError('offline'));
+    addNewItems.mockRejectedValueOnce(new TypeError('offline'));
     outbox.add(['Milk'], shown());
     await settle();
     outbox.stop();
@@ -123,8 +126,9 @@ describe('shopping outbox', () => {
     expect(summary()).toContain('Milk');
     await settle();
 
-    expect(addNames).toHaveBeenCalledTimes(2);
-    expect(list.map(entry => entry.id)).toContain('saved-Milk');
+    expect(addNewItems).toHaveBeenCalledTimes(2);
+    expect(addNewItems.mock.calls[1]).toEqual(addNewItems.mock.calls[0]);
+    expect(list.map(entry => entry.ingredient_name)).toContain('Milk');
   });
 
   it.each(['not json', '{"adds":5}'])('starts empty when stored changes are damaged: %s', stored => {
@@ -132,7 +136,7 @@ describe('shopping outbox', () => {
     localStorage.setItem('mp_shopping_outbox_u1', stored);
     outbox = startOutbox();
 
-    expect(outbox.getState().pending).toEqual({ adds: [], checks: {} });
+    expect(outbox.getState().pending).toEqual({ adds: [], checks: {}, removals: [] });
   });
 
   it('works without device storage and without a user', async () => {
@@ -151,7 +155,7 @@ describe('shopping outbox', () => {
   it('checks off an item that is still being added', async () => {
     const finishAdd = holdNextAdd();
     outbox.add(['Milk'], shown());
-    const unsavedId = shown().find(entry => entry.ingredient_name === 'Milk')!.id;
+    const unsavedId = idOf('Milk');
     outbox.check(unsavedId, true);
     expect(summary()).toContain('Milk x');
 
@@ -178,29 +182,125 @@ describe('shopping outbox', () => {
   it('removes an item on the server when it was discarded while being added', async () => {
     const finishAdd = holdNextAdd();
     outbox.add(['Milk', 'Tea'], shown());
-    outbox.discard(shown().filter(entry => entry.ingredient_name === 'Milk'));
+    const [milk, tea] = [idOf('Milk'), idOf('Tea')];
+    outbox.discard(shown().filter(entry => entry.id === milk));
     expect(summary()).toEqual(['Bread', 'Rice x', 'Tea']);
 
-    finishAdd([item('s8', 'Milk'), item('s9', 'Tea')]);
+    finishAdd([item(milk, 'Milk'), item(tea, 'Tea')]);
     await settle();
 
-    expect(removeItems).toHaveBeenCalledWith(['s8']);
+    expect(removeItems).toHaveBeenCalledExactlyOnceWith([milk]);
     expect(summary()).toEqual(['Bread', 'Rice x', 'Tea']);
   });
 
-  it('forgets everything that waits when the list is cleared', async () => {
-    addNames.mockRejectedValueOnce(new TypeError('offline'));
-    outbox.add(['Milk'], shown());
+  it('never removes another item with the same name when one is discarded', async () => {
+    list = [item('open', 'Milk'), item('bought', 'Milk', true)];
+    const finishAdd = holdNextAdd();
+    outbox.add(['milk'], shown());
+
+    outbox.discard(shown().filter(entry => entry.id === 'bought'));
+    finishAdd([item('open', 'Milk')]);
     await settle();
 
-    outbox.clear();
+    expect(removeItems).not.toHaveBeenCalled();
+    expect(list.map(entry => entry.id)).toContain('open');
+  });
 
+  it('keeps trying to remove an item whose adding may have reached the server', async () => {
+    addNewItems.mockRejectedValueOnce(new TypeError('response lost'));
+    removeItems.mockRejectedValueOnce(new TypeError('offline'));
+    outbox.add(['Milk'], shown());
+    const milk = idOf('Milk');
+    await settle();
+    list = [...list, item(milk, 'Milk')];
+
+    outbox.discard(shown().filter(entry => entry.id === milk));
+    await settle();
+    expect(summary()).toEqual(['Bread', 'Rice x']);
+    await vi.advanceTimersByTimeAsync(FIRST_RETRY_MS * 2);
+
+    expect(removeItems).toHaveBeenCalledTimes(2);
     expect(summary()).toEqual(['Bread', 'Rice x']);
     expect(localStorage.length).toBe(0);
   });
 
+  it('brings discarded items back with their checks and does not remove them', async () => {
+    addNewItems.mockRejectedValue(new TypeError('offline'));
+    outbox.add(['Milk'], shown());
+    outbox.check(idOf('Milk'), true);
+    removeItems.mockRejectedValue(new TypeError('offline'));
+    const discarded = outbox.discard(shown().filter(entry => entry.ingredient_name === 'Milk'));
+    await settle();
+
+    outbox.restore(discarded);
+
+    expect(summary()).toContain('Milk x');
+    expect(outbox.getState().pending.removals).toEqual([]);
+  });
+
+  it('renames an unsaved item and keeps it checked', async () => {
+    addNewItems.mockRejectedValueOnce(new TypeError('offline'));
+    outbox.add(['Mlik'], shown());
+    const typo = idOf('Mlik');
+    outbox.check(typo, true);
+    await settle();
+
+    outbox.rename(typo, 'Milk');
+    expect(summary()).toEqual(['Bread', 'Milk x', 'Rice x']);
+    await settle();
+
+    expect(removeItems).toHaveBeenCalledWith([typo]);
+    expect(sentNames()).toEqual([['Mlik'], ['Milk']]);
+    expect(toggleItem).toHaveBeenCalledWith(idOf('Milk'), true);
+    expect(summary()).toEqual(['Bread', 'Milk x', 'Rice x']);
+  });
+
+  it('adds a name typed twice only once', async () => {
+    outbox.add(['milk', 'Milk'], shown());
+    await settle();
+
+    expect(sentNames()).toEqual([['Milk']]);
+  });
+
+  it('marks changes as waiting when the connection hangs', async () => {
+    const finishAdd = holdNextAdd();
+    outbox.add(['Milk'], shown());
+    const milk = idOf('Milk');
+    await vi.advanceTimersByTimeAsync(SLOW_SAVE_MS);
+    expect(outbox.getState().stalled).toBe(true);
+
+    finishAdd([item(milk, 'Milk')]);
+    await settle();
+    expect(outbox.getState().stalled).toBe(false);
+  });
+
+  it('keeps names until the server knows how to add them', async () => {
+    addNewItems.mockRejectedValueOnce(new ApiError('Not allowed', 405));
+    outbox.add(['Milk'], shown());
+    await settle();
+
+    expect(summary()).toContain('Milk');
+    expect(onRejected).not.toHaveBeenCalled();
+  });
+
+  it('forgets everything that waits when the list is cleared', async () => {
+    addNewItems.mockRejectedValueOnce(new TypeError('offline'));
+    outbox.add(['Milk'], shown());
+    outbox.check('s1', true);
+    const milk = idOf('Milk');
+    await settle();
+
+    outbox.clear();
+    expect(summary()).toEqual(['Bread', 'Rice x']);
+    await settle();
+
+    expect(removeItems).toHaveBeenCalledWith([milk]);
+    expect(sentNames()).toEqual([['Milk']]);
+    expect(localStorage.length).toBe(0);
+  });
+
   it('reports changes the server refuses and drops checks of items removed elsewhere quietly', async () => {
-    addNames.mockRejectedValueOnce(new ApiError('Invalid', 400));
+    addNewItems.mockRejectedValueOnce(new ApiError('Invalid', 400));
     outbox.add(['Milk'], shown());
     await settle();
     expect(onRejected).toHaveBeenCalledTimes(1);

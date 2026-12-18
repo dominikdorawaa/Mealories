@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { BOUGHT_DELAY_MS, SHOPPING_GROUPED_STORAGE_KEY, ShoppingList } from './ShoppingList';
+import { SHOPPING_GROUPED_STORAGE_KEY, ShoppingList } from './ShoppingList';
+import { BOUGHT_DELAY_MS } from '../lib/useJustChecked';
 import { DEPARTMENT_DELETE_DELAY_MS } from '../lib/useShoppingDepartments';
 import { t } from '../i18n';
 import { ApiError, api } from '../lib/apiClient';
@@ -329,6 +330,24 @@ describe('ShoppingList products', () => {
     expect((screen.getByRole('checkbox', { name: 'Quinoa' }) as HTMLInputElement).checked).toBe(false);
   });
 
+  it('counts the full second again after a quick undo', async () => {
+    vi.spyOn(api.shoppingList, 'toggleItem').mockResolvedValue(undefined as never);
+    renderPage();
+    const tap = () => fireEvent.click(screen.getByRole('checkbox', { name: 'Quinoa' }));
+
+    tap();
+    act(() => vi.advanceTimersByTime(BOUGHT_DELAY_MS - 600));
+    tap();
+    tap();
+    act(() => vi.advanceTimersByTime(BOUGHT_DELAY_MS - 300));
+    expect(itemNames()).toContain('Quinoa');
+
+    await act(async () => {
+      vi.advanceTimersByTime(BOUGHT_DELAY_MS);
+    });
+    expect(itemNames()).not.toContain('Quinoa');
+  });
+
   it('says that everything is bought once nothing is left to buy', () => {
     APP_DATA.shoppingList = [ITEMS[2]];
     renderPage();
@@ -570,8 +589,9 @@ describe('ShoppingList renaming', () => {
   });
 
   it('renames a product that is still waiting to be saved', async () => {
-    const addNames = vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new TypeError('offline'));
+    const addNewItems = vi.spyOn(api.shoppingList, 'addNewItems').mockRejectedValue(new TypeError('offline'));
     const renameItem = vi.spyOn(api.shoppingList, 'renameItem');
+    vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
     renderPage();
     const field = screen.getByRole('textbox', { name: t('shopping.addField') });
     fireEvent.change(field, { target: { value: 'mlik' } });
@@ -582,7 +602,7 @@ describe('ShoppingList renaming', () => {
 
     expect(screen.getByRole('checkbox', { name: 'milk' })).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'mlik' })).toBeNull();
-    await waitFor(() => expect(addNames).toHaveBeenLastCalledWith(['milk']));
+    await waitFor(() => expect(addNewItems).toHaveBeenLastCalledWith([expect.objectContaining({ name: 'milk' })]), { timeout: 8000 });
     expect(renameItem).not.toHaveBeenCalled();
   });
 
@@ -967,7 +987,7 @@ describe('ShoppingList quick adding', () => {
   });
 
   it('adds every name at once, highlights all of them and scrolls to the first', async () => {
-    const addNames = vi.spyOn(api.shoppingList, 'addNames').mockResolvedValue([saved('n1', 'apples'), saved('n2', 'milk')] as never);
+    const addNewItems = vi.spyOn(api.shoppingList, 'addNewItems').mockResolvedValue([saved('n1', 'apples'), saved('n2', 'milk')] as never);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return (this.hasAttribute('data-add-bar') ? { top: 600, bottom: 700 } : { top: 5000, bottom: 5050 }) as DOMRect;
     });
@@ -979,7 +999,7 @@ describe('ShoppingList quick adding', () => {
     expect(highlighted().sort()).toEqual(['apples', 'milk']);
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('log').textContent).toBe(t('shopping.added', { names: 'apples, milk' }));
-    expect(addNames).toHaveBeenCalledWith(['apples', 'milk']);
+    expect(addNewItems.mock.calls[0][0].map(({ name }) => name)).toEqual(['apples', 'milk']);
     await waitFor(() => expect(APP_DATA.shoppingList).toHaveLength(5));
     expect(highlighted().sort()).toEqual(['apples', 'milk']);
 
@@ -988,7 +1008,7 @@ describe('ShoppingList quick adding', () => {
   });
 
   it('highlights the item that is already listed and brings a bought one back', async () => {
-    vi.spyOn(api.shoppingList, 'addNames').mockResolvedValue([ITEMS[1], { ...ITEMS[2], is_checked: false }] as never);
+    vi.spyOn(api.shoppingList, 'addNewItems').mockResolvedValue([ITEMS[1], { ...ITEMS[2], is_checked: false }] as never);
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       return (this.hasAttribute('data-add-bar') ? { top: 600, bottom: 700 } : { top: 100, bottom: 150 }) as DOMRect;
     });
@@ -1003,8 +1023,8 @@ describe('ShoppingList quick adding', () => {
   });
 
   it('keeps unsaved items on the list, marks them and lets the user remove them', async () => {
-    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new TypeError('offline'));
-    const remove = vi.spyOn(api.shoppingList, 'removeItems');
+    vi.spyOn(api.shoppingList, 'addNewItems').mockRejectedValue(new TypeError('offline'));
+    vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
     renderPage();
 
     type('milk');
@@ -1013,11 +1033,14 @@ describe('ShoppingList quick adding', () => {
     removeFromSheet('milk');
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.itemRemoved')));
     expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
-    expect(remove).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
+    expect(screen.getByRole('checkbox', { name: 'milk' })).toBeTruthy();
+    await act(async () => {});
   });
 
   it('keeps unsaved check marks and names when removing or clearing fails', async () => {
-    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new TypeError('offline'));
+    vi.spyOn(api.shoppingList, 'addNewItems').mockRejectedValue(new TypeError('offline'));
     vi.spyOn(api.shoppingList, 'toggleItem').mockRejectedValue(new TypeError('offline'));
     vi.spyOn(api.shoppingList, 'removeItems').mockRejectedValue(new TypeError('offline'));
     vi.spyOn(api.shoppingList, 'clearAll').mockRejectedValue(new TypeError('offline'));
@@ -1039,7 +1062,7 @@ describe('ShoppingList quick adding', () => {
   });
 
   it('says when the server does not accept a name', async () => {
-    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new ApiError('Invalid', 400));
+    vi.spyOn(api.shoppingList, 'addNewItems').mockRejectedValue(new ApiError('Invalid', 400));
     renderPage();
 
     type('milk');
@@ -1050,7 +1073,7 @@ describe('ShoppingList quick adding', () => {
 
   it('suggests remembered names and stops suggesting a chosen one', async () => {
     vi.mocked(api.shoppingList.getHistory).mockResolvedValue([{ name: 'Milk', times_added: 3 }, { name: 'Quinoa', times_added: 2 }]);
-    const forget = vi.spyOn(api.shoppingList, 'forgetName').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    const forget = vi.spyOn(api.shoppingList, 'stopSuggesting').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
     renderPage();
     await act(async () => {});
     fireEvent.focus(field());
@@ -1071,6 +1094,18 @@ describe('ShoppingList quick adding', () => {
     await act(async () => {});
     expect(suggestions()).toBe('');
     expect(forget).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps names added before the history has loaded', async () => {
+    let finish!: (entries: { name: string; times_added: number }[]) => void;
+    vi.mocked(api.shoppingList.getHistory).mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    vi.spyOn(api.shoppingList, 'addNewItems').mockReturnValue(new Promise(() => {}));
+    renderPage();
+    type('tea');
+
+    await act(async () => finish([{ name: 'Milk', times_added: 3 }]));
+
+    expect(JSON.parse(localStorage.getItem('mp_shopping_history_u1')!)).toEqual([{ name: 'Milk', times_added: 3 }, { name: 'tea', times_added: 1 }]);
   });
 
   it('suggests the names remembered on the device when loading them fails', async () => {
