@@ -15,10 +15,11 @@ interface ShoppingDepartmentSheetProps {
   onPick: (departmentId: string, productName: string) => void;
   onCreate: (departmentName: string, productName: string) => void;
   onDelete: (departmentId: string) => void;
+  onRemove: () => void;
   onClose: () => void;
 }
 
-export function ShoppingDepartmentSheet({ productName, current, departments, onRename, onPick, onCreate, onDelete, onClose }: ShoppingDepartmentSheetProps) {
+export function ShoppingDepartmentSheet({ productName, current, departments, onRename, onPick, onCreate, onDelete, onRemove, onClose }: ShoppingDepartmentSheetProps) {
   const inputId = useId();
   const productInputId = useId();
   const productErrorId = useId();
@@ -159,7 +160,17 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
           </button>
         )}
       </div>
-      <p className="pt-1 pb-4 text-[12.5px] text-on-surface-variant">{t('shopping.moveNote')}</p>
+      <p className="pt-1 pb-3 text-[12.5px] text-on-surface-variant">{t('shopping.moveNote')}</p>
+      <div className="border-t border-outline-variant/10 pt-1.5 pb-3">
+        <button
+          type="button"
+          onClick={onRemove}
+          className="-mx-2 w-[calc(100%+1rem)] h-[50px] px-2 rounded-2xl flex items-center gap-4 text-left text-[15px] font-medium text-error hover:bg-surface-container active:bg-surface-container-high transition-colors"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[22px]">delete</span>
+          {t('shopping.removeFromList')}
+        </button>
+      </div>
     </ShoppingSheet>
   );
 }

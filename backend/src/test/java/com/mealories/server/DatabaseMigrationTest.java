@@ -63,7 +63,7 @@ class DatabaseMigrationTest {
         List<Map<String, Object>> history = jdbcTemplate.queryForList(
                 "select version, success from flyway_schema_history where version is not null order by installed_rank");
 
-        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37");
+        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
     }
 
@@ -98,6 +98,7 @@ class DatabaseMigrationTest {
                 "push_subscriptions",
                 "shopping_department_assignments",
                 "shopping_departments",
+                "shopping_history",
                 "shopping_list",
                 "shopping_list_recipes",
                 "saved_recipes",
@@ -563,6 +564,24 @@ class DatabaseMigrationTest {
                 + ".product_measures where product_id = ?", String.class, garlic)).containsExactly("clove 5");
         assertThat(jdbcTemplate.queryForMap("select name, search_text from " + schema + ".products where id = ?", flour))
                 .containsEntry("name", "Mąka Tortowa typ 450").containsEntry("search_text", "maka tortowa typ 450 lubella");
+        jdbcTemplate.execute("drop schema " + schema + " cascade");
+    }
+
+    @Test
+    void remembersProductsTypedByHandWhenAddingShoppingHistory() {
+        String schema = "shopping_history_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway.configure().dataSource(dataSource).schemas(schema).target("36").load().migrate();
+        UUID userId = UUID.randomUUID();
+        jdbcTemplate.update("insert into " + schema + ".app_users (id, email) values (?, ?)", userId, "shopper@example.com");
+        String insertItem = "insert into " + schema + ".shopping_list (id, user_id, ingredient_name, quantity) values (gen_random_uuid(), ?, ?, ?)";
+        jdbcTemplate.update(insertItem, userId, "Milk", null);
+        jdbcTemplate.update(insertItem, userId, " milk ", null);
+        jdbcTemplate.update(insertItem, userId, "Flour", 200.0);
+
+        Flyway.configure().dataSource(dataSource).schemas(schema).target("38").load().migrate();
+
+        assertThat(jdbcTemplate.queryForList("select name_key, times_added from " + schema + ".shopping_history"))
+                .containsExactly(Map.of("name_key", "milk", "times_added", 2));
         jdbcTemplate.execute("drop schema " + schema + " cascade");
     }
 

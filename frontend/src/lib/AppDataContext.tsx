@@ -126,6 +126,7 @@ export function AppDataProvider({ children, user, onLogout }: AppDataProviderPro
   const [loadFailed, setLoadFailed] = useState(NO_FAILURES);
 
   const latestRecipesRequest = useRef(0);
+  const latestShoppingRequest = useRef(0);
   const loadedParts = useRef(new Set<DataPart>());
   const activeUserId = useRef<string | null>(null);
 
@@ -149,11 +150,12 @@ export function AppDataProvider({ children, user, onLogout }: AppDataProviderPro
 
   const refreshShoppingList = useCallback(async () => {
     if (!user) return;
+    const shoppingRequest = ++latestShoppingRequest.current;
     const [items, listRecipes] = await Promise.all([
       api.shoppingList.getItems().catch(() => null),
       api.shoppingList.getRecipes().catch(() => null),
     ]);
-    if (activeUserId.current !== user.userId) return;
+    if (activeUserId.current !== user.userId || shoppingRequest !== latestShoppingRequest.current) return;
     if (items) setShoppingList(items);
     if (listRecipes) setShoppingListRecipes(uniqueListRecipes(listRecipes));
     finishPart('shoppingList', items !== null);

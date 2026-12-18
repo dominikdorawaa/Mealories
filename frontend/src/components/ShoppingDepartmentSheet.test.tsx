@@ -26,6 +26,7 @@ beforeEach(() => {
       onRename={onRename}
       onCreate={onCreate}
       onDelete={onDelete}
+      onRemove={vi.fn()}
       onClose={vi.fn()}
     />
   );

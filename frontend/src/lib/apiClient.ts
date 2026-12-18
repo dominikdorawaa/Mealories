@@ -1,6 +1,7 @@
 import type { MeasureKind } from './measures';
 import { getLanguage, t } from '../i18n';
 import type { ShoppingDepartments } from './shoppingCategories';
+import type { NewShoppingItem, ShoppingHistoryEntry } from './shoppingNames';
 import type { ImportQuota, RecipeImportJob, RecipeImportJobs } from './recipeImport';
 import type {
   ApiMeal,
@@ -377,8 +378,17 @@ export const api = {
     async renameItem(id: string, ingredient_name: string, keep_department: boolean): Promise<ApiShoppingItem> {
       return request<ApiShoppingItem>('PATCH', `/api/shopping-list/${id}`, { ingredient_name, keep_department });
     },
-    async deleteItem(id: string): Promise<void> {
-      return request<void>('DELETE', `/api/shopping-list/${id}`);
+    async addNewItems(items: NewShoppingItem[]): Promise<ApiShoppingItem[]> {
+      return request<ApiShoppingItem[]>('POST', '/api/shopping-list/items', { items });
+    },
+    async removeItems(ids: string[]): Promise<void> {
+      return request<void>('POST', '/api/shopping-list/removals', { ids });
+    },
+    async getHistory(): Promise<ShoppingHistoryEntry[]> {
+      return request<ShoppingHistoryEntry[]>('GET', '/api/shopping-list/history');
+    },
+    async stopSuggesting(name: string): Promise<void> {
+      return request<void>('POST', '/api/shopping-list/history/hidden', { name });
     },
     async getDepartments(): Promise<ShoppingDepartments> {
       return request<ShoppingDepartments>('GET', '/api/shopping-list/departments');

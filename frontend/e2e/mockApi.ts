@@ -69,7 +69,7 @@ const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/products\/search$/, { items: [BREAD, BEANS], page: 0, size: 20, has_next: false }],
   [/^\/api\/products\/[^/]+$/, BEANS],
   [/^\/api\/meals(\/recent)?$/, []],
-  [/^\/api\/shopping-list(\/recipes)?$/, []],
+  [/^\/api\/shopping-list(\/recipes|\/history)?$/, []],
   [/^\/api\/measure-kinds$/, []],
   [/^\/api\/shopping-list\/departments$/, { custom: [], assignments: [] }],
   [/^\/api\/recipe-imports\/quota$/, QUOTA],

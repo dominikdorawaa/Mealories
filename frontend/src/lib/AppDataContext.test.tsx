@@ -316,6 +316,22 @@ describe('AppDataProvider refresh', () => {
     expect(text('recipe-names')).toBe('Apple pie')
   })
 
+  it('ignores an older shopping list that arrives after a newer one', async () => {
+    renderProvider()
+    await waitForLoad()
+    let finishOlder!: (items: unknown[]) => void
+    mocks.getShoppingItems
+      .mockReturnValueOnce(new Promise(resolve => { finishOlder = resolve }))
+      .mockResolvedValueOnce([{ id: 's1' }, { id: 's2' }])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh shopping list' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh shopping list' }))
+    await waitFor(() => expect(text('counts')).toContain('items 2'))
+    await act(async () => finishOlder([{ id: 's1' }]))
+
+    expect(text('counts')).toContain('items 2')
+  })
+
   it('empties the shopping list recipes when the list has none and keeps the profile when refreshing fails', async () => {
     mocks.getShoppingRecipes.mockResolvedValue([{ recipe: { id: 'r1' }, portions: 1 }])
     renderProvider()

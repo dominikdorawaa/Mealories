@@ -21,9 +21,9 @@ function cutTitle() {
   return title.scrollWidth > title.clientWidth ? [`cut: ${title.textContent}`] : [];
 }
 
-function cutSearchPlaceholder() {
-  const input = document.querySelector<HTMLInputElement>('input[enterkeyhint="search"]');
-  if (!input) throw new Error('search not found');
+function cutPlaceholder(selector: string) {
+  const input = document.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`${selector} not found`);
   input.value = input.placeholder;
   const cut = input.scrollWidth > input.clientWidth;
   input.value = '';
@@ -50,7 +50,8 @@ const CASES: { route: string; subject: string; widths: number[]; check: (page: P
   { route: '/recipe/toast', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
   { route: '/product/beans', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
   { route: '/import-recipe', subject: 'title', widths: [320, 336], check: page => page.evaluate(cutTitle) },
-  { route: '/recipes', subject: 'search placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutSearchPlaceholder) },
+  { route: '/recipes', subject: 'search placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutPlaceholder, 'input[enterkeyhint="search"]') },
+  { route: '/cart', subject: 'add field placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutPlaceholder, '[data-add-bar] input') },
   { route: '/profile', subject: 'amounts with units', widths: PHONE_WIDTHS, check: page => page.evaluate(splitAmounts) },
   { route: '/', subject: 'tab bar', widths: DESKTOP_WIDTHS, check: page => page.evaluate(wideTabBar, CONTENT_MAX_WIDTH) },
 ];
