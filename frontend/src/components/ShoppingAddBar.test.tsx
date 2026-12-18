@@ -25,6 +25,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   setLanguage('pl');
   vi.useRealTimers();
@@ -139,5 +140,24 @@ describe('ShoppingAddBar', () => {
 
     expect(onStopSuggesting).toHaveBeenCalledWith('Milk');
     expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it('makes room for the bottom bar when the keyboard is closed but the field keeps focus', () => {
+    const viewport = Object.assign(new EventTarget(), { width: 360, height: 780, scale: 1 });
+    vi.stubGlobal('visualViewport', viewport);
+    const resizeTo = (height: number) => act(() => {
+      viewport.height = height;
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    const { container } = renderBar();
+    const bar = container.querySelector('[data-add-bar]');
+
+    act(() => field().focus());
+    resizeTo(480);
+    expect(bar?.className).toContain('pb-[calc(0.5rem+');
+    resizeTo(780);
+
+    expect(document.activeElement).toBe(field());
+    expect(bar?.className).toContain('pb-[calc(4.75rem+');
   });
 });

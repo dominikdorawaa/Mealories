@@ -1,6 +1,7 @@
 import { useRef, useState, type FocusEvent } from 'react';
 import { t } from '../i18n';
 import { shoppingSuggestions, splitShoppingNames, withLastNameReplaced, type ShoppingHistoryEntry } from '../lib/shoppingNames';
+import { useTyping } from '../lib/textEntryFocus';
 
 export const COMMA_USED_STORAGE_KEY = 'mp_shopping_comma_used';
 const HOLD_MS = 500;
@@ -35,7 +36,8 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggest
   const holdTimer = useRef<number | undefined>(undefined);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
-  const [typing, setTyping] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const typing = useTyping() && focused;
   const [held, setHeld] = useState<string | null>(null);
   const [commaUsed, setCommaUsed] = useState(readCommaUsed);
 
@@ -145,9 +147,9 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggest
           aria-describedby={typing && !commaUsed ? 'shopping-comma-hint' : undefined}
           placeholder={t('shopping.addPlaceholder')}
           value={text}
-          onFocus={() => setTyping(true)}
+          onFocus={() => setFocused(true)}
           onClick={() => setOpen(true)}
-          onBlur={() => setTyping(false)}
+          onBlur={() => setFocused(false)}
           onChange={event => {
             setText(event.target.value);
             setOpen(true);
