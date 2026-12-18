@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { SHOPPING_GROUPED_STORAGE_KEY, ShoppingList } from './ShoppingList';
+import { BOUGHT_DELAY_MS, SHOPPING_GROUPED_STORAGE_KEY, ShoppingList } from './ShoppingList';
 import { DEPARTMENT_DELETE_DELAY_MS } from '../lib/useShoppingDepartments';
 import { t } from '../i18n';
-import { api } from '../lib/apiClient';
+import { ApiError, api } from '../lib/apiClient';
+import { ShoppingOutboxProvider } from '../lib/ShoppingOutboxProvider';
 import { measure, withMeasures } from '../lib/measureFixtures';
 
 const mocks = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ const APP_DATA = {
   loading: false,
   loadFailed: { shoppingList: false, shoppingListRecipes: false },
   refreshShoppingList: mocks.refreshShoppingList,
-  setShoppingList: vi.fn(),
+  user: { userId: 'u1' },
   userMeals: MEALS,
   mealDays: { statusOf: () => 'loaded', load: vi.fn(), retry: vi.fn() },
   recipes: [{ id: 'r1', name: 'Omelette' }],
@@ -41,32 +42,45 @@ const APP_DATA = {
   },
 };
 
+const listListeners = new Set<() => void>();
+
 vi.mock('../lib/AppDataContext', () => ({
   useAppData: () => {
-    const [list, setList] = useState(() => APP_DATA.shoppingList);
-    APP_DATA.setShoppingList = vi.fn((updater: unknown) => {
-      setList(previous => {
-        const next = typeof updater === 'function' ? (updater as (items: unknown[]) => unknown[])(previous) : (updater as unknown[]);
-        APP_DATA.shoppingList = next;
-        return next;
-      });
-    });
-    return {
-      ...APP_DATA,
-      shoppingList: list,
+    const shoppingList = useSyncExternalStore(
+      listener => {
+        listListeners.add(listener);
+        return () => listListeners.delete(listener);
+      },
+      () => APP_DATA.shoppingList,
+    );
+    const setShoppingList = (next: unknown[] | ((items: unknown[]) => unknown[])) => {
+      APP_DATA.shoppingList = typeof next === 'function' ? next(APP_DATA.shoppingList) : next;
+      listListeners.forEach(listener => listener());
     };
+    return { ...APP_DATA, shoppingList, setShoppingList };
   },
 }));
 
 function renderPage() {
   return render(
     <MemoryRouter initialEntries={['/cart']}>
-      <Routes>
-        <Route path="/cart" element={<ShoppingList />} />
-        <Route path="/recipe/:id" element={<p>Recipe page</p>} />
-      </Routes>
+      <ShoppingOutboxProvider>
+        <Routes>
+          <Route path="/cart" element={<ShoppingList />} />
+          <Route path="/recipe/:id" element={<p>Recipe page</p>} />
+        </Routes>
+      </ShoppingOutboxProvider>
     </MemoryRouter>
   );
+}
+
+const itemNames = () => screen.getAllByRole('checkbox').map(box => box.getAttribute('aria-label'));
+
+const openBought = (count: number) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`${t('shopping.bought', { count }).replace(/[()]/g, '\\$&')}$`) }));
+
+function removeFromSheet(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: t('shopping.moveItem', { name }) }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('shopping.removeFromList') }));
 }
 
 function pickTodayAndConfirm() {
@@ -81,6 +95,8 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   mocks.addPlanMeals.mockReset().mockResolvedValue('added');
   mocks.refreshShoppingList.mockReset().mockResolvedValue(undefined);
+  Element.prototype.scrollIntoView = vi.fn();
+  vi.spyOn(api.shoppingList, 'getHistory').mockResolvedValue([]);
   vi.spyOn(api.shoppingList, 'getDepartments').mockResolvedValue({ custom: [], assignments: [] });
 });
 
@@ -155,18 +171,7 @@ describe('ShoppingList create from plan', () => {
     renderPage();
 
     expect(screen.getByText(t('shopping.emptyHint'))).toBeTruthy();
-    expect(screen.getByRole('button', { name: t('shopping.addProduct') })).toBeTruthy();
-  });
-});
-
-describe('ShoppingList add product form', () => {
-  it('asks only for the product name', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(t('shopping.addProduct')) }));
-
-    const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getAllByRole('textbox')).toEqual([dialog.getByLabelText(t('shopping.name'))]);
-    expect(document.querySelector('[data-scroll-lock]')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: t('shopping.addField') })).toBeTruthy();
   });
 });
 
@@ -250,10 +255,10 @@ describe('ShoppingList products', () => {
     renderPage();
 
     expect(screen.getByRole('heading', { level: 1, name: t('nav.shopping') })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: t('shopping.category.produce') })).toBeTruthy();
     expect(screen.getByRole('heading', { name: t('shopping.category.grains') })).toBeTruthy();
     expect(screen.getByRole('heading', { name: t('shopping.category.other') })).toBeTruthy();
     expect(screen.getByText('500 g')).toBeTruthy();
+    openBought(1);
     expect(screen.getByText('1 ¼ pcs')).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /Banana/ }) as HTMLInputElement).checked).toBe(true);
   });
@@ -262,15 +267,14 @@ describe('ShoppingList products', () => {
     APP_DATA.shoppingList = [{ id: 's4', ingredient_name: '2 kg potatoes', quantity: null, unit: null, is_checked: false }];
     renderPage();
 
-    const row = screen.getByRole('button', { name: t('shopping.moveItem', { name: '2 kg potatoes' }) });
-    expect(row.textContent).toBe('2 kg potatoes');
+    expect(screen.getByRole('listitem').textContent).toBe('2 kg potatoesmore_vert');
   });
 
   it('shows an amount without a unit', () => {
     APP_DATA.shoppingList = [{ id: 's5', ingredient_name: 'Lemons', quantity: 3, unit: null, is_checked: false }];
     renderPage();
 
-    const row = within(screen.getByRole('button', { name: t('shopping.moveItem', { name: 'Lemons' }) }));
+    const row = within(screen.getByRole('listitem'));
     expect(row.getByText('Lemons')).toBeTruthy();
     expect(row.getByText('3')).toBeTruthy();
   });
@@ -278,26 +282,13 @@ describe('ShoppingList products', () => {
   it('turns the departments off to keep server order and remembers the choice', () => {
     const { unmount } = renderPage();
     const toggle = () => screen.getByRole('button', { name: t('shopping.groupByCategory') });
-    const removeLabels = () =>
-      screen
-        .getAllByRole('button', { name: new RegExp(`^${t('shopping.removeItem', { name: '' })}`) })
-        .map(button => button.getAttribute('aria-label'));
-
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
-    expect(removeLabels()).toEqual([
-      t('shopping.removeItem', { name: 'Banana' }),
-      t('shopping.removeItem', { name: 'Quinoa' }),
-      t('shopping.removeItem', { name: 'Paper towels' }),
-    ]);
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
     fireEvent.click(toggle());
 
     expect(toggle().getAttribute('aria-pressed')).toBe('false');
-    expect(screen.queryByRole('heading', { name: t('shopping.category.produce') })).toBeNull();
-    expect(removeLabels()).toEqual([
-      t('shopping.removeItem', { name: 'Paper towels' }),
-      t('shopping.removeItem', { name: 'Quinoa' }),
-      t('shopping.removeItem', { name: 'Banana' }),
-    ]);
+    expect(screen.queryByRole('heading', { name: t('shopping.category.grains') })).toBeNull();
+    expect(itemNames()).toEqual(['Paper towels', 'Quinoa']);
     expect(localStorage.getItem(SHOPPING_GROUPED_STORAGE_KEY)).toBe('0');
 
     unmount();
@@ -305,73 +296,107 @@ describe('ShoppingList products', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(toggle());
     expect(localStorage.getItem(SHOPPING_GROUPED_STORAGE_KEY)).toBe('1');
-    expect(screen.getByRole('heading', { name: t('shopping.category.produce') })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: t('shopping.category.grains') })).toBeTruthy();
   });
 
-  it('marks products as bought, deduplicates overlapping refreshes and rolls back when saving fails', async () => {
-    let finishFirst!: () => void;
-    const toggleItem = vi.spyOn(api.shoppingList, 'toggleItem')
-      .mockImplementationOnce(() => new Promise(resolve => { finishFirst = () => resolve(undefined as never); }))
-      .mockResolvedValueOnce(undefined as never)
-      .mockRejectedValueOnce(new Error('offline'));
+  it('checks an item off, keeps it in place for a moment and then moves it to the bought ones', async () => {
+    const toggleItem = vi.spyOn(api.shoppingList, 'toggleItem').mockResolvedValue(undefined as never);
     renderPage();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Quinoa/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Paper towels/ }));
-    finishFirst();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quinoa' }));
 
+    expect((screen.getByRole('checkbox', { name: 'Quinoa' }) as HTMLInputElement).checked).toBe(true);
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
     await waitFor(() => expect(mocks.refreshShoppingList).toHaveBeenCalledTimes(1));
-    expect(toggleItem).toHaveBeenNthCalledWith(1, 's2', true);
-    expect(toggleItem).toHaveBeenNthCalledWith(2, 's1', true);
+    expect(toggleItem).toHaveBeenCalledWith('s2', true);
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /Banana/ }));
-    await waitFor(() => expect((screen.getByRole('checkbox', { name: /Banana/ }) as HTMLInputElement).checked).toBe(true));
-    expect(toggleItem).toHaveBeenLastCalledWith('s3', false);
-    expect(mocks.refreshShoppingList).toHaveBeenCalledTimes(1);
+    act(() => vi.advanceTimersByTime(BOUGHT_DELAY_MS));
+    expect(itemNames()).toEqual(['Paper towels']);
+    openBought(2);
+    expect(itemNames()).toEqual(['Paper towels', 'Quinoa', 'Banana']);
+  });
+
+  it('keeps an item in place when it is unchecked right away', async () => {
+    vi.spyOn(api.shoppingList, 'toggleItem').mockResolvedValue(undefined as never);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quinoa' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quinoa' }));
+    await act(async () => {
+      vi.advanceTimersByTime(BOUGHT_DELAY_MS);
+    });
+
+    expect((screen.getByRole('checkbox', { name: 'Quinoa' }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('says that everything is bought once nothing is left to buy', () => {
+    APP_DATA.shoppingList = [ITEMS[2]];
+    renderPage();
+
+    expect(screen.getByText(t('shopping.allBought'))).toBeTruthy();
+    expect(screen.queryByText(t('shopping.empty'))).toBeNull();
   });
 
   it('removes a single product and puts it back on undo', async () => {
-    const deleteItem = vi.spyOn(api.shoppingList, 'deleteItem').mockResolvedValue(undefined as never);
+    const remove = vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
     const addItem = vi.spyOn(api.shoppingList, 'addItem').mockResolvedValue({} as never);
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeItem', { name: 'Banana' }) }));
+    removeFromSheet('Quinoa');
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.itemRemoved')));
-    expect(deleteItem).toHaveBeenCalledWith('s3');
-    expect(screen.queryByRole('checkbox', { name: /Banana/ })).toBeNull();
+    expect(remove).toHaveBeenCalledWith(['s2']);
+    expect(itemNames()).toEqual(['Paper towels']);
 
     fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
 
-    await waitFor(() => expect(addItem).toHaveBeenCalledWith({ ingredient_name: 'Banana', quantity: 1.255, unit: 'pcs', is_checked: true }));
+    await waitFor(() => expect(addItem).toHaveBeenCalledWith({ ingredient_name: 'Quinoa', quantity: 500.4, unit: 'g', is_checked: false }));
     expect(screen.queryByRole('status')).toBeNull();
     await waitFor(() => expect(mocks.refreshShoppingList).toHaveBeenCalledTimes(2));
   });
 
+  it('removes all bought products at once and puts them back on undo', async () => {
+    APP_DATA.shoppingList = [...ITEMS, { id: 's4', ingredient_name: 'Tea', quantity: null, unit: null, is_checked: true }];
+    const remove = vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
+    const addItem = vi.spyOn(api.shoppingList, 'addItem').mockResolvedValue({} as never);
+    renderPage();
+
+    openBought(2);
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeBought') }));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.boughtRemoved')));
+    expect(remove).toHaveBeenCalledWith(['s3', 's4']);
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
+
+    fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
+    await waitFor(() => expect(addItem).toHaveBeenCalledTimes(2));
+  });
+
   it('restores the item when removal fails and explains when undo fails', async () => {
-    const deleteItem = vi.spyOn(api.shoppingList, 'deleteItem').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined as never);
+    const remove = vi.spyOn(api.shoppingList, 'removeItems').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
     vi.spyOn(api.shoppingList, 'addItem').mockRejectedValue(new Error('offline'));
     mocks.refreshShoppingList.mockRejectedValue(new Error('offline'));
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeItem', { name: 'Paper towels' }) }));
+    removeFromSheet('Paper towels');
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.removeFailed')));
-    expect(screen.getByRole('checkbox', { name: /Paper towels/ })).toBeTruthy();
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
     expect(screen.queryByRole('button', { name: t('plan.snackbar.undo') })).toBeNull();
     expect(mocks.refreshShoppingList).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeItem', { name: 'Paper towels' }) }));
-    await waitFor(() => expect(deleteItem).toHaveBeenCalledTimes(2));
+    removeFromSheet('Paper towels');
+    await waitFor(() => expect(remove).toHaveBeenCalledTimes(2));
     fireEvent.click(await screen.findByRole('button', { name: t('plan.snackbar.undo') }));
     await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.addFailed')));
   });
 
   it('dismisses an open undo snackbar when clearing and restores the list when clearing fails', async () => {
-    vi.spyOn(api.shoppingList, 'deleteItem').mockResolvedValue(undefined as never);
+    vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
     vi.spyOn(api.shoppingList, 'clearAll').mockRejectedValue(new Error('offline'));
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeItem', { name: 'Banana' }) }));
+    removeFromSheet('Quinoa');
     await waitFor(() => expect(screen.getByRole('button', { name: t('plan.snackbar.undo') })).toBeTruthy());
 
     fireEvent.click(screen.getByRole('button', { name: t('shopping.clearConfirm') }));
@@ -403,7 +428,8 @@ describe('ShoppingList recipes view', () => {
     expect(screen.getByText('0 kcal').parentElement?.textContent).toBe(`${t('shopping.portions.one', { count: 1 })}, 0 kcal`);
     expect(screen.getByText(t('shopping.noRecipeIngredients'))).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /Salt/ }) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole('button', { name: t('shopping.removeItem', { name: 'quinoa' }) })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('shopping.moveItem', { name: 'quinoa' }) })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: t('shopping.addField') })).toBeNull();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /quinoa/ }));
     await waitFor(() => expect(toggleItem).toHaveBeenCalledWith('s2', true));
@@ -429,7 +455,7 @@ describe('ShoppingList departments', () => {
   const sheet = () => within(screen.getByRole('dialog'));
 
   beforeEach(() => {
-    APP_DATA.shoppingList = ITEMS;
+    APP_DATA.shoppingList = ITEMS.map(item => ({ ...item, is_checked: false }));
   });
 
   it('groups products by the remembered departments, including own ones', async () => {
@@ -706,7 +732,10 @@ describe('ShoppingList that could not be loaded', () => {
     fireEvent.click(screen.getByRole('button', { name: t('shopping.clearConfirm') }));
     APP_DATA.loading = loading;
     APP_DATA.loadFailed = { shoppingList: failed, shoppingListRecipes: false };
-    act(() => APP_DATA.setShoppingList([]));
+    act(() => {
+      APP_DATA.shoppingList = [];
+      listListeners.forEach(listener => listener());
+    });
 
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t('shopping.clearConfirm') }));
 
@@ -722,5 +751,140 @@ describe('ShoppingList that could not be loaded', () => {
 
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryByText(t('shopping.noSourceRecipes'))).toBeNull();
+  });
+});
+
+describe('ShoppingList quick adding', () => {
+  const field = () => screen.getByRole('textbox', { name: t('shopping.addField') }) as HTMLInputElement;
+  const saved = (id: string, name: string) => ({ id, ingredient_name: name, quantity: null, unit: null, is_checked: false });
+  const highlighted = () =>
+    [...document.querySelectorAll('[data-highlighted]')].map(row => row.querySelector('input')?.getAttribute('aria-label'));
+
+  function type(text: string) {
+    fireEvent.focus(field());
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.submit(field());
+  }
+
+  beforeEach(() => {
+    APP_DATA.shoppingList = ITEMS;
+  });
+
+  it('adds every name at once, highlights all of them and scrolls to the first', async () => {
+    const addNames = vi.spyOn(api.shoppingList, 'addNames').mockResolvedValue([saved('n1', 'apples'), saved('n2', 'milk')] as never);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.hasAttribute('data-add-bar') ? { top: 600, bottom: 700 } : { top: 5000, bottom: 5050 }) as DOMRect;
+    });
+    renderPage();
+
+    type('apples, milk');
+
+    expect(field().value).toBe('');
+    expect(highlighted().sort()).toEqual(['apples', 'milk']);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('log').textContent).toBe(t('shopping.added', { names: 'apples, milk' }));
+    expect(addNames).toHaveBeenCalledWith(['apples', 'milk']);
+    await waitFor(() => expect(APP_DATA.shoppingList).toHaveLength(5));
+    expect(highlighted().sort()).toEqual(['apples', 'milk']);
+
+    act(() => vi.advanceTimersByTime(1600));
+    expect(highlighted()).toEqual([]);
+  });
+
+  it('highlights the item that is already listed and brings a bought one back', async () => {
+    vi.spyOn(api.shoppingList, 'addNames').mockResolvedValue([ITEMS[1], { ...ITEMS[2], is_checked: false }] as never);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.hasAttribute('data-add-bar') ? { top: 600, bottom: 700 } : { top: 100, bottom: 150 }) as DOMRect;
+    });
+    renderPage();
+
+    type('quinoa, banana');
+
+    expect(highlighted().sort()).toEqual(['Banana', 'Quinoa']);
+    expect(itemNames()).toHaveLength(3);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    await act(async () => {});
+  });
+
+  it('keeps unsaved items on the list, marks them and lets the user remove them', async () => {
+    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new TypeError('offline'));
+    const remove = vi.spyOn(api.shoppingList, 'removeItems');
+    renderPage();
+
+    type('milk');
+
+    expect(await screen.findByRole('img', { name: t('shopping.waiting') })).toBeTruthy();
+    removeFromSheet('milk');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.itemRemoved')));
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps unsaved check marks and names when removing or clearing fails', async () => {
+    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new TypeError('offline'));
+    vi.spyOn(api.shoppingList, 'toggleItem').mockRejectedValue(new TypeError('offline'));
+    vi.spyOn(api.shoppingList, 'removeItems').mockRejectedValue(new TypeError('offline'));
+    vi.spyOn(api.shoppingList, 'clearAll').mockRejectedValue(new TypeError('offline'));
+    renderPage();
+    type('milk');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Quinoa' }));
+    act(() => vi.advanceTimersByTime(BOUGHT_DELAY_MS));
+    openBought(2);
+
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.removeBought') }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.removeFailed')));
+    expect((screen.getByRole('checkbox', { name: 'Quinoa' }) as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.clearConfirm') }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: t('shopping.clearConfirm') }));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.clearFailed')));
+    expect((screen.getByRole('checkbox', { name: 'Quinoa' }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'milk' })).toBeTruthy();
+  });
+
+  it('says when the server does not accept a name', async () => {
+    vi.spyOn(api.shoppingList, 'addNames').mockRejectedValue(new ApiError('Invalid', 400));
+    renderPage();
+
+    type('milk');
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.saveFailed')));
+    expect(itemNames()).toEqual(['Quinoa', 'Paper towels']);
+  });
+
+  it('suggests remembered names and stops suggesting a chosen one', async () => {
+    vi.mocked(api.shoppingList.getHistory).mockResolvedValue([{ name: 'Milk', times_added: 3 }, { name: 'Quinoa', times_added: 2 }]);
+    const forget = vi.spyOn(api.shoppingList, 'forgetName').mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    renderPage();
+    await act(async () => {});
+    fireEvent.focus(field());
+    const suggestions = () => screen.queryByRole('list', { name: t('shopping.suggestions') })?.textContent ?? '';
+    const stopSuggesting = () => {
+      fireEvent.contextMenu(screen.getByRole('button', { name: 'Milk' }));
+      fireEvent.click(screen.getByRole('button', { name: t('shopping.stopSuggestingName', { name: 'Milk' }) }));
+    };
+
+    expect(suggestions()).toContain('Milk');
+    expect(suggestions()).not.toContain('Quinoa');
+    stopSuggesting();
+    expect(suggestions()).toBe('');
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain(t('shopping.forgetFailed')));
+    expect(suggestions()).toContain('Milk');
+
+    stopSuggesting();
+    await act(async () => {});
+    expect(suggestions()).toBe('');
+    expect(forget).toHaveBeenCalledTimes(2);
+  });
+
+  it('suggests the names remembered on the device when loading them fails', async () => {
+    localStorage.setItem('mp_shopping_history_u1', JSON.stringify([{ name: 'Milk', times_added: 3 }]));
+    vi.mocked(api.shoppingList.getHistory).mockRejectedValue(new Error('offline'));
+    renderPage();
+    await act(async () => {});
+
+    fireEvent.focus(field());
+
+    expect(screen.getByRole('list', { name: t('shopping.suggestions') }).textContent).toContain('Milk');
   });
 });

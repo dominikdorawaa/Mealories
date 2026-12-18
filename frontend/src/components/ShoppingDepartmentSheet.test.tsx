@@ -21,6 +21,7 @@ beforeEach(() => {
       onPick={vi.fn()}
       onCreate={onCreate}
       onDelete={onDelete}
+      onRemove={vi.fn()}
       onClose={vi.fn()}
     />
   );

@@ -17,7 +17,7 @@ export function UndoSnackbar({ message, onUndo, onClose, durationMs = UNDO_SNACK
   }, [onClose, durationMs]);
 
   return (
-    <div role="status" className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-max max-w-[min(92%,420px)] min-h-12 bg-surface-container-highest text-on-surface rounded-[24px] shadow-ambient flex items-center gap-2.5 py-1 pl-4 pr-1 z-[240] animate-fade-in">
+    <div role="status" className="fixed bottom-[calc(var(--snackbar-bottom,6rem)+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-max max-w-[min(92%,420px)] min-h-12 bg-surface-container-highest text-on-surface rounded-[24px] shadow-ambient flex items-center gap-2.5 py-1 pl-4 pr-1 z-[240] animate-fade-in">
       {onUndo && <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-primary">check</span>}
       <span className={`text-sm font-medium py-2 ${onUndo ? '' : 'pr-3'}`}>{message}</span>
       {onUndo && (
