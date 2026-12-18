@@ -1,4 +1,4 @@
-@import '@fontsource-variable/material-symbols-outlined/full.css' layer(icons);
+@import '@fontsource-variable/material-symbols-outlined/fill.css' layer(icons);
 @import '@fontsource-variable/plus-jakarta-sans/wght.css';
 @import 'tailwindcss';
 
@@ -36,6 +36,12 @@
     font-optical-sizing: none;
     font-feature-settings: 'liga';
     -webkit-font-smoothing: antialiased;
+  }
+
+  html:not(.icons-ready) .material-symbols-outlined {
+    visibility: hidden;
+    width: 1em;
+    overflow: clip;
   }
 }
 

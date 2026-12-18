@@ -42,6 +42,7 @@ export default defineConfig({
         'src/lib/tabTransition.ts',
         'src/lib/scrollMemory.ts',
         'src/lib/textEntryFocus.ts',
+        'src/lib/iconFont.ts',
         'src/lib/useInstallPrompt.ts',
         'src/pages/Onboarding.tsx',
         'src/lib/backNavigation.ts',
