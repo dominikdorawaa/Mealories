@@ -320,7 +320,8 @@ public class RecipeImportJobs {
                     } else {
                         recipeImport.setStatus(RecipeImportStatus.READY);
                         recipeImport.setItems(write(recipes.stream()
-                                .map(recipe -> new ImportItem(recipe, ImportItemState.PENDING)).toList()));
+                                .map(recipe -> new ImportItem(mapper.valueToTree(recipe), ImportItemState.PENDING))
+                                .toList()));
                     }
                     finishAttempt(recipeImport, outcome);
                     return true;
@@ -427,7 +428,7 @@ public class RecipeImportJobs {
                     .map(recipeImport -> {
                         List<ImportedRecipe> photos = items(recipeImport).stream()
                                 .filter(item -> item.state() != ImportItemState.SAVED)
-                                .map(ImportItem::recipe)
+                                .map(item -> mapper.treeToValue(item.recipe(), ImportedRecipe.class))
                                 .toList();
                         repository.delete(recipeImport);
                         return photos;

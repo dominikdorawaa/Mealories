@@ -529,7 +529,8 @@ class RecipeImportJobsIntegrationTest {
             RecipeImport saved = imports.findById(expired.getId()).orElseThrow();
             ImportedRecipe recipe = new ImportedRecipe("Omlet", 1, 0, null, null, null, null, List.of(), List.of(),
                     "https://cdn.example.com/raced.png", null);
-            saved.setItems(JSON.writeValueAsString(List.of(new ImportItem(recipe, ImportItemState.SAVED))));
+            saved.setItems(JSON.writeValueAsString(
+                    List.of(new ImportItem(JSON.valueToTree(recipe), ImportItemState.SAVED))));
             imports.save(saved);
             return found;
         }).when(imports).findFinishedWith(any(), any());
@@ -774,7 +775,7 @@ class RecipeImportJobsIntegrationTest {
         RecipeImport recipeImport = new RecipeImport(user.getId(), null, "pl", createdAt);
         recipeImport.setStatus(RecipeImportStatus.READY);
         ImportedRecipe recipe = new ImportedRecipe("Omlet", 1, 0, null, null, null, null, List.of(), List.of(), photo, null);
-        recipeImport.setItems(JSON.writeValueAsString(List.of(new ImportItem(recipe, state))));
+        recipeImport.setItems(JSON.writeValueAsString(List.of(new ImportItem(JSON.valueToTree(recipe), state))));
         return imports.save(recipeImport);
     }
 
