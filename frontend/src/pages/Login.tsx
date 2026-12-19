@@ -358,7 +358,8 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
               {t(step === 'reset' ? 'auth.reset.title' : 'auth.code.title')}
             </h1>
             <p className="mt-2.5 text-[15px] leading-relaxed text-on-surface-variant">
-              {t('auth.code.sentBefore')} <strong className="font-semibold text-on-surface break-all">{email.trim()}</strong>
+              {t('auth.code.sentBefore')}
+              <strong className="block font-semibold text-on-surface break-words">{email.trim()}</strong>
               {t(step === 'reset' ? 'auth.reset.sentAfter' : 'auth.code.sentAfter')}
             </p>
 
