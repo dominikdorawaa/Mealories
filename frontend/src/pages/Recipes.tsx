@@ -7,7 +7,9 @@ import { RecipeCoverImage } from '../components/RecipeCoverImage';
 import { RecipeFiltersSheet } from '../components/RecipeFiltersSheet';
 import { UndoSnackbar } from '../components/UndoSnackbar';
 import { ImportReviewBar } from '../components/ImportReviewBar';
+import { ImportSuggestionCard } from '../components/ImportSuggestionCard';
 import { ImportSheet } from '../components/ImportSheet';
+import { hideImportSuggestion, importSuggestionHidden } from '../lib/importSuggestion';
 import { startImportReview } from '../lib/importReview';
 import { useRecipeImportJobs } from '../lib/recipeImportJobs';
 import { isImportJobRecipe, type RecipeImportJob } from '../lib/recipeImport';
@@ -301,6 +303,8 @@ export function Recipes() {
   const location = useLocation();
   const { jobs, setJobs, refresh: refreshImports } = useRecipeImportJobs();
   const [importOpen, setImportOpen] = useState(false);
+  const [suggestionHidden, setSuggestionHidden] = useState(importSuggestionHidden);
+  const suggestImport = !suggestionHidden && listReady && jobs.length === 0 && visible.length > 0 && !hasConstraints;
   const [dismissedImport, setDismissedImport] = useState(() => {
     const dismissed = (location.state as { dismissedImport?: unknown } | null)?.dismissedImport;
     return isImportJobRecipe(dismissed) ? dismissed : null;
@@ -344,9 +348,15 @@ export function Recipes() {
     api.recipeImports.dismiss(job.id).catch(refreshImports);
   };
 
+  const closeSuggestion = () => {
+    hideImportSuggestion();
+    setSuggestionHidden(true);
+  };
+
   const showStartedImports = (started: RecipeImportJob[]) => {
     setJobs(current => [...started, ...current.filter(other => started.every(job => job.id !== other.id))]);
     setImportOpen(false);
+    setSuggestionHidden(true);
     window.scrollTo({ top: 0 });
   };
 
@@ -413,6 +423,7 @@ export function Recipes() {
           onDismissFailed={dismissFailedImport}
           onReplaceFailed={replaceFailedImport}
         />
+        {suggestImport && <ImportSuggestionCard onImport={() => setImportOpen(true)} onClose={closeSuggestion} />}
         <div role="radiogroup" aria-label={t('recipes.scope.label')} className="flex bg-surface-container-low rounded-full p-[3px] mt-2.5">
           {(['mine', 'all'] as RecipeScope[]).map(option => (
             <button

@@ -15,6 +15,7 @@ const data = vi.hoisted(() => ({
 }));
 
 const api = vi.hoisted(() => ({
+  auth: { getUser: vi.fn(() => ({ userId: 'user-1' })) },
   recipes: { save: vi.fn(), unsave: vi.fn() },
   recipeImports: { quota: vi.fn(), start: vi.fn(), list: vi.fn(), dismiss: vi.fn(), restore: vi.fn(), restoreRecipe: vi.fn() },
 }));
@@ -453,6 +454,52 @@ describe('Recipes search and filters', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(t('recipes.noResults.clearAll')) }));
     expect(names()).toHaveLength(2);
     expect(screen.getByRole('button', { name: new RegExp(t('recipes.filters.quick.quick')) }).getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('Recipes import suggestion', () => {
+  const card = () => screen.queryByRole('region', { name: t('importSuggestion.title') });
+
+  it('suggests importing until the user closes it', () => {
+    renderRecipes();
+    fireEvent.change(screen.getByLabelText(t('recipes.searchPlaceholder')), { target: { value: 'oat' } });
+    expect(card()).toBeNull();
+    fireEvent.change(screen.getByLabelText(t('recipes.searchPlaceholder')), { target: { value: '' } });
+    expect(card()).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: t('importSuggestion.close') }));
+    expect(card()).toBeNull();
+    cleanup();
+    renderRecipes();
+    expect(card()).toBeNull();
+    cleanup();
+
+    api.auth.getUser.mockReturnValueOnce({ userId: 'user-2' });
+    renderRecipes();
+    expect(card()).toBeTruthy();
+  });
+
+  it('opens the import and disappears after the first one starts', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    api.recipeImports.start = vi.fn().mockResolvedValue({ id: 'a', status: 'QUEUED', recipes: [], error: null, created_at: '' });
+    renderRecipes();
+    fireEvent.click(screen.getByRole('button', { name: t('importSuggestion.action') }));
+    fireEvent.change(screen.getByLabelText(t('recipeImport.field')), { target: { value: 'https://a.pl/1' } });
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.submit') }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(card()).toBeNull();
+    cleanup();
+    renderRecipes();
+    expect(card()).toBeNull();
+    scrollTo.mockRestore();
+  });
+
+  it('leaves an empty list with its own import button only', () => {
+    renderRecipes([]);
+
+    expect(card()).toBeNull();
+    expect(screen.getByRole('button', { name: new RegExp(t('recipes.empty.importHint')) })).toBeTruthy();
   });
 });
 

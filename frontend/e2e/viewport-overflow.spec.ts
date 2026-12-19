@@ -50,6 +50,7 @@ const CASES: { route: string; subject: string; widths: number[]; check: (page: P
   { route: '/recipe/toast', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
   { route: '/product/beans', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
   { route: '/import-recipe', subject: 'title', widths: [320, 336], check: page => page.evaluate(cutTitle) },
+  { route: '/onboarding/import', subject: 'title', widths: PHONE_WIDTHS, check: page => page.evaluate(cutTitle) },
   { route: '/recipes', subject: 'search placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutPlaceholder, 'input[enterkeyhint="search"]') },
   { route: '/cart', subject: 'add field placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutPlaceholder, '[data-add-bar] input') },
   { route: '/profile', subject: 'amounts with units', widths: PHONE_WIDTHS, check: page => page.evaluate(splitAmounts) },

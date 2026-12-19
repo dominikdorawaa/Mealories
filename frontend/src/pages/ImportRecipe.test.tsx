@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/apiClient', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),
-  api: { recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss, groupPhotos: mocks.groupPhotos } },
+  api: { auth: { getUser: () => ({ userId: 'user-1' }) }, recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss, groupPhotos: mocks.groupPhotos } },
   hasSession: mocks.hasSession,
 }));
 
