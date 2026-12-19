@@ -351,6 +351,7 @@ export function Recipes() {
   const closeSuggestion = () => {
     hideImportSuggestion();
     setSuggestionHidden(true);
+    setSnackbar({ message: t('importSuggestion.closed') });
   };
 
   const showStartedImports = (started: RecipeImportJob[]) => {

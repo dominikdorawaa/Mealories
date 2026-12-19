@@ -469,6 +469,8 @@ describe('Recipes import suggestion', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t('importSuggestion.close') }));
     expect(card()).toBeNull();
+    expect(screen.getByText(t('importSuggestion.closed'))).toBeTruthy();
+    expect(screen.getByRole('button', { name: t('recipeImport.title') })).toBeTruthy();
     cleanup();
     renderRecipes();
     expect(card()).toBeNull();

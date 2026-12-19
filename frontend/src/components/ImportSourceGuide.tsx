@@ -14,29 +14,36 @@ interface ImportSourceGuideProps {
   onImport: (contents: ImportContent[]) => void;
 }
 
-export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport }: ImportSourceGuideProps) {
-  const [typing, setTyping] = useState(false);
-  const { openCamera, openGallery, openPdf, inputs } = useImportFilePicker(onImport);
-  useCloseOnBack(typing, () => setTyping(false));
+const PASTED = {
+  notes: { title: 'onboarding.import.notesTitle', label: 'onboarding.import.notesField', hint: 'onboarding.import.notesPasteHint' },
+  links: { title: 'onboarding.import.linksTitle', label: 'onboarding.import.linksField', hint: 'recipeImport.screenshotHint' },
+} satisfies Record<string, Record<'title' | 'label' | 'hint', MessageKey>>;
 
-  if (typing) {
+export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport }: ImportSourceGuideProps) {
+  const [pasting, setPasting] = useState<keyof typeof PASTED | null>(null);
+  const { openCamera, openGallery, openPdf, inputs } = useImportFilePicker(onImport);
+  useCloseOnBack(pasting !== null, () => setPasting(null));
+
+  if (pasting) {
+    const { title, label, hint } = PASTED[pasting];
     return (
       <>
         <div className="pb-3 flex items-center gap-1">
-          <button type="button" onClick={() => setTyping(false)} aria-label={t('settings.back')} className="w-11 h-11 -ml-2.5 shrink-0 rounded-full flex items-center justify-center text-on-surface active:bg-surface-container transition-colors">
+          <button type="button" onClick={() => setPasting(null)} aria-label={t('settings.back')} className="w-11 h-11 -ml-2.5 shrink-0 rounded-full flex items-center justify-center text-on-surface active:bg-surface-container transition-colors">
             <span aria-hidden="true" className="material-symbols-outlined">arrow_back</span>
           </button>
-          <h1 className="min-w-0 font-headline font-extrabold tracking-tight text-[24px] leading-tight">{t('onboarding.import.linksTitle')}</h1>
+          <h1 className="min-w-0 font-headline font-extrabold tracking-tight text-[24px] leading-tight">{t(title)}</h1>
         </div>
-        <ImportSources layout="sheet" textOnly collecting text={text} disabled={disabled} busy={busy} onTextChange={onTextChange} onImport={onImport} />
+        <ImportSources layout="sheet" prompt={{ label: t(label), hint: t(hint) }} collecting text={text} disabled={disabled} busy={busy} onTextChange={onTextChange} onImport={onImport} />
       </>
     );
   }
 
   const sources: { art: ImportArt; label: MessageKey; hint: MessageKey; open: () => void }[] = [
     { art: 'notebook', label: 'onboarding.import.notebook', hint: 'onboarding.import.notebookHint', open: openCamera },
+    { art: 'notes', label: 'onboarding.import.notes', hint: 'onboarding.import.notesHint', open: () => setPasting('notes') },
     { art: 'gallery', label: 'onboarding.import.gallery', hint: 'onboarding.import.galleryHint', open: openGallery },
-    { art: 'link', label: 'onboarding.import.links', hint: 'onboarding.import.linksHint', open: () => setTyping(true) },
+    { art: 'link', label: 'onboarding.import.links', hint: 'onboarding.import.linksHint', open: () => setPasting('links') },
     { art: 'pdf', label: 'onboarding.import.pdf', hint: 'onboarding.import.pdfHint', open: openPdf },
   ];
 
@@ -50,7 +57,7 @@ export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport
               type="button"
               disabled={disabled}
               onClick={open}
-              className="w-full min-h-[84px] rounded-[22px] bg-surface-container py-3 pl-3.5 pr-3 flex items-center gap-4 text-left active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100"
+              className="w-full min-h-[76px] rounded-[22px] bg-surface-container py-2 pl-3.5 pr-3 flex items-center gap-4 text-left active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100"
             >
               <ImportSourceArt name={art} />
               <span className="flex-1 min-w-0">

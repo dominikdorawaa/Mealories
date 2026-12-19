@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { pluralForm, t, type MessageKey } from '../i18n';
-import { NEW_RECIPE, REMOVE_PHOTO, draftProblem, type ImportDraft } from '../lib/importDrafts';
+import { NEW_RECIPE, REMOVE_PHOTO, draftProblem, mayHoldMoreRecipes, type ImportDraft } from '../lib/importDrafts';
 import type { RecipeImportJob } from '../lib/recipeImport';
 import type { ImportContent } from '../lib/sharedRecipe';
 import type { RecipeImporter } from '../lib/useRecipeImporter';
@@ -86,6 +86,9 @@ export function ImportSelection({ prominent = false, importer, onStarted }: Impo
   const named = drafts.map((draft, index) => ({ ...draft, name: draft.name || t('recipeImport.unnamed', { number: index + 1 }) }));
   const photoDrafts = named.filter(draft => draft.content.kind === 'photos');
 
+  const countUnknown = selected.some(mayHoldMoreRecipes);
+  const submitLabel = countUnknown ? t('recipeImport.submit') : counted('recipeImport.importCount', selected.length);
+
   const renderDraft = (draft: ImportDraft & { name: string }) => {
     const { id, name, content } = draft;
     const problem = draftProblem(draft);
@@ -146,10 +149,10 @@ export function ImportSelection({ prominent = false, importer, onStarted }: Impo
       </button>
       <div className="mt-auto pt-2 flex flex-col gap-2">
         {Number.isFinite(limit) && (
-          <p role="status" className="text-center text-[13px] text-on-surface-variant tabular-nums">{t('recipeImport.usage', { count: selected.length, remaining: limit })}</p>
+          <p role="status" className="text-center text-[13px] text-on-surface-variant tabular-nums">{t(countUnknown ? 'recipeImport.usageAtLeast' : 'recipeImport.usage', { count: selected.length, remaining: limit })}</p>
         )}
         <SheetSubmit
-          label={selected.length > 0 ? counted('recipeImport.importCount', selected.length) : t('recipeImport.selectNone')}
+          label={selected.length > 0 ? submitLabel : t('recipeImport.selectNone')}
           busy={busy}
           disabled={blocked || selected.length === 0}
           onClick={() => send(onStarted)}

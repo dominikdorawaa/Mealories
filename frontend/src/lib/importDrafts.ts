@@ -36,6 +36,10 @@ export function draftProblem({ content }: ImportDraft): string | null {
   return null;
 }
 
+export function mayHoldMoreRecipes({ content }: ImportDraft): boolean {
+  return content.kind === 'text' || content.kind === 'pdf';
+}
+
 export function selectedDrafts(drafts: ImportDraft[], limit: number): ImportDraft[] {
   return drafts.filter(draft => draft.selected && !draftProblem(draft)).slice(0, limit);
 }

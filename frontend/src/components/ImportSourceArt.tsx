@@ -14,6 +14,13 @@ const ART = {
       <path d="M25 17c5-3 8 3 12 0s6 1 10 0M25 26c4-2 6 2 9 0s7 1 11 0M25 35c5-2 7 2 12 0s5 1 9 0M25 44c3-2 6 2 10 0" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
     </g>
   ),
+  notes: (
+    <>
+      <rect x="15" y="4" width="34" height="56" rx="7" fill={INK} />
+      <rect x="19" y="9" width="26" height="46" rx="4" fill="#f2cf63" />
+      <path d="M24 19h10M24 28h16M24 36h16M24 44h11" stroke={INK} strokeWidth="2.5" strokeLinecap="round" />
+    </>
+  ),
   gallery: (
     <>
       <g transform="rotate(9 36 32)">

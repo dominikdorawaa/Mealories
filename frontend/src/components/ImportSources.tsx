@@ -14,7 +14,7 @@ interface ImportSourcesProps {
   disabled: boolean;
   busy?: boolean;
   collecting?: boolean;
-  textOnly?: boolean;
+  prompt?: { label: string; hint: string };
   onTextChange: (text: string) => void;
   onImport: (contents: ImportContent[]) => void;
 }
@@ -36,7 +36,7 @@ function describeContent(content: TextContent): { icon: string; label: string; n
   return { icon: 'link', label: host };
 }
 
-export function ImportSources({ layout, text, disabled, busy = false, collecting = false, textOnly = false, onTextChange, onImport }: ImportSourcesProps) {
+export function ImportSources({ layout, text, disabled, busy = false, collecting = false, prompt, onTextChange, onImport }: ImportSourcesProps) {
   const { openCamera, openGallery, openPdf, inputs } = useImportFilePicker(onImport);
   const page = layout === 'page';
   const [chosenKind, setChosenKind] = useState<TextContent['kind'] | null>(null);
@@ -70,9 +70,10 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
   };
 
   const tileClass = `${page ? 'h-[104px]' : 'h-[76px]'} rounded-[22px] bg-surface-container flex flex-col items-center justify-center gap-1 text-sm font-semibold text-on-surface active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100`;
-  const fieldSize = textOnly
+  const fieldSize = prompt
     ? 'min-h-[min(50dvh,max(7rem,calc(100dvh-17rem)))] max-h-[max(7rem,calc(100dvh-20rem))]'
     : page ? 'min-h-[120px] max-h-[45dvh]' : 'min-h-[76px] max-h-[30dvh]';
+  const fieldLabel = prompt?.label ?? t('recipeImport.field');
   const fieldText = text
     ? 'text-base leading-normal'
     : `font-headline font-bold tracking-tight leading-tight ${page ? 'text-[22px]' : 'text-[19px]'}`;
@@ -86,8 +87,8 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
           readOnly={busy}
           onChange={event => changeText(event.target.value)}
           onPaste={handlePaste}
-          aria-label={t('recipeImport.field')}
-          placeholder={t('recipeImport.field')}
+          aria-label={fieldLabel}
+          placeholder={fieldLabel}
           className={`w-full flex-1 resize-none bg-transparent text-on-surface outline-hidden field-sizing-content wrap-anywhere placeholder:text-on-surface-variant ${fieldSize} ${fieldText}`}
         />
         {recognized && (
@@ -115,10 +116,10 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
             {t(kind === 'text' ? 'recipeImport.useLink' : 'recipeImport.useText')}
           </button>
         )}
-        {(page || textOnly) && !recognized && <p className="text-sm leading-relaxed text-on-surface-variant">{t(textOnly ? 'recipeImport.screenshotHint' : 'recipeImport.hint')}</p>}
+        {(page || prompt) && !recognized && <p className="text-sm leading-relaxed text-on-surface-variant">{prompt?.hint ?? t('recipeImport.hint')}</p>}
       </div>
 
-      {!textOnly && (
+      {!prompt && (
         <div className="grid grid-cols-3 gap-2">
           <button type="button" disabled={disabled} onClick={openCamera} className={tileClass}>
             <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">photo_camera</span>

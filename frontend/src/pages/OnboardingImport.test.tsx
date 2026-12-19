@@ -35,7 +35,7 @@ function renderScreen() {
 
 function importLinks() {
   fireEvent.click(screen.getByRole('button', { name: /W internecie/ }));
-  fireEvent.change(screen.getByLabelText(t('recipeImport.field')), { target: { value: 'https://a.pl/1 https://b.pl/2' } });
+  fireEvent.change(screen.getByLabelText('Wklej linki'), { target: { value: 'https://a.pl/1 https://b.pl/2' } });
   fireEvent.click(screen.getByRole('button', { name: t('recipeImport.add') }));
 }
 
@@ -95,6 +95,18 @@ describe('OnboardingImport', () => {
     fireEvent.click(screen.getByRole('button', { name: t('settings.back') }));
 
     expect(screen.getByRole('button', { name: /W internecie/ })).toBeTruthy();
+  });
+
+  it('imports text pasted from phone notes', async () => {
+    renderScreen();
+    mocks.start.mockResolvedValue(job('job-1', 'QUEUED'));
+    fireEvent.click(screen.getByRole('button', { name: /W notatkach w telefonie/ }));
+    expect(screen.getByText('Możesz wkleić kilka przepisów naraz.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Wklej tekst z notatek'), { target: { value: 'Omlet\n3 jajka\n\nZupa\n1 marchew' } });
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.add') }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Importuj' }));
+
+    await waitFor(() => expect(mocks.start).toHaveBeenCalledWith({ text: 'Omlet\n3 jajka\n\nZupa\n1 marchew' }));
   });
 
   it('tells the user not to wait and lets them enter the app first', async () => {
