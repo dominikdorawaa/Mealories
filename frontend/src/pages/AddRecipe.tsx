@@ -69,6 +69,7 @@ import {
 } from '../lib/recipeImport';
 import { useImportReview, useImportReviewKey } from '../lib/useImportReview';
 import { RecipeFormSkeleton } from '../components/LoadingSkeletons';
+import { rememberSavedImport } from '../lib/recipeShareTip';
 
 interface AmountTarget {
   product: Product;
@@ -407,7 +408,10 @@ function RecipeForm() {
       };
 
       upsertRecipe(await sendRecipe(recipePayload));
-      if (importJob && await openNext()) return;
+      if (importJob) {
+        rememberSavedImport(user.userId);
+        if (await openNext()) return;
+      }
       navigate(-1);
     } catch (err) {
       setIngredients(current => current.map(ingredient => {

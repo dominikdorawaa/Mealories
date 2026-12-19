@@ -202,6 +202,14 @@ export const api = {
 
     async withdrawHealthConsent(): Promise<ApiProfile> {
       return request<ApiProfile>('DELETE', '/api/profile/health-consent');
+    },
+
+    async markTipSeen(id: string): Promise<ApiProfile> {
+      return request<ApiProfile>('PUT', `/api/profile/seen-tips/${id}`);
+    },
+
+    async forgetSeenTips(): Promise<ApiProfile> {
+      return request<ApiProfile>('DELETE', '/api/profile/seen-tips');
     }
   },
 

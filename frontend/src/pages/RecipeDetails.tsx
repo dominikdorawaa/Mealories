@@ -36,6 +36,7 @@ import { PlanTargetSheet } from '../components/PlanTargetSheet';
 import { PlanAction, PlanActionGroup, PlanActionSheet, PlanSheetThumb } from '../components/PlanActionSheet';
 import { addToMealLabel, planTargetMeals } from '../lib/planTarget';
 import { DetailsSkeleton } from '../components/LoadingSkeletons';
+import { tipTarget } from '../lib/featureTips';
 
 const DEFAULT_RECIPE_WEIGHT = 300;
 const GRAMS_MEASURE = 'g';
@@ -474,6 +475,7 @@ export function RecipeDetails() {
                   type="button"
                   onClick={() => setIngredientPortions(activeIngredientPortions + PORTION_STEP)}
                   aria-label={t('recipeDetails.morePortions')}
+                  {...tipTarget('recipe-portions')}
                   className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface active:scale-90 transition-transform"
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>

@@ -42,4 +42,14 @@ public class ProfileController {
     public UserProfile withdrawHealthConsent(Authentication authentication) {
         return profileService.withdrawHealthConsent(authentication.getName());
     }
+
+    @PutMapping("/seen-tips/{tipId}")
+    public UserProfile markTipSeen(Authentication authentication, @PathVariable String tipId) {
+        return profileService.markTipSeen(authentication.getName(), tipId);
+    }
+
+    @DeleteMapping("/seen-tips")
+    public UserProfile forgetSeenTips(Authentication authentication) {
+        return profileService.forgetSeenTips(authentication.getName());
+    }
 }

@@ -44,6 +44,7 @@ import { FoodPlaceholder } from '../components/FoodPlaceholder';
 import { QuickMealFields } from '../components/QuickMealFields';
 import { MealHistoryNotice } from '../components/MealHistoryNotice';
 import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit, numberFieldProps } from '../lib/inputLimits';
+import { tipTarget } from '../lib/featureTips';
 
 type FoodTab = 'recent' | 'saved' | 'own';
 
@@ -192,6 +193,8 @@ function quickMealForm(meal?: Record<string, unknown> | null) {
   };
 }
 
+const ITEMS_BEFORE_SEVERAL_TIP = 3;
+
 export function AddFood() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -335,7 +338,9 @@ export function AddFood() {
 
   const handleSelectProduct = (product: { id: string }) => openDetails(`/product/${product.id}`);
 
-  const renderProduct = (product: Product) => {
+  const severalTip = (index: number) => (index === 0 && allRecentItems.length >= ITEMS_BEFORE_SEVERAL_TIP ? 'add-food-several' : undefined);
+
+  const renderProduct = (product: Product, index: number) => {
     const own = isOwnItem(product, user);
     const name = productDisplayName(product);
     return (
@@ -348,13 +353,14 @@ export function AddFood() {
         unverified={isUnverified(product)}
         baseProduct={isBaseProduct(product)}
         selected={isSelected(selection.items, 'product', product.id)}
+        tip={severalTip(index)}
         onOpen={() => handleSelectProduct(product)}
         onToggleSelected={() => toggleItem('product', product.id)}
       />
     );
   };
 
-  const renderRecipe = (recipe: RecipeSummary) => {
+  const renderRecipe = (recipe: RecipeSummary, index: number) => {
     const own = isOwnItem(recipe, user);
     return (
       <RecipeRow
@@ -366,6 +372,7 @@ export function AddFood() {
         own={own}
         unverified={isUnverified(recipe)}
         selected={isSelected(selection.items, 'recipe', recipe.id)}
+        tip={severalTip(index)}
         onOpen={() => handleSelectRecipe(recipe)}
         onToggleSelected={() => toggleItem('recipe', recipe.id)}
       />
@@ -491,6 +498,7 @@ export function AddFood() {
                 <button
                   onClick={() => setShowScanner(true)}
                   aria-label={t('addFood.scan')}
+                  {...tipTarget('add-food-scan')}
                   className="w-[46px] h-[46px] shrink-0 rounded-full bg-surface-container-low text-on-surface flex items-center justify-center active:scale-95 transition-transform"
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-[22px]">barcode_scanner</span>
@@ -615,7 +623,7 @@ export function AddFood() {
           {!listLoading && selectedTab === 'recent' && (recentItems.length > 0 || !mealHistoryFailed) && (
             searching && recentItems.length === 0 ? <NoResults /> : (
               <FoodSection title={t('food.recentTitle')} empty={t('food.recentEmpty')}>
-                {recentItems.map(entry => entry.kind === 'product' ? renderProduct(entry.item) : renderRecipe(entry.item))}
+                {recentItems.map((entry, index) => entry.kind === 'product' ? renderProduct(entry.item, index) : renderRecipe(entry.item, index))}
               </FoodSection>
             )
           )}

@@ -63,7 +63,7 @@ class DatabaseMigrationTest {
         List<Map<String, Object>> history = jdbcTemplate.queryForList(
                 "select version, success from flyway_schema_history where version is not null order by installed_rank");
 
-        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38");
+        assertThat(history).extracting(row -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39");
         assertThat(history).allSatisfy(row -> assertThat(row.get("success")).isEqualTo(true));
     }
 
@@ -582,6 +582,26 @@ class DatabaseMigrationTest {
 
         assertThat(jdbcTemplate.queryForList("select name_key, times_added from " + schema + ".shopping_history"))
                 .containsExactly(Map.of("name_key", "milk", "times_added", 2));
+        jdbcTemplate.execute("drop schema " + schema + " cascade");
+    }
+
+    @Test
+    void startsCountingTheWeightDateFromTheMigrationForExistingProfiles() {
+        String schema = "seen_tips_" + UUID.randomUUID().toString().replace("-", "");
+        Flyway.configure().dataSource(dataSource).schemas(schema).target("38").load().migrate();
+        UUID withWeight = UUID.randomUUID();
+        UUID withoutWeight = UUID.randomUUID();
+        for (UUID userId : List.of(withWeight, withoutWeight)) {
+            jdbcTemplate.update("insert into " + schema + ".app_users (id, email) values (?, ?)", userId, userId + "@example.com");
+        }
+        jdbcTemplate.update("insert into " + schema + ".user_profiles (id, weight) values (?, 80), (?, null)", withWeight, withoutWeight);
+
+        Flyway.configure().dataSource(dataSource).schemas(schema).target("39").load().migrate();
+
+        assertThat(jdbcTemplate.queryForList("select id from " + schema + ".user_profiles where weight_changed_at is not null",
+                UUID.class)).containsExactly(withWeight);
+        assertThat(jdbcTemplate.queryForList("select distinct seen_tips::text from " + schema + ".user_profiles",
+                String.class)).containsExactly("[]");
         jdbcTemplate.execute("drop schema " + schema + " cascade");
     }
 

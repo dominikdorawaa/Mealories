@@ -106,3 +106,9 @@ export function storeManualTargets(targets: ManualTargets): void {
     return;
   }
 }
+
+const OLD_WEIGHT_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function isWeightOld(changedAt: unknown): boolean {
+  return typeof changedAt === 'string' && Date.now() - Date.parse(changedAt) >= OLD_WEIGHT_MS;
+}

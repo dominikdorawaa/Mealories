@@ -20,7 +20,7 @@ import { DailyTargetsPage } from '../components/settings/DailyTargetsPage';
 import { MealsPage } from '../components/settings/MealsPage';
 import { CalorieBreakdown } from '../components/settings/CalorieBreakdown';
 import { activityLabel, formatWeight } from '../components/settings/settingsFormat';
-import { toSettingsProfile, withCalculatedTargets, type SettingsProfile } from '../components/settings/settingsProfile';
+import { isWeightOld, toSettingsProfile, withCalculatedTargets, type SettingsProfile } from '../components/settings/settingsProfile';
 import { t, type MessageKey } from '../i18n';
 import { calorieTarget, manualPace } from '../lib/calorieTarget';
 import type { MealSetting } from '../lib/mealSettings';
@@ -117,6 +117,7 @@ export function Profile() {
     navigate('/login');
   };
 
+  const weightNeedsUpdate = !current.is_manual_macros && isWeightOld(cachedProfile?.weight_changed_at);
   const visibleMeals = meals.filter(meal => meal.visible).length;
 
   const renderPage = (page: Page, depth: number) => {
@@ -191,6 +192,7 @@ export function Profile() {
                 label={t('settings.bodyWeight')}
                 value={t('settings.bodyWeight.value', { weight: formatWeight(current.weight) })}
                 onClick={() => open('weight')}
+                tip={weightNeedsUpdate ? 'profile-weight' : undefined}
               />
               <SettingsRow
                 icon="directions_run"

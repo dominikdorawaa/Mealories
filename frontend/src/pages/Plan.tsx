@@ -2,7 +2,7 @@ import { LoadFailed } from '../components/LoadFailed';
 import { MealDayNotice } from '../components/MealDayNotice';
 import { useShownMealDays } from '../lib/useShownMealDays';
 import { BottomNav } from '../components/BottomNav';
-import { useCallback, useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { productDisplayName } from '../lib/productName';
@@ -13,7 +13,7 @@ import { DaySummary } from '../components/DaySummary';
 import { PlanWeekStrip, SHOWN_DAYS } from '../components/PlanWeekStrip';
 import { isDayGoalMet } from '../lib/daySummary';
 import { RecipeCoverImage } from '../components/RecipeCoverImage';
-import { recipeCoverImage, type RecipeImage } from '../lib/recipeImage';
+import { recipeCoverImage } from '../lib/recipeImage';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { addDaysToIsoDate, daysBetweenIsoDates, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, planDays, toIsoDate, todayIsoDate } from '../lib/planDates';
 import { readPlanReturnPosition, rememberPlanReturnPosition, type PlanReturnPosition } from '../lib/planPosition';
@@ -22,7 +22,6 @@ import { PlanDayDeleteSheet } from '../components/PlanDayDeleteSheet';
 import { useCloseOnBack } from '../lib/backNavigation';
 import { UndoSnackbar } from '../components/UndoSnackbar';
 import { PlanAction, PlanActionGroup, PlanActionSheet, PlanSheetDayBadge, PlanSheetThumb } from '../components/PlanActionSheet';
-import { FoodPlaceholder } from '../components/FoodPlaceholder';
 import { t, type MessageKey } from '../i18n';
 import {
   deleteMeals,
@@ -40,6 +39,9 @@ import {
   type TransferResult,
 } from '../lib/planTransfer';
 import { AppLoading } from '../components/AppLoading';
+import { PlanMealCard } from '../components/PlanMealCard';
+import { tipTarget } from '../lib/featureTips';
+import { planTipTargets } from '../lib/planTips';
 
 type PendingTransfer = {
   placements: Placement[];
@@ -51,8 +53,6 @@ type PendingTransfer = {
 type Snackbar = { id: number; message: string; result?: TransferResult; durationMs?: number };
 
 const DELETED_MEAL_SNACKBAR_DURATION_MS = 3000;
-
-const PLACEHOLDER_IMAGE = "PLAN_PLACEHOLDER_TOKEN";
 
 const DAY_COLUMN = "w-[33.3333vw] sm:w-[150px] shrink-0 px-2 sm:px-3";
 const TODAY_BAND_INSET_PX = 3;
@@ -407,14 +407,18 @@ export function Plan() {
     }
   };
 
-  const dayDeleteItems = (dateStr: string) => {
+  const mealsInOrder = (dateStr: string) => {
     const mealTypes = profileMealTypes(profile);
     const order = (meal: PlanMeal) => {
       const index = mealTypes.findIndex(type => type.id === meal.meal_type);
       return index === -1 ? mealTypes.length : index;
     };
-    return mealsOfDay(visibleMeals, dateStr)
-      .sort((first, second) => order(first) - order(second))
+    return mealsOfDay(visibleMeals, dateStr).sort((first, second) => order(first) - order(second));
+  };
+
+  const dayDeleteItems = (dateStr: string) => {
+    const mealTypes = profileMealTypes(profile);
+    return mealsInOrder(dateStr)
       .map(meal => ({ id: meal.id, title: mealTitle(meal), detail: mealTypeName(meal.meal_type, mealTypes) }));
   };
 
@@ -459,6 +463,10 @@ export function Plan() {
     setSelectedCopySlots(prev => prev.includes(slotKey) ? prev.filter(s => s !== slotKey) : [...prev, slotKey]);
   };
 
+  const shownTypes = new Set(profileMealTypes(profile).filter(type => type.visible).map(type => type.id));
+  const tipDays = days.slice(settledVisible, settledVisible + VISIBLE_DAYS).filter(day => isDayLoaded(day.date));
+  const tipTargets = planTipTargets(tipDays, date => mealsInOrder(date).filter(meal => shownTypes.has(meal.meal_type)));
+
   const renderSlot = (date: string, mealType: string, isToday: boolean = false) => {
     if (!isDayLoaded(date)) return <div aria-hidden="true" data-unloaded-slot className="min-h-[56px] w-full rounded-2xl bg-surface-container-low" />;
 
@@ -493,18 +501,18 @@ export function Plan() {
         isCopyMode,
         isSelected,
         onMenuClick: () => onCardMenu(assignedMeal),
+        tip: assignedMeal.id === tipTargets.movedMealId ? 'plan-move-meal' as const : undefined,
       };
 
       if (rid) {
         const recipe = recipes.find(r => r.id === rid)!;
         const mult = assignedMeal.portions_consumed || 1;
         return (
-          <RecipeCard
+          <PlanMealCard
             key={assignedMeal.id}
             {...shared}
             title={recipe.name}
             kcal={formatCompactNumber(recipe.kcal * mult)}
-            imgSrc={PLACEHOLDER_IMAGE}
             recipeImage={recipeCoverImage(recipe)}
             isRecipe
             onClick={() => {
@@ -519,12 +527,12 @@ export function Plan() {
         const weight = assignedMeal.portions_consumed || 100;
         const factor = product.unit === 'pc' ? weight : (weight / 100);
         return (
-          <RecipeCard
+          <PlanMealCard
             key={assignedMeal.id}
             {...shared}
             title={productDisplayName(product)}
             kcal={formatCompactNumber(Math.round(product.kcal * factor))}
-            imgSrc={product.image_url || PLACEHOLDER_IMAGE}
+            imgSrc={product.image_url}
             onClick={() => {
               if (!copyModeDay && !copyModeMeal) navigate(`/product/${product.id}?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
             }}
@@ -532,12 +540,11 @@ export function Plan() {
         );
       }
       return (
-        <RecipeCard
+        <PlanMealCard
           key={assignedMeal.id}
           {...shared}
           title={assignedMeal.manual_name || t('plan.quickMeal')}
           kcal={formatCompactNumber(Number(assignedMeal.manual_kcal) || 0)}
-          imgSrc={PLACEHOLDER_IMAGE}
           isManual
           onClick={() => {
             if (!copyModeDay && !copyModeMeal) navigate(`/add-food?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
@@ -636,14 +643,14 @@ export function Plan() {
                             onClick={(e) => { e.stopPropagation(); setActiveDayMenu(day.date); }}
                             className="group/day-menu absolute -right-3 top-1/2 -translate-y-1/2 w-11 h-11 flex items-center justify-center text-on-surface-variant active:scale-95 transition-transform"
                           >
-                            <span className="w-8 h-8 rounded-full flex items-center justify-center group-hover/day-menu:bg-surface-container-highest transition-colors">
+                            <span {...tipTarget(day.date === tipTargets.copyDay ? 'plan-copy-day' : undefined)} className="w-8 h-8 rounded-full flex items-center justify-center group-hover/day-menu:bg-surface-container-highest transition-colors">
                               <span className="material-symbols-outlined text-[20px]">more_horiz</span>
                             </span>
                           </button>
                         ) : null}
                       </div>
                       {dayLoaded
-                        ? <DaySummary consumed={getConsumedForDay(day.date)} targets={profile} dayLabel={dayLabel} interactive={!isDayCopyMode && !copyModeMeal} />
+                        ? <DaySummary consumed={getConsumedForDay(day.date)} targets={profile} dayLabel={dayLabel} interactive={!isDayCopyMode && !copyModeMeal} tip={day.date === tipTargets.summaryDay ? 'plan-day-summary' : undefined} />
                         : <MealDayNotice date={day.date} className="w-full h-[72px]" />}
                     </div>
                   </div>
@@ -869,86 +876,6 @@ export function Plan() {
           onCancel={() => setDayToDelete(null)}
         />
       )}
-    </div>
-  );
-}
-
-function RecipeCard({ title, kcal, imgSrc, recipeImage = null, isRecipe, onMenuClick, onClick, isCopyMode, isSelected, isManual }: { title: string, kcal: string, imgSrc: string, recipeImage?: RecipeImage | null, isRecipe?: boolean, onMenuClick: () => void, onClick?: () => void, isCopyMode?: boolean, isSelected?: boolean, isManual?: boolean }) {
-  const primaryImageUrl = imgSrc && !imgSrc.includes('PLAN_PLACEHOLDER_TOKEN') ? imgSrc : null;
-  const imageUrls = useMemo(() => (primaryImageUrl ? [primaryImageUrl] : []), [primaryImageUrl]);
-
-  const imageUrlsKey = imageUrls.join('|');
-  const [failedImages, setFailedImages] = useState({ key: imageUrlsKey, count: 0 });
-  const imageUrlIdx = failedImages.key === imageUrlsKey ? failedImages.count : 0;
-
-  const imageClassName = `absolute inset-0 w-full h-full object-cover transition-transform duration-500 ${isCopyMode && !isSelected ? 'grayscale opacity-70' : 'group-hover:scale-105'}`;
-
-  const renderImage = () => {
-    if (isRecipe) {
-      return (
-        <RecipeCoverImage
-          image={recipeImage}
-          alt={title}
-          className="absolute inset-0 w-full h-full"
-          imgClassName={imageClassName}
-        />
-      );
-    }
-    if (imageUrlIdx < imageUrls.length) {
-      return (
-        <img
-          src={imageUrls[imageUrlIdx]}
-          alt={title}
-          onError={() => setFailedImages({ key: imageUrlsKey, count: imageUrlIdx + 1 })}
-          className={imageClassName}
-        />
-      );
-    }
-    return (
-      <FoodPlaceholder
-        kind={isManual ? 'manual' : 'product'}
-        className="absolute inset-0 w-full h-full"
-        iconClassName="text-[56px] sm:text-[76px]"
-      />
-    );
-  };
-
-  return (
-    <div className="w-full flex flex-col gap-1.5 group relative transition-all duration-300">
-      {(isCopyMode || onClick) && (
-        <button
-          type="button"
-          aria-label={title}
-          aria-pressed={isCopyMode ? !!isSelected : undefined}
-          onClick={isCopyMode ? onMenuClick : onClick}
-          className="absolute inset-0 z-[1] rounded-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
-        />
-      )}
-      <div className={`aspect-square w-full rounded-2xl overflow-hidden bg-surface-container-lowest relative shadow-xs border transition-all ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface border-transparent' : 'border-outline-variant/10'}`}>
-        {renderImage()}
-        <span data-testid="plan-card-kcal" className="absolute left-1 bottom-1 max-w-[calc(100%-8px)] truncate inline-flex items-baseline gap-[2px] rounded-[5px] bg-black/60 backdrop-blur-md px-[5px] py-[3px] leading-none text-white tabular-nums">
-          <span className="font-headline text-[10.5px] font-bold">{kcal}</span> <span className="text-[8.5px] font-medium text-white/75">kcal</span>
-        </span>
-        {isCopyMode ? (
-          <div className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center border-2 transition-colors ${isSelected ? 'bg-primary border-primary text-on-primary' : 'bg-surface/50 backdrop-blur-md border-white/80 text-transparent'}`}>
-            <span className="material-symbols-outlined text-[14px] font-bold">check</span>
-          </div>
-        ) : (
-          <button
-            type="button"
-            aria-label={t('plan.itemMenu', { name: title })}
-            onClick={(e) => { e.stopPropagation(); onMenuClick(); }}
-            className="absolute top-0 right-0 z-10 w-14 h-14 flex items-start justify-end p-1.5 text-white group/menu active:scale-90 transition-transform"
-          >
-            <span className="w-8 h-8 bg-black/40 backdrop-blur-md rounded-full shadow-xs flex items-center justify-center group-hover/menu:bg-black/50 transition-colors">
-              <span className="material-symbols-outlined text-[18px]">more_horiz</span>
-            </span>
-          </button>
-        )}
-      </div>
-      <div className="flex flex-col px-0.5 min-w-0">
-        <h3 className="font-headline font-semibold text-[12px] sm:text-[13px] text-on-surface leading-tight line-clamp-2">{title}</h3>
-      </div>
     </div>
   );
 }

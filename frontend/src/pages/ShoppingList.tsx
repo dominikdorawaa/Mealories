@@ -354,6 +354,7 @@ export function ShoppingList() {
   const boughtItems = items.filter(item => item.is_checked && !isJustChecked(item));
   const openItems = items.filter(item => !boughtItems.includes(item));
   const groups = groupByShoppingCategory(openItems, departments);
+  const misplacedItem = grouped ? groups.find(group => group.department.id === 'other')?.items[0] : undefined;
   const highlightedIds = highlighted.map(name => findShoppingItem(openItems, name)?.id);
   const productNames = [...(savedProducts ?? []), ...(ownProducts ?? [])].map(product => product.name);
 
@@ -366,6 +367,7 @@ export function ShoppingList() {
       onToggle={() => toggleCheck(item.id, !!item.is_checked)}
       waiting={item.unsaved && outbox.stalled}
       highlighted={highlightedIds.includes(item.id)}
+      tip={item.id === misplacedItem?.id ? 'shopping-department' : undefined}
       onOpen={() => setMovingItem(item)}
     />
   );

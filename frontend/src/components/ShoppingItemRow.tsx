@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { tipTarget, type FeatureTipId } from '../lib/featureTips';
 
 interface ShoppingItemRowProps {
   name: string;
@@ -7,11 +8,12 @@ interface ShoppingItemRowProps {
   disabled?: boolean;
   waiting?: boolean;
   highlighted?: boolean;
+  tip?: FeatureTipId;
   onToggle: () => void;
   onOpen?: () => void;
 }
 
-export function ShoppingItemRow({ name, amount, checked, disabled = false, waiting = false, highlighted = false, onToggle, onOpen }: ShoppingItemRowProps) {
+export function ShoppingItemRow({ name, amount, checked, disabled = false, waiting = false, highlighted = false, tip, onToggle, onOpen }: ShoppingItemRowProps) {
   return (
     <li
       data-highlighted={highlighted || undefined}
@@ -40,7 +42,9 @@ export function ShoppingItemRow({ name, amount, checked, disabled = false, waiti
           aria-label={t('shopping.moveItem', { name })}
           className="w-11 h-12 -mr-3 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high active:scale-95 transition-colors"
         >
-          <span aria-hidden="true" className="material-symbols-outlined text-[22px]">more_vert</span>
+          <span {...tipTarget(tip)} className="w-8 h-8 rounded-full flex items-center justify-center">
+            <span aria-hidden="true" className="material-symbols-outlined text-[22px]">more_vert</span>
+          </span>
         </button>
       )}
     </li>

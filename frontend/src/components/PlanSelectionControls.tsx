@@ -1,12 +1,14 @@
 import { t } from '../i18n';
+import { tipTarget, type FeatureTipId } from '../lib/featureTips';
 
 interface SelectionCheckboxProps {
   checked: boolean;
   label: string;
+  tip?: FeatureTipId;
   onToggle: () => void;
 }
 
-export function SelectionCheckbox({ checked, label, onToggle }: SelectionCheckboxProps) {
+export function SelectionCheckbox({ checked, label, tip, onToggle }: SelectionCheckboxProps) {
   return (
     <button
       type="button"
@@ -21,6 +23,7 @@ export function SelectionCheckbox({ checked, label, onToggle }: SelectionCheckbo
     >
       <span
         aria-hidden="true"
+        {...tipTarget(tip)}
         className={`w-[22px] h-[22px] rounded-full flex items-center justify-center transition-colors ${checked ? 'bg-primary text-on-primary' : 'border-2 border-outline-variant/45'}`}
       >
         {checked && <span className="material-symbols-outlined text-[16px] font-bold">check</span>}

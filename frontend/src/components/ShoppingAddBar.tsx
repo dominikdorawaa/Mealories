@@ -1,10 +1,12 @@
 import { useRef, useState, type FocusEvent } from 'react';
 import { t } from '../i18n';
+import { tipTarget } from '../lib/featureTips';
 import { shoppingSuggestions, splitShoppingNames, withLastNameReplaced, type ShoppingHistoryEntry } from '../lib/shoppingNames';
 import { useTyping } from '../lib/textEntryFocus';
 
 export const COMMA_USED_STORAGE_KEY = 'mp_shopping_comma_used';
 const HOLD_MS = 500;
+const ADDED_BEFORE_HIDE_TIP = 5;
 const MAX_TEXT_LENGTH = 255;
 
 interface ShoppingAddBarProps {
@@ -43,6 +45,9 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggest
 
   const names = splitShoppingNames(text);
   const suggestions = open ? shoppingSuggestions({ text, history, products, listed }) : [];
+
+  const timesAdded = history.reduce((sum, entry) => sum + entry.times_added, 0);
+  const tipName = held === null && timesAdded >= ADDED_BEFORE_HIDE_TIP ? suggestions.find(({ fromHistory }) => fromHistory)?.name : undefined;
 
   const add = (added: string[]) => {
     if (added.length === 0) return;
@@ -107,6 +112,7 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggest
                     add(withLastNameReplaced(text, name));
                     inputRef.current?.focus();
                   }}
+                  {...tipTarget(name === tipName ? 'shopping-hide-suggestion' : undefined)}
                   onPointerDown={() => startHold(name)}
                   onPointerUp={cancelHold}
                   onPointerLeave={cancelHold}

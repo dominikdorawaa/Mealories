@@ -4,6 +4,7 @@ import { RecipeCoverImage } from './RecipeCoverImage';
 import { FoodPlaceholder } from './FoodPlaceholder';
 import { recipeCoverImage, type RecipeImageInput } from '../lib/recipeImage';
 import { SelectionCheckbox } from './PlanSelectionControls';
+import type { FeatureTipId } from '../lib/featureTips';
 
 interface ItemBadgesProps {
   own: boolean;
@@ -46,6 +47,7 @@ interface FoodRowProps {
   unverified: boolean;
   baseProduct?: boolean;
   selected: boolean;
+  tip?: FeatureTipId;
   onOpen: () => void;
   onToggleSelected: () => void;
 }
@@ -58,7 +60,7 @@ function rowDetails({ own, unverified, baseProduct }: Pick<FoodRowProps, 'own' |
   ].filter(Boolean) as string[];
 }
 
-function FoodRow({ name, kcal, amount, own, unverified, baseProduct, selected, onOpen, onToggleSelected, children }: FoodRowProps & { children: ReactNode }) {
+function FoodRow({ name, kcal, amount, own, unverified, baseProduct, selected, tip, onOpen, onToggleSelected, children }: FoodRowProps & { children: ReactNode }) {
   const details = rowDetails({ own, unverified, baseProduct });
   return (
     <div
@@ -84,7 +86,7 @@ function FoodRow({ name, kcal, amount, own, unverified, baseProduct, selected, o
         }}
         className="flex items-center self-stretch shrink-0 pr-1"
       >
-        <SelectionCheckbox checked={selected} label={name} onToggle={onToggleSelected} />
+        <SelectionCheckbox checked={selected} label={name} tip={tip} onToggle={onToggleSelected} />
       </div>
     </div>
   );

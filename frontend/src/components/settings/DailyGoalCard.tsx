@@ -1,4 +1,5 @@
 import { t, type MessageKey } from '../../i18n';
+import { tipTarget } from '../../lib/featureTips';
 import { macroFillClass, type MacroKey } from '../../lib/macroColors';
 
 type DailyGoalCardProps = {
@@ -19,7 +20,7 @@ export function DailyGoalCard({ kcal, protein, fat, carbs, onOpen }: DailyGoalCa
   const grams: Record<MacroKey, number> = { protein, fat, carbs };
 
   return (
-    <button type="button" onClick={onOpen} className="w-full text-left bg-surface-container-lowest rounded-[22px] p-4 active:scale-[0.99] transition-transform">
+    <button type="button" {...tipTarget('profile-daily-goal')} onClick={onOpen} className="w-full text-left bg-surface-container-lowest rounded-[22px] p-4 active:scale-[0.99] transition-transform">
       <span className="flex items-center justify-between text-[13.5px] font-semibold text-on-surface-variant">
         {t('settings.dailyGoal')}
         <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-on-surface-variant/50">chevron_right</span>
