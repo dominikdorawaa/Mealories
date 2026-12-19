@@ -18,6 +18,7 @@ import { addSelectionAfterItem, readPlanSelection } from '../lib/planSelection';
 import { groupBySection, sectionHeading, sectionsFromIngredients } from '../lib/ingredientSections';
 import { ingredientAmountLabel, ingredientGrams, ingredientNutrition, ingredientsWithoutProduct } from '../lib/recipeIngredient';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
+import { hasPreviousScreen } from '../lib/backNavigation';
 import { announceDeletedRecipe } from '../lib/deletedRecipe';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { UndoSnackbar } from '../components/UndoSnackbar';
@@ -237,8 +238,7 @@ export function RecipeDetails() {
   };
 
   const leaveDetails = () => {
-    const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0;
-    if (historyIndex > 0) navigate(-1);
+    if (hasPreviousScreen()) navigate(-1);
     else navigate('/recipes');
   };
 

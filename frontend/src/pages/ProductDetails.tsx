@@ -33,7 +33,7 @@ import {
   type MeasureValues,
 } from '../lib/measures';
 import { t } from '../i18n';
-import { useCloseOnBack } from '../lib/backNavigation';
+import { hasPreviousScreen, useCloseOnBack } from '../lib/backNavigation';
 import { addSelectionAfterItem, readPlanSelection } from '../lib/planSelection';
 import { scaleMacros } from '../lib/macros';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
@@ -173,12 +173,18 @@ export function ProductDetails() {
     }
   };
 
+  const leaveDetails = () => {
+    if (hasPreviousScreen()) navigate(-1);
+    else if (selectDate && selectType) navigate(`/add-food?${new URLSearchParams({ selectDate, selectType, tab: 'own' })}`);
+    else navigate('/');
+  };
+
   const handleDeleteProduct = async () => {
     if (!product) return;
     try {
       await api.products.delete(product.id);
       forgetProduct(product.id);
-      navigate('/?refresh=true');
+      leaveDetails();
     } catch (e: any) {
       alert(t('product.deleteFailed', { message: e.message }));
     }
