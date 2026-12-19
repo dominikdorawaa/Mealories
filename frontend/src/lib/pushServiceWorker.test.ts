@@ -51,7 +51,7 @@ describe('push service worker', () => {
       await dispatch('push', push);
 
       expect(showNotification).toHaveBeenCalledWith('Recipe ready',
-        expect.objectContaining({ body: 'Omelette', tag: 'job-1', data: { importId: 'job-1' } }));
+        expect.objectContaining({ body: 'Omelette', tag: 'recipe-import', data: { importId: 'job-1' } }));
     }
   });
 

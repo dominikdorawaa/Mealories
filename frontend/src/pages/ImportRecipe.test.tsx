@@ -13,13 +13,14 @@ const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   get: vi.fn(),
   dismiss: vi.fn(),
+  groupPhotos: vi.fn(),
   resizeRecipePhoto: vi.fn(),
   hasSession: vi.fn(() => true),
 }));
 
 vi.mock('../lib/apiClient', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),
-  api: { recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss } },
+  api: { recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss, groupPhotos: mocks.groupPhotos } },
   hasSession: mocks.hasSession,
 }));
 
@@ -43,8 +44,9 @@ const READY: RecipeImportJob = { ...QUEUED, status: 'READY', recipes: [{ index: 
 
 function FormScreen() {
   const location = useLocation();
-  const state = location.state as { importedRecipe?: ImportedRecipe; importJob?: { id: string; index: number } } | null;
-  return <p>form with {state?.importedRecipe?.name} from {state?.importJob?.id} #{state?.importJob?.index}</p>;
+  const state = location.state as { importedRecipe?: ImportedRecipe; importJob?: { id: string; index: number }; importReview?: { position: number; total: number } } | null;
+  const review = state?.importReview && state.importReview.total > 1 ? ` (${state.importReview.position}/${state.importReview.total})` : '';
+  return <p>{`form with ${state?.importedRecipe?.name} from ${state?.importJob?.id} #${state?.importJob?.index}${review}`}</p>;
 }
 
 function renderImport(state?: unknown) {
@@ -135,45 +137,6 @@ describe('ImportRecipe', () => {
     expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
     expect(mocks.resizeRecipePhoto).toHaveBeenCalledWith(file, 2000, 0.85);
     expect(mocks.start).toHaveBeenCalledWith({ photos: [expect.any(Blob)] });
-  });
-
-  it('imports several photos from the gallery together', async () => {
-    renderImport();
-    const files = ['page-1.png', 'page-2.png'].map(name => new File(['photo'], name, { type: 'image/png' }));
-
-    const gallery = screen.getByTestId('recipe-import-gallery') as HTMLInputElement;
-    expect(gallery.multiple).toBe(true);
-
-    fireEvent.change(gallery, { target: { files } });
-
-    expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
-    expect(mocks.resizeRecipePhoto).toHaveBeenCalledTimes(2);
-    expect(mocks.start).toHaveBeenCalledWith({ photos: [expect.any(Blob), expect.any(Blob)] });
-  });
-
-  it('resizes the photos one at a time', async () => {
-    let finishFirst: (photo: Blob) => void = () => undefined;
-    mocks.resizeRecipePhoto.mockReturnValueOnce(new Promise<Blob>(resolve => { finishFirst = resolve; }));
-    renderImport();
-    const files = ['page-1.png', 'page-2.png'].map(name => new File(['photo'], name, { type: 'image/png' }));
-
-    fireEvent.change(screen.getByTestId('recipe-import-gallery'), { target: { files } });
-
-    await waitFor(() => expect(mocks.resizeRecipePhoto).toHaveBeenCalledTimes(1));
-    await act(async () => { finishFirst(new Blob(['small'], { type: 'image/jpeg' })); });
-    expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
-    expect(mocks.resizeRecipePhoto).toHaveBeenCalledTimes(2);
-  });
-
-  it('refuses more photos than one import can read', async () => {
-    renderImport();
-    await screen.findByText('Zostały 3 importy na dziś');
-    const files = Array.from({ length: 6 }, (_, index) => new File(['photo'], `page-${index}.png`, { type: 'image/png' }));
-
-    fireEvent.change(screen.getByTestId('recipe-import-gallery'), { target: { files } });
-
-    expect(await screen.findByText('Możesz wybrać maksymalnie 5 zdjęć naraz.')).toBeTruthy();
-    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it('imports from the camera too', async () => {
@@ -366,16 +329,13 @@ describe('ImportRecipe', () => {
     expect(mocks.start).not.toHaveBeenCalled();
   });
 
-  it('lets the user choose when several recipes were found', async () => {
+  it('opens the first of several found recipes and counts them', async () => {
     mocks.get.mockResolvedValue({ ...READY, recipes: [{ index: 0, recipe: OMELETTE }, { index: 1, recipe: PANCAKES }] });
     renderImport();
 
     pickPhoto();
 
-    expect(await screen.findByText('Znaleźliśmy 2 przepisy. Wybierz jeden.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Naleśniki/ }));
-
-    expect(await screen.findByText('form with Naleśniki from job-1 #1')).toBeTruthy();
+    expect(await screen.findByText('form with Omlet from job-1 #0 (1/2)')).toBeTruthy();
   });
 
   it('shows why a background import failed and clears it from the list', async () => {
@@ -459,6 +419,147 @@ describe('ImportRecipe', () => {
     fireEvent.click(screen.getByRole('button', { name: t('recipe.close') }));
 
     await waitFor(() => expect(screen.getByText('recipes screen')).toBeTruthy());
+  });
+});
+
+describe('ImportRecipe with several recipes at once', () => {
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => 'blob:photo');
+    URL.revokeObjectURL = vi.fn();
+    mocks.groupPhotos.mockResolvedValue({ groups: [{ name: 'Sernik', photos: [0, 2] }, { name: null, photos: [1] }] });
+  });
+
+  function photoFiles(count: number) {
+    return Array.from({ length: count }, (_, index) => new File(['photo'], `page-${index}.png`, { type: 'image/png' }));
+  }
+
+  function pickPhotos(count: number) {
+    const files = photoFiles(count);
+    fireEvent.change(screen.getByTestId('recipe-import-gallery'), { target: { files } });
+    return files;
+  }
+
+  it('sorts photos into recipes and imports each recipe separately', async () => {
+    mocks.start.mockResolvedValueOnce(QUEUED).mockResolvedValueOnce({ ...QUEUED, id: 'job-2' });
+    renderImport();
+    const [first, second, third] = pickPhotos(3);
+
+    expect(await screen.findByRole('checkbox', { name: 'Sernik' })).toBeTruthy();
+    expect(mocks.resizeRecipePhoto).toHaveBeenCalledWith(first, 1000, 0.7);
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(screen.getByText('2 zdjęcia')).toBeTruthy();
+    expect(screen.getByText('Zużyjesz 2 z 3 importów')).toBeTruthy();
+    mocks.resizeRecipePhoto.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Importuj 2 przepisy' }));
+
+    expect(await screen.findByText('recipes screen')).toBeTruthy();
+    expect(mocks.resizeRecipePhoto.mock.calls.map(call => call[0])).toEqual([first, third, second]);
+    expect(mocks.start.mock.calls.map(([source]) => source.photos.length)).toEqual([2, 1]);
+  });
+
+  it('imports only the selected recipes and never more than the limit allows', async () => {
+    mocks.quota.mockResolvedValue({ ...QUOTA, remaining: 1 });
+    renderImport();
+    await screen.findByText('Został 1 import na dziś');
+    pickPhotos(3);
+
+    const cheesecake = await screen.findByRole('checkbox', { name: 'Sernik' }) as HTMLInputElement;
+    const other = screen.getByRole('checkbox', { name: 'Przepis 2' }) as HTMLInputElement;
+    expect([cheesecake.checked, other.checked, other.disabled]).toEqual([true, false, true]);
+    fireEvent.click(cheesecake);
+    expect((screen.getByRole('button', { name: t('recipeImport.selectNone') }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(other);
+    fireEvent.click(screen.getByRole('button', { name: 'Importuj 1 przepis' }));
+
+    expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
+    expect(mocks.start).toHaveBeenCalledTimes(1);
+    expect(mocks.start.mock.calls[0][0].photos).toHaveLength(1);
+  });
+
+  it('lets the user correct how the photos are sorted', async () => {
+    renderImport();
+    pickPhotos(3);
+    fireEvent.click(await screen.findByRole('button', { name: 'Popraw zdjęcia: Sernik' }));
+
+    fireEvent.change(screen.getByLabelText('Zdjęcie 1'), { target: { value: 'new' } });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText('Zdjęcie 1'), { target: { value: 'remove' } });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Popraw zdjęcia: Przepis 1' }));
+    const select = screen.getByLabelText('Zdjęcie 1') as HTMLSelectElement;
+    const target = Array.from(select.options).find(option => option.text === 'Przepis 2');
+    fireEvent.change(select, { target: { value: target?.value } });
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByText('2 zdjęcia')).toBeTruthy();
+  });
+
+  it('does not import a recipe with more than five photos', async () => {
+    mocks.groupPhotos.mockResolvedValue({ groups: [{ name: 'Sernik', photos: [0, 1, 2, 3, 4, 5] }] });
+    renderImport();
+    pickPhotos(6);
+
+    expect((await screen.findByRole('checkbox', { name: 'Sernik' }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText('Jeden przepis może mieć do 5 zdjęć. Usuń albo przenieś nadmiar.')).toBeTruthy();
+  });
+
+  it('keeps every photo as its own recipe when sorting fails', async () => {
+    mocks.groupPhotos.mockRejectedValue(new Error('offline'));
+    renderImport();
+    pickPhotos(2);
+
+    expect(await screen.findByRole('checkbox', { name: 'Przepis 1' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Przepis 2' })).toBeTruthy();
+  });
+
+  it('refuses more than ten photos at once', async () => {
+    renderImport();
+    pickPhotos(11);
+
+    expect(await screen.findByText('Możesz wybrać maksymalnie 10 zdjęć naraz.')).toBeTruthy();
+    expect(mocks.groupPhotos).not.toHaveBeenCalled();
+  });
+
+  it('collects links, files and photos before importing', async () => {
+    renderImport();
+    enterText('https://kwestiasmaku.com/omlet\nhttps://youtu.be/abc\nhttps://kwestiasmaku.com/omlet\nhttps://www.instagram.com/p/abc/');
+    expect(screen.getByText('3 linki')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.add') }));
+
+    expect(await screen.findByRole('checkbox', { name: /kwestiasmaku.com/ })).toBeTruthy();
+    expect((screen.getByRole('checkbox', { name: /instagram.com/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(t('recipeImport.kind.instagram'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.addMore') }));
+    const pdf = new File(['%PDF'], 'zeszyt.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByTestId('recipe-import-pdf'), { target: { files: [pdf] } });
+
+    expect(await screen.findByRole('checkbox', { name: 'zeszyt.pdf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Importuj 3 przepisy' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń: zeszyt.pdf' }));
+    expect(screen.queryByRole('checkbox', { name: 'zeszyt.pdf' })).toBeNull();
+  });
+
+  it('can go back to the selection without adding anything', async () => {
+    renderImport();
+    pickPhotos(3);
+    fireEvent.click(await screen.findByRole('button', { name: t('recipeImport.addMore') }));
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.backToSelection') }));
+
+    expect(screen.getByRole('checkbox', { name: 'Sernik' })).toBeTruthy();
+  });
+
+  it('keeps the recipes that could not be sent with the reason', async () => {
+    mocks.start.mockResolvedValueOnce(QUEUED).mockRejectedValueOnce(new ApiError('Serwer jest teraz zajęty.', 503));
+    renderImport();
+    pickPhotos(3);
+    fireEvent.click(await screen.findByRole('button', { name: 'Importuj 2 przepisy' }));
+
+    expect(await screen.findByText('Serwer jest teraz zajęty.')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Sernik' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Importuj 1 przepis' }));
+
+    expect(await screen.findByText('form with Omlet from job-1 #0')).toBeTruthy();
+    expect(mocks.start).toHaveBeenCalledTimes(3);
   });
 });
 

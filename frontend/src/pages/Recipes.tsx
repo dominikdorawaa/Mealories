@@ -8,6 +8,7 @@ import { RecipeFiltersSheet } from '../components/RecipeFiltersSheet';
 import { UndoSnackbar } from '../components/UndoSnackbar';
 import { ImportReviewBar } from '../components/ImportReviewBar';
 import { ImportSheet } from '../components/ImportSheet';
+import { startImportReview } from '../lib/importReview';
 import { useRecipeImportJobs } from '../lib/recipeImportJobs';
 import { isImportJobRecipe, type RecipeImportJob } from '../lib/recipeImport';
 import { OutsidePressLayer } from '../components/OutsidePressLayer';
@@ -319,8 +320,7 @@ export function Recipes() {
   };
 
   const openImportedRecipe = (job: RecipeImportJob, index: number) => {
-    const item = job.recipes.find(recipe => recipe.index === index);
-    if (item) navigate('/add-recipe', { state: { importedRecipe: item.recipe, importJob: { id: job.id, index } } });
+    navigate('/add-recipe', { state: startImportReview(jobs, job.id, index) });
   };
 
   const dismissFailedImport = (job: RecipeImportJob) => {
@@ -344,8 +344,8 @@ export function Recipes() {
     api.recipeImports.dismiss(job.id).catch(refreshImports);
   };
 
-  const showStartedImport = (started: RecipeImportJob) => {
-    setJobs(current => [started, ...current.filter(other => other.id !== started.id)]);
+  const showStartedImports = (started: RecipeImportJob[]) => {
+    setJobs(current => [...started, ...current.filter(other => started.every(job => job.id !== other.id))]);
     setImportOpen(false);
     window.scrollTo({ top: 0 });
   };
@@ -614,7 +614,7 @@ export function Recipes() {
       />
 
       {snackbar && <UndoSnackbar message={snackbar.message} onUndo={snackbar.onUndo} onClose={closeSnackbar} />}
-      {importOpen && <ImportSheet onClose={() => setImportOpen(false)} onStarted={showStartedImport} />}
+      {importOpen && <ImportSheet onClose={() => setImportOpen(false)} onStarted={showStartedImports} />}
 
       {dismissedImport && !snackbar && (
         <UndoSnackbar message={t('recipeForm.importDismissed')} onUndo={restoreDismissedImport} onClose={closeDismissedImport} />

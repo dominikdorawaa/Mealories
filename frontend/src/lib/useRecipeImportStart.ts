@@ -27,10 +27,10 @@ function useNow(active: boolean): number {
   return now;
 }
 
-async function resizedPhotos(files: Blob[]): Promise<Blob[]> {
+export async function resizedPhotos(files: Blob[], maxSize: number, quality: number): Promise<Blob[]> {
   const photos: Blob[] = [];
   for (const file of files) {
-    photos.push(await resizeRecipePhoto(file, IMPORT_PHOTO_MAX_SIZE, IMPORT_PHOTO_QUALITY));
+    photos.push(await resizeRecipePhoto(file, maxSize, quality));
   }
   return photos;
 }
@@ -45,11 +45,22 @@ function contentProblem(content: ImportContent): string | null {
 
 async function importSource(content: ImportContent): Promise<ImportSource> {
   switch (content.kind) {
-    case 'photos': return { photos: await resizedPhotos(content.photos) };
+    case 'photos': return { photos: await resizedPhotos(content.photos, IMPORT_PHOTO_MAX_SIZE, IMPORT_PHOTO_QUALITY) };
     case 'pdf': return { pdf: content.pdf };
     case 'link': return { url: content.url };
     case 'text': return { text: content.text };
   }
+}
+
+export async function submitImport(content: ImportContent): Promise<RecipeImportJob> {
+  const source = await importSource(content).catch(() => {
+    throw new Error(t('recipeImport.photoUnreadable'));
+  });
+  const job = await api.recipeImports.start(source).catch((failure: unknown) => {
+    throw new Error(failure instanceof ApiError ? failure.message : t('recipeImport.failed'));
+  });
+  notifyRecipeImportsChanged();
+  return job;
 }
 
 type StartedHandler = (job: RecipeImportJob) => void;
@@ -81,21 +92,13 @@ export function useRecipeImportStart(initialError: string | null = null) {
   };
 
   const send = async (content: ImportContent, onStarted: StartedHandler): Promise<boolean> => {
-    let source: ImportSource;
     try {
-      source = await importSource(content);
-    } catch {
-      if (mounted.current) setError(t('recipeImport.photoUnreadable'));
-      return false;
-    }
-    try {
-      const job = await api.recipeImports.start(source);
-      notifyRecipeImportsChanged();
+      const job = await submitImport(content);
       if (mounted.current) onStarted(job);
       return true;
     } catch (failure) {
       if (!mounted.current) return false;
-      setError(failure instanceof ApiError ? failure.message : t('recipeImport.failed'));
+      setError((failure as Error).message);
       refreshQuota();
       return false;
     }

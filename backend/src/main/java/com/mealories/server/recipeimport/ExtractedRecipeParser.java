@@ -43,7 +43,7 @@ final class ExtractedRecipeParser {
             "litrów", new Measure(1000, "ml"),
             "liter", new Measure(1000, "ml"),
             "liters", new Measure(1000, "ml"));
-    static final int MAX_RECIPES = 5;
+    static final int MAX_RECIPES = 15;
     static final int MAX_INGREDIENTS = 50;
     static final int MAX_ALTERNATIVES = 2;
     static final int MAX_STEPS = 30;

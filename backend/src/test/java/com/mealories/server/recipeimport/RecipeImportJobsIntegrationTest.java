@@ -46,6 +46,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -152,9 +153,9 @@ class RecipeImportJobsIntegrationTest {
                 .andExpect(jsonPath("$.imports[0].recipes[0].recipe.oven_mode").value("FAN"))
                 .andExpect(jsonPath("$.imports[0].recipes[0].recipe.ingredients[0].section").value("Omlet"))
                 .andExpect(jsonPath("$.imports[0].recipes[1].recipe.name").value("Naleśniki"))
-                .andExpect(jsonPath("$.quota.remaining").value(4));
+                .andExpect(jsonPath("$.quota.remaining").value(13));
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
-                .containsExactly(ImportAttemptStatus.SUCCEEDED);
+                .containsExactlyInAnyOrder(ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.EXTRA_RECIPE);
     }
 
     @Test
@@ -312,21 +313,21 @@ class RecipeImportJobsIntegrationTest {
     }
 
     @Test
-    void allowsAtMostThreeImportsInProgressOrWaitingForReview() throws Exception {
+    void allowsAtMostFifteenImportsInProgressOrWaitingForReview() throws Exception {
         User user = saveUser();
         when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
-        UUID first = start(user, "1");
-        start(user, "2");
-        start(user, "3");
+        List<RecipeImport> waiting = IntStream.range(0, 15)
+                .mapToObj(index -> ready(user, Instant.now(), ImportItemState.PENDING, null))
+                .toList();
 
-        mockMvc.perform(submit(user, "4"))
+        mockMvc.perform(submit(user, "16"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(
-                        "Masz już 3 importy w toku lub do sprawdzenia. Najpierw sprawdź albo odrzuć poprzednie."));
+                        "Masz już 15 importów w toku lub do sprawdzenia. Najpierw sprawdź albo odrzuć poprzednie."));
 
-        awaitFinished(user, first);
-        mockMvc.perform(authorized(delete(JOBS + "/" + first + "/recipes/0"), user)).andExpect(status().isNoContent());
-        mockMvc.perform(submit(user, "4")).andExpect(status().isAccepted());
+        mockMvc.perform(authorized(delete(JOBS + "/" + waiting.getFirst().getId() + "/recipes/0"), user))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(submit(user, "16")).andExpect(status().isAccepted());
     }
 
     @Test
@@ -641,7 +642,7 @@ class RecipeImportJobsIntegrationTest {
                 .andExpect(jsonPath("$.imports[0].source_label").value("blocked.example.com"))
                 .andExpect(jsonPath("$.imports[0].error")
                         .value("Ta strona nie pozwala pobrać przepisu. Zrób zrzut ekranu albo wklej tekst."))
-                .andExpect(jsonPath("$.quota.remaining").value(5));
+                .andExpect(jsonPath("$.quota.remaining").value(15));
         verify(reader, never()).read(any(), any());
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactly(ImportAttemptStatus.SOURCE_FAILED);
@@ -663,7 +664,7 @@ class RecipeImportJobsIntegrationTest {
                 .andExpect(jsonPath("$.imports[0].status").value("FAILED"))
                 .andExpect(jsonPath("$.imports[0].error").value(
                         "Ten film nie ma przepisu w opisie. Zrób screenshot i udostępnij go do Mealories."))
-                .andExpect(jsonPath("$.quota.remaining").value(5));
+                .andExpect(jsonPath("$.quota.remaining").value(15));
     }
 
     @Test
@@ -725,7 +726,7 @@ class RecipeImportJobsIntegrationTest {
         mockMvc.perform(authorized(get(JOBS), user))
                 .andExpect(jsonPath("$.imports[0].status").value("FAILED"))
                 .andExpect(jsonPath("$.imports[0].error").value("Nie udało się odczytać pliku PDF."))
-                .andExpect(jsonPath("$.quota.remaining").value(5));
+                .andExpect(jsonPath("$.quota.remaining").value(15));
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactly(ImportAttemptStatus.SOURCE_FAILED);
         verify(reader, never()).read(any(), any());

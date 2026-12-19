@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react';
-import { t } from '../i18n';
+import { pluralForm, t, type MessageKey } from '../i18n';
 import { IMPORT_TEXT_MAX_LENGTH } from '../lib/recipeImport';
-import { normalizedLink, sourceHost } from '../lib/recipeSource';
+import { isOnPlatform, linkList, needsScreenshot, normalizedLink, sourceHost } from '../lib/recipeSource';
 import { textContent, type ImportContent, type TextContent } from '../lib/sharedRecipe';
 import { SheetSubmit } from './FormSheet';
 
@@ -12,8 +12,9 @@ interface ImportSourcesProps {
   text: string;
   disabled: boolean;
   busy?: boolean;
+  collecting?: boolean;
   onTextChange: (text: string) => void;
-  onImport: (content: ImportContent) => void;
+  onImport: (contents: ImportContent[]) => void;
 }
 
 function linkWithText(text: string): { link: TextContent; whole: TextContent; preferred: TextContent['kind'] } | null {
@@ -24,16 +25,12 @@ function linkWithText(text: string): { link: TextContent; whole: TextContent; pr
   return { link, whole: { kind: 'text', text: whole }, preferred: RECIPE_SIGNS.test(rest) ? 'text' : 'link' };
 }
 
-function isOn(host: string, platform: string): boolean {
-  return host === platform || host.endsWith(`.${platform}`);
-}
-
 function describeContent(content: TextContent): { icon: string; label: string; needsScreenshot?: boolean } {
   if (content.kind === 'text') return { icon: 'notes', label: t('recipeImport.kind.text') };
   const host = sourceHost(content.url) ?? '';
-  if (isOn(host, 'instagram.com')) return { icon: 'info', label: t('recipeImport.kind.instagram'), needsScreenshot: true };
-  if (isOn(host, 'tiktok.com')) return { icon: 'smart_display', label: t('recipeImport.kind.tiktok') };
-  if (isOn(host, 'youtube.com') || host === 'youtu.be') return { icon: 'smart_display', label: t('recipeImport.kind.youtube') };
+  if (needsScreenshot(content.url)) return { icon: 'info', label: t('recipeImport.kind.instagram'), needsScreenshot: true };
+  if (isOnPlatform(host, 'tiktok.com')) return { icon: 'smart_display', label: t('recipeImport.kind.tiktok') };
+  if (isOnPlatform(host, 'youtube.com') || host === 'youtu.be') return { icon: 'smart_display', label: t('recipeImport.kind.youtube') };
   return { icon: 'link', label: host };
 }
 
@@ -43,16 +40,22 @@ function pickedFiles(event: ChangeEvent<HTMLInputElement>): File[] {
   return files;
 }
 
-export function ImportSources({ layout, text, disabled, busy = false, onTextChange, onImport }: ImportSourcesProps) {
+export function ImportSources({ layout, text, disabled, busy = false, collecting = false, onTextChange, onImport }: ImportSourcesProps) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const pdfInput = useRef<HTMLInputElement>(null);
   const page = layout === 'page';
   const [chosenKind, setChosenKind] = useState<TextContent['kind'] | null>(null);
-  const mixed = linkWithText(text);
+  const links = linkList(text);
+  const several = links.length > 1;
+  const mixed = several ? null : linkWithText(text);
   const kind = chosenKind ?? mixed?.preferred;
   const content = mixed ? (kind === 'text' ? mixed.whole : mixed.link) : textContent(text);
-  const recognized = content && describeContent(content);
+  const recognized = several
+    ? { icon: 'link', label: t(`recipeImport.linkCount.${pluralForm(links.length)}` as MessageKey, { count: links.length }), needsScreenshot: false }
+    : content && describeContent(content);
+
+  const submitLabel = several || collecting ? 'recipeImport.add' : 'recipeImport.submit';
 
   const changeText = (value: string) => {
     setChosenKind(null);
@@ -61,24 +64,25 @@ export function ImportSources({ layout, text, disabled, busy = false, onTextChan
 
   const handlePhotos = (event: ChangeEvent<HTMLInputElement>) => {
     const photos = pickedFiles(event);
-    if (photos.length > 0) onImport({ kind: 'photos', photos });
+    if (photos.length > 0) onImport([{ kind: 'photos', photos }]);
   };
 
   const handlePdf = (event: ChangeEvent<HTMLInputElement>) => {
-    const [pdf] = pickedFiles(event);
-    if (pdf) onImport({ kind: 'pdf', pdf });
+    const pdfs = pickedFiles(event);
+    if (pdfs.length > 0) onImport(pdfs.map(pdf => ({ kind: 'pdf', pdf })));
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const photos = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
     if (disabled || photos.length === 0 || event.clipboardData.getData('text/plain')) return;
     event.preventDefault();
-    onImport({ kind: 'photos', photos });
+    onImport([{ kind: 'photos', photos }]);
   };
 
   const submit = () => {
     if (recognized?.needsScreenshot) galleryInput.current?.click();
-    else if (content) onImport(content);
+    else if (several) onImport(links.map(url => ({ kind: 'link', url })));
+    else if (content) onImport([content]);
   };
 
   const tileClass = `${page ? 'h-[104px]' : 'h-[76px]'} rounded-[22px] bg-surface-container flex flex-col items-center justify-center gap-1 text-sm font-semibold text-on-surface active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100`;
@@ -146,7 +150,7 @@ export function ImportSources({ layout, text, disabled, busy = false, onTextChan
       {recognized && (
         <div className={page ? 'mt-auto pt-2' : ''}>
           <SheetSubmit
-            label={t(recognized.needsScreenshot ? 'recipeImport.pickScreenshot' : 'recipeImport.submit')}
+            label={t(recognized.needsScreenshot ? 'recipeImport.pickScreenshot' : submitLabel)}
             busy={busy}
             disabled={disabled}
             onClick={submit}
@@ -156,7 +160,7 @@ export function ImportSources({ layout, text, disabled, busy = false, onTextChan
 
       <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="recipe-import-camera" onChange={handlePhotos} />
       <input ref={galleryInput} type="file" accept="image/*" multiple className="hidden" data-testid="recipe-import-gallery" onChange={handlePhotos} />
-      <input ref={pdfInput} type="file" accept="application/pdf,.pdf" className="hidden" data-testid="recipe-import-pdf" onChange={handlePdf} />
+      <input ref={pdfInput} type="file" accept="application/pdf,.pdf" multiple className="hidden" data-testid="recipe-import-pdf" onChange={handlePdf} />
     </div>
   );
 }

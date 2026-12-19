@@ -147,21 +147,26 @@ public class RecipeImportService {
         if (trimmed.length() > MAX_TEXT_LENGTH) {
             throw new ApiException(HttpStatus.BAD_REQUEST, TEXT_TOO_LONG);
         }
-        List<MultipartFile> images = files == null ? List.of()
-                : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
+        List<ImportSource.Image> images = files == null ? List.of() : files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .map(RecipeImportService::image)
+                .toList();
         if (images.isEmpty() && trimmed.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, SOURCE_MISSING);
         }
-        checkPhotos(images);
-        return new ImportSource(trimmed, images.stream().map(RecipeImportService::image).toList());
+        return new ImportSource(trimmed, images);
     }
 
     static void checkPhotos(List<MultipartFile> images) {
+        checkPhotos(images, MAX_IMAGES, TOO_MANY_IMAGES);
+    }
+
+    static void checkPhotos(List<MultipartFile> images, int maxImages, String tooManyImages) {
         if (images == null) {
             return;
         }
-        if (images.stream().filter(image -> !image.isEmpty()).count() > MAX_IMAGES) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, TOO_MANY_IMAGES);
+        if (images.stream().filter(image -> !image.isEmpty()).count() > maxImages) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, tooManyImages);
         }
         if (images.stream().anyMatch(image -> image.getSize() > MAX_IMAGE_BYTES)) {
             throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, IMAGE_TOO_LARGE);

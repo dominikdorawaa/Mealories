@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   uploadImage: vi.fn(),
   saveImportedRecipe: vi.fn(),
   dismissImportedRecipe: vi.fn(),
+  restoreImportedRecipe: vi.fn(),
+  listImports: vi.fn(),
   resizeRecipePhoto: vi.fn(),
   appData: { mealHistory: [] as unknown[], recipes: [] as unknown[], loading: false },
 }));
@@ -30,7 +32,7 @@ vi.mock('../lib/apiClient', async importOriginal => ({
     recipes: { getById: mocks.getRecipe, create: mocks.createRecipe, update: mocks.updateRecipe, uploadImage: mocks.uploadImage, saved: async () => [] },
     products: { search: mocks.searchProducts, create: mocks.createProduct, saved: async () => [], own: async () => [] },
     measureKinds: { list: () => Promise.resolve(MEASURE_KINDS) },
-    recipeImports: { saveRecipe: mocks.saveImportedRecipe, dismissRecipe: mocks.dismissImportedRecipe },
+    recipeImports: { saveRecipe: mocks.saveImportedRecipe, dismissRecipe: mocks.dismissImportedRecipe, restoreRecipe: mocks.restoreImportedRecipe, list: mocks.listImports },
   },
 }));
 
@@ -109,6 +111,7 @@ beforeEach(() => {
     size: 20,
     has_next: false,
   }));
+  mocks.listImports.mockResolvedValue({ imports: [], quota: null });
   mocks.createRecipe.mockResolvedValue({ id: 'r1' });
   mocks.updateRecipe.mockResolvedValue({ id: 'r1' });
   mocks.upsertRecipe.mockReturnValue(undefined);
@@ -1238,6 +1241,56 @@ describe('AddRecipe imported recipe', () => {
 
     expect(await screen.findByText('recipes screen')).toBeTruthy();
     expect(mocks.dismissImportedRecipe).toHaveBeenCalledWith('job-1', 0);
+  });
+
+  describe('with more imported recipes waiting', () => {
+    const waiting = (...names: string[]) => ({
+      imports: [
+        { id: 'job-0', status: 'READING', recipes: [], error: null, created_at: '' },
+        ...names.map((name, index) => ({ id: `job-${index + 2}`, status: 'READY', recipes: [{ index: 0, recipe: { ...imported, name } }], error: null, created_at: '' })),
+      ],
+      quota: null,
+    });
+    const first = { importedRecipe: imported, importJob: { id: 'job-1', index: 0 }, importReview: { position: 1, total: 3 } };
+
+    it('opens the next recipe after saving and counts them', async () => {
+      mocks.saveImportedRecipe.mockResolvedValue({ id: 'r9' });
+      mocks.listImports.mockResolvedValue(waiting('Naleśniki', 'Zupa'));
+      renderImported(first);
+      expect(screen.getByText('1 z 3')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: t('recipeForm.removeIngredient', { name: 'Pasta gochujang' }) }));
+      fireEvent.click(await screen.findByRole('button', { name: t('recipeForm.removeIngredientConfirm') }));
+      fireEvent.click(screen.getByRole('button', { name: t('recipeForm.saveRecipe') }));
+
+      expect(await screen.findByDisplayValue('Naleśniki')).toBeTruthy();
+      expect(screen.getByText('2 z 3')).toBeTruthy();
+    });
+
+    it('opens the next recipe after dismissing and lets the user undo it', async () => {
+      mocks.dismissImportedRecipe.mockResolvedValue(undefined);
+      mocks.restoreImportedRecipe.mockResolvedValue(undefined);
+      mocks.listImports.mockResolvedValue(waiting('Naleśniki'));
+      renderImported(first);
+
+      fireEvent.click(screen.getByRole('button', { name: t('recipeForm.dismissImport') }));
+
+      expect(await screen.findByDisplayValue('Naleśniki')).toBeTruthy();
+      expect(screen.getByText('2 z 2')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
+      await waitFor(() => expect(mocks.restoreImportedRecipe).toHaveBeenCalledWith('job-1', 0));
+      await waitFor(() => expect(screen.queryByText(t('recipeForm.importDismissed'))).toBeNull());
+    });
+
+    it('goes back when the waiting recipes cannot be loaded', async () => {
+      mocks.dismissImportedRecipe.mockResolvedValue(undefined);
+      mocks.listImports.mockRejectedValue(new Error('offline'));
+      renderImported(first);
+
+      fireEvent.click(screen.getByRole('button', { name: t('recipeForm.dismissImport') }));
+
+      expect(await screen.findByText('recipes screen')).toBeTruthy();
+    });
   });
 
   it('keeps the form open when dismissing fails', async () => {

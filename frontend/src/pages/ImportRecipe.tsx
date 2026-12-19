@@ -1,14 +1,15 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, hasSession } from '../lib/apiClient';
-import { pluralForm, t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import { IMPORT_MAX_PHOTOS, isImportRunning, type RecipeImportJob } from '../lib/recipeImport';
 import { useRecipeImportJob } from '../lib/recipeImportJobs';
-import { useRecipeImportStart } from '../lib/useRecipeImportStart';
+import { startImportReview } from '../lib/importReview';
+import { useRecipeImporter } from '../lib/useRecipeImporter';
 import { ImportNotifications } from '../components/ImportNotifications';
 import { ImportProgress } from '../components/ImportProgress';
 import { ImportQuotaLabel, ImportQuotaNotice } from '../components/ImportQuotaStatus';
-import { ImportSources } from '../components/ImportSources';
+import { ImportEntry } from '../components/ImportEntry';
 import {
   claimShare,
   discardShare,
@@ -43,7 +44,6 @@ interface PendingShare {
 export default function ImportRecipe() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [text, setText] = useState('');
   const requestedId = resumedImportId(location.state);
   const [openedId, setOpenedId] = useState(requestedId);
   const [jobId, setJobId] = useState<string | null>(requestedId);
@@ -59,15 +59,14 @@ export default function ImportRecipe() {
     return () => { mounted.current = false; };
   }, []);
 
-  const openRecipe = (finished: RecipeImportJob, index: number) => {
-    const item = finished.recipes.find(recipe => recipe.index === index);
-    if (!item) return;
-    navigate('/add-recipe', { replace: true, state: { importedRecipe: item.recipe, importJob: { id: finished.id, index } } });
+  const openRecipe = (finished: RecipeImportJob) => {
+    navigate('/add-recipe', { replace: true, state: startImportReview([finished], finished.id, finished.recipes[0].index) });
   };
 
-  const { quota, now, blocked, starting, error, setError, refreshQuota, start } = useRecipeImportStart(
+  const importer = useRecipeImporter(
     (location.state as { shareFailed?: unknown } | null)?.shareFailed === true ? t('recipeImport.shareFailed') : null,
   );
+  const { quota, now, blocked, starting, error, setError, refreshQuota, start } = importer;
 
   const { job, setJob } = useRecipeImportJob(jobId, finished => {
     setShare(current => (current?.status === 'sent' ? null : current));
@@ -75,22 +74,27 @@ export default function ImportRecipe() {
       setError(finished.error ?? t('recipeImport.failed'));
       setJobId(null);
       api.recipeImports.dismiss(finished.id).catch(() => undefined);
-    } else if (finished.recipes.length === 1) {
-      openRecipe(finished, finished.recipes[0].index);
-    } else if (finished.recipes.length === 0) {
+    } else if (finished.recipes.length > 0) {
+      openRecipe(finished);
+    } else {
       navigate('/recipes', { replace: true });
     }
     refreshQuota();
   });
+  const showStarted = ([first, ...others]: RecipeImportJob[]) => {
+    if (others.length > 0) {
+      navigate('/recipes', { replace: true });
+      return;
+    }
+    setJob(first);
+    setJobId(first.id);
+  };
+
   const running = job !== null && isImportRunning(job);
-  const found = job?.status === 'READY' ? job.recipes : [];
 
   const importContent = (content: ImportContent): Promise<boolean> => {
     setJobId(null);
-    return start(content, started => {
-      setJob(started);
-      setJobId(started.id);
-    });
+    return start(content, started => showStarted([started]));
   };
 
   const sendShare = async ({ id, content }: { id: string; content: ImportContent }) => {
@@ -124,7 +128,6 @@ export default function ImportRecipe() {
   };
 
   const importing = starting || running || share?.status === 'sending';
-  const choosing = job !== null && found.length > 1;
 
   return (
     <div className="bg-surface font-body text-on-surface min-h-dvh flex flex-col">
@@ -170,28 +173,7 @@ export default function ImportRecipe() {
           </>
         )}
 
-        {choosing && (
-          <section className="flex flex-col gap-2" aria-labelledby="import-found-title">
-            <h2 id="import-found-title" className="text-sm font-bold text-on-surface px-1">
-              {t(`recipeImport.found.${pluralForm(found.length)}` as MessageKey, { count: found.length })}
-            </h2>
-            {found.map(({ index, recipe }) => (
-              <button
-                key={index}
-                type="button"
-                onClick={() => openRecipe(job, index)}
-                className="w-full min-h-[56px] rounded-2xl bg-surface-container-low px-4 flex items-center gap-3 text-left active:scale-[0.98] transition-transform"
-              >
-                <span className="flex-1 min-w-0 text-[15px] font-semibold text-on-surface truncate">{recipe.name}</span>
-                <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">chevron_right</span>
-              </button>
-            ))}
-          </section>
-        )}
-
-        {!importing && !choosing && (
-          <ImportSources layout="page" text={text} disabled={blocked} onTextChange={setText} onImport={importContent} />
-        )}
+        {!importing && <ImportEntry layout="page" importer={importer} onStarted={showStarted} />}
       </main>
     </div>
   );

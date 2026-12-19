@@ -32,12 +32,14 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -47,7 +49,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -141,12 +142,6 @@ class RecipeImportIntegrationTest {
         throw new AssertionError("Import " + id + " did not finish");
     }
 
-    private void dismiss(User user, ResultActions job) throws Exception {
-        String id = JSON.readTree(job.andReturn().getResponse().getContentAsString()).path("id").asString();
-        mockMvc.perform(delete(JOBS + "/" + id + "/recipes/0").header(HttpHeaders.AUTHORIZATION, bearer(user)))
-                .andExpect(status().isNoContent());
-    }
-
     private ResultActions quota(User user) throws Exception {
         return mockMvc.perform(get("/api/recipe-imports/quota").header(HttpHeaders.AUTHORIZATION, bearer(user)));
     }
@@ -195,8 +190,8 @@ class RecipeImportIntegrationTest {
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].unit").value("tbsp"))
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product").value(nullValue()));
         quota(user)
-                .andExpect(jsonPath("$.remaining").value(4))
-                .andExpect(jsonPath("$.limit").value(5));
+                .andExpect(jsonPath("$.remaining").value(14))
+                .andExpect(jsonPath("$.limit").value(15));
 
         ArgumentCaptor<ImportSource> source = ArgumentCaptor.forClass(ImportSource.class);
         verify(reader).read(source.capture(), eq(Locale.forLanguageTag("pl")));
@@ -233,7 +228,8 @@ class RecipeImportIntegrationTest {
 
         verify(chat, times(1)).complete(anyString(), any(), any());
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
-                .containsExactlyInAnyOrder(ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.EXTRA_REQUEST);
+                .containsExactlyInAnyOrder(ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.EXTRA_REQUEST,
+                        ImportAttemptStatus.EXTRA_RECIPE);
     }
 
     @Test
@@ -324,7 +320,7 @@ class RecipeImportIntegrationTest {
 
         mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, bearer(user)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("Możesz dodać maksymalnie 5 zdjęć naraz."));
+                .andExpect(jsonPath("$.error").value("Jeden przepis może mieć maksymalnie 5 zdjęć."));
         verify(reader, never()).read(any(), any());
     }
 
@@ -383,18 +379,21 @@ class RecipeImportIntegrationTest {
 
         quota(user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.remaining").value(5))
+                .andExpect(jsonPath("$.remaining").value(15))
                 .andExpect(jsonPath("$.available").value(true))
                 .andExpect(jsonPath("$.resets_at").isString());
     }
 
     @Test
-    void blocksImportsAfterDailyLimit() throws Exception {
+    void countsEveryFoundRecipeTowardsTheDailyLimit() throws Exception {
         User user = saveUser();
-        when(reader.read(any(), any())).thenReturn(List.of(omelette(0)));
-        for (int i = 0; i < 5; i++) {
-            dismiss(user, finished(user, importText(user, "Omlet")));
-        }
+        when(reader.read(any(), any())).thenReturn(List.of(omelette(0), omelette(0)))
+                .thenReturn(Collections.nCopies(14, omelette(0)));
+
+        finished(user, importText(user, "Dwa omlety"));
+        quota(user).andExpect(jsonPath("$.remaining").value(13));
+        finished(user, importText(user, "Książka")).andExpect(jsonPath("$.recipes", hasSize(14)));
+        quota(user).andExpect(jsonPath("$.remaining").value(0));
 
         mockMvc.perform(importText(user, "Omlet"))
                 .andExpect(status().isTooManyRequests())
@@ -411,7 +410,7 @@ class RecipeImportIntegrationTest {
                 .andExpect(jsonPath("$.status").value("FAILED"))
                 .andExpect(jsonPath("$.error").value("Import jest chwilowo przeciążony. Spróbuj za chwilę."));
         quota(user)
-                .andExpect(jsonPath("$.remaining").value(5));
+                .andExpect(jsonPath("$.remaining").value(15));
     }
 
     @Test
@@ -451,7 +450,7 @@ class RecipeImportIntegrationTest {
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactly(ImportAttemptStatus.FAILED);
         quota(user)
-                .andExpect(jsonPath("$.remaining").value(5));
+                .andExpect(jsonPath("$.remaining").value(15));
     }
 
     @Test

@@ -8,7 +8,10 @@ import { newStepDraft, type RecipeStepDraft } from './recipeSteps';
 
 export const IMPORT_PHOTO_MAX_SIZE = 2000;
 export const IMPORT_PHOTO_QUALITY = 0.85;
+export const IMPORT_PREVIEW_MAX_SIZE = 1000;
+export const IMPORT_PREVIEW_QUALITY = 0.7;
 export const IMPORT_MAX_PHOTOS = 5;
+export const IMPORT_MAX_PICKED_PHOTOS = 10;
 export const IMPORT_TEXT_MAX_LENGTH = 20_000;
 export const IMPORT_PDF_MAX_BYTES = 10 * 1024 * 1024;
 
@@ -53,6 +56,10 @@ export interface RecipeImportJob {
   error: string | null;
   created_at: string;
   source_label?: string | null;
+}
+
+export interface RecipePhotoGroups {
+  groups: { name?: string | null; photos: number[] }[];
 }
 
 export interface RecipeImportJobs {
