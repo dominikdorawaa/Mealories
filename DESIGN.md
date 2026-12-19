@@ -192,7 +192,7 @@ Głębię buduje jasność tła, nie cienie: kolejne poziomy `surface-container-
 
 **Logowanie i rejestracja** (`src/pages/Login.tsx`, `src/components/auth/`). Jeden ekran z adresami `/login` i `/sign-up`, przełączany pastylkami „Zaloguj się / Załóż konto” (e-mail zostaje po przełączeniu). U góry wordmark z M z logo, pośrodku wolnego miejsca hasło w czterech stałych liniach („Wiesz, / co zjesz, / zanim / zgłodniejesz.”), dwie ostatnie w `headline-accent`. Formularz na dole w zasięgu kciuka: biała pastylka „Kontynuuj z Google” (większa od reszty), separator „albo e-mailem”, pola z etykietą w środku pola, zielona obwódka przy edycji, `error` przy błędzie. Rejestracja pyta tylko o e-mail i hasło, bez imienia, a „Co najmniej 8 znaków” pojawia się dopiero po wejściu w pole hasła. Pod przyciskiem rejestracji informacyjna linijka z linkiem do polityki prywatności, bez checkboxa. Kod z maila to sześć kwadratów 60 px z jednym ukrytym polem `one-time-code`, z odliczaniem do ponownego wysłania. Bez przełącznika języka: przy pierwszym uruchomieniu język wynika z języka telefonu. Ekran ładowania i powrotu z Google to pulsujący znak M z jednym zdaniem (`AppLoading`).
 
-**Dolny pasek nawigacji.** Pływająca, zaokrąglona pastylka z rozmytym tłem. Nie jest częścią redesignu planu.
+**Dolny pasek nawigacji.** Pływająca, zaokrąglona pastylka z pełnym, nieprzezroczystym tłem. Nie jest częścią redesignu planu.
 
 ## Do's and Don'ts
 
