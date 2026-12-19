@@ -111,7 +111,7 @@ export function ImportSelection({ prominent = false, importer, onStarted }: Impo
             />
             <DraftPreview content={content} />
             <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-semibold leading-snug text-on-surface line-clamp-2 wrap-anywhere">{name}</span>
+              <span className="text-[15px] font-semibold leading-snug text-on-surface line-clamp-2 wrap-anywhere">{name}</span>
               <span className="block text-[13px] text-on-surface-variant truncate">{contentDetail(content)}</span>
             </span>
           </label>

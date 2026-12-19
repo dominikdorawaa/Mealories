@@ -79,7 +79,7 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
     : `font-headline font-bold tracking-tight leading-tight ${page ? 'text-[22px]' : 'text-[19px]'}`;
 
   return (
-    <div className={`flex flex-col gap-2.5 ${page ? 'flex-1' : ''}`}>
+    <div className={`flex flex-col gap-2.5 ${page || prompt ? 'flex-1' : ''}`}>
       <div className={`rounded-[22px] bg-surface-container p-4 flex flex-col gap-2 focus-within:ring-2 focus-within:ring-primary/60 transition-shadow ${page ? 'min-h-[260px]' : ''}`}>
         <textarea
           value={text}
@@ -137,7 +137,7 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
       )}
 
       {recognized && (
-        <div className={page ? 'mt-auto pt-2' : ''}>
+        <div className={page || prompt ? 'mt-auto pt-2' : ''}>
           <SheetSubmit
             label={t(recognized.needsScreenshot ? 'recipeImport.pickScreenshot' : submitLabel)}
             busy={busy}

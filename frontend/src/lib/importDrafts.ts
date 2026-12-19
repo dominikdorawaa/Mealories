@@ -11,6 +11,8 @@ export interface ImportDraft {
   error?: string;
 }
 
+const NAME_MAX_LENGTH = 80;
+
 export const NEW_RECIPE = 'new';
 export const REMOVE_PHOTO = 'remove';
 
@@ -19,7 +21,7 @@ function contentName(content: ImportContent): string | null {
     case 'photos': return null;
     case 'pdf': return content.pdf.name;
     case 'link': return sourceHost(content.url);
-    case 'text': return content.text.split('\n', 1)[0];
+    case 'text': return content.text.split('\n', 1)[0].slice(0, NAME_MAX_LENGTH).trim();
   }
 }
 

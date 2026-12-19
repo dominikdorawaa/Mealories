@@ -108,6 +108,17 @@ describe('OnboardingImport', () => {
     await waitFor(() => expect(mocks.start).toHaveBeenCalledWith({ text: 'Omlet\n3 jajka\n\nZupa\n1 marchew' }));
   });
 
+  it('shortens the name of a long text pasted as one line', async () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: /W notatkach w telefonie/ }));
+    fireEvent.change(screen.getByLabelText('Wklej tekst z notatek'), { target: { value: 'Wymieszaj mąkę z mlekiem. '.repeat(90) } });
+    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.add') }));
+
+    const name = (await screen.findByRole('checkbox')).getAttribute('aria-label') ?? '';
+    expect(name.startsWith('Wymieszaj mąkę z mlekiem.')).toBe(true);
+    expect(name.length).toBeLessThanOrEqual(80);
+  });
+
   it('tells the user not to wait and lets them enter the app first', async () => {
     renderScreen();
     importLinks();
