@@ -70,7 +70,9 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
   };
 
   const tileClass = `${page ? 'h-[104px]' : 'h-[76px]'} rounded-[22px] bg-surface-container flex flex-col items-center justify-center gap-1 text-sm font-semibold text-on-surface active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100`;
-  const fieldSize = page ? 'min-h-[120px] max-h-[45dvh]' : 'min-h-[76px] max-h-[30dvh]';
+  const fieldSize = textOnly
+    ? 'min-h-[min(50dvh,max(7rem,calc(100dvh-17rem)))] max-h-[max(7rem,calc(100dvh-20rem))]'
+    : page ? 'min-h-[120px] max-h-[45dvh]' : 'min-h-[76px] max-h-[30dvh]';
   const fieldText = text
     ? 'text-base leading-normal'
     : `font-headline font-bold tracking-tight leading-tight ${page ? 'text-[22px]' : 'text-[19px]'}`;
