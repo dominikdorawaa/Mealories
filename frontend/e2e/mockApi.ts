@@ -57,7 +57,14 @@ const PROFILE = {
   health_consent_at: '2026-12-01T00:00:00Z',
 };
 
-const QUOTA = { remaining: 5, limit: 5, resets_at: '2030-01-01T00:00:00Z', available: true };
+const QUOTA = { remaining: 15, limit: 15, resets_at: '2030-01-01T00:00:00Z', available: true };
+
+const PHOTO_GROUPS = {
+  groups: [
+    { name: 'Konstantynopolitańczykowianeczkowy sernik z kruszonką', photos: [0, 2] },
+    { name: null, photos: [1] },
+  ],
+};
 
 const ROUTES: [RegExp, unknown][] = [
   [/^\/api\/auth\/me$/, { user_id: 'u1', email: 'test@example.com', name: 'Test', role: 'USER' }],
@@ -81,8 +88,11 @@ export async function mockApi(page: Page) {
   const unmocked: string[] = [];
   await page.route(`${API_URL}/**`, route => {
     const request = route.request();
-    if (request.method() !== 'GET') return route.fulfill({ status: 204 });
     const path = new URL(request.url()).pathname;
+    if (path === '/api/recipe-imports/photo-groups') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PHOTO_GROUPS) });
+    }
+    if (request.method() !== 'GET') return route.fulfill({ status: 204 });
     const match = ROUTES.find(([pattern]) => pattern.test(path));
     if (!match) {
       unmocked.push(path);

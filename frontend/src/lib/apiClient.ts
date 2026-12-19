@@ -2,7 +2,7 @@ import type { MeasureKind } from './measures';
 import { getLanguage, t } from '../i18n';
 import type { ShoppingDepartments } from './shoppingCategories';
 import type { NewShoppingItem, ShoppingHistoryEntry } from './shoppingNames';
-import type { ImportQuota, RecipeImportJob, RecipeImportJobs } from './recipeImport';
+import type { ImportQuota, RecipeImportJob, RecipeImportJobs, RecipePhotoGroups } from './recipeImport';
 import type {
   ApiMeal,
   ApiMealInput,
@@ -305,6 +305,11 @@ export const api = {
       if (text) form.append('text', text);
       if (url) form.append('url', url);
       return request<RecipeImportJob>('POST', '/api/recipe-imports/jobs', form, true, false);
+    },
+    async groupPhotos(photos: Blob[]): Promise<RecipePhotoGroups> {
+      const form = new FormData();
+      photos.forEach((photo, index) => form.append('files', photo, `recipe-photo-${index + 1}.jpg`));
+      return request<RecipePhotoGroups>('POST', '/api/recipe-imports/photo-groups', form, true, false);
     },
     async list(): Promise<RecipeImportJobs> {
       return request<RecipeImportJobs>('GET', '/api/recipe-imports/jobs', undefined, true, false);

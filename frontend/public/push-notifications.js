@@ -11,7 +11,7 @@ async function showImportReady({ title, body, import_id: importId }) {
   if (!ALWAYS_NOTIFY && windows.some(client => client.visibilityState === 'visible')) return;
   await self.registration.showNotification(title, {
     body,
-    tag: importId,
+    tag: 'recipe-import',
     icon: '/pwa-192x192.png',
     data: { importId },
   });

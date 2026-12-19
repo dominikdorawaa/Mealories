@@ -46,7 +46,7 @@ public class RecipeImportJobs {
 
     static final Duration EXPIRY = Duration.ofDays(7);
     static final Duration UNDO_WINDOW = Duration.ofHours(1);
-    static final int MAX_PENDING = 3;
+    static final int MAX_PENDING = 15;
     static final List<RecipeImportStatus> PENDING = List.of(RecipeImportStatus.QUEUED, RecipeImportStatus.READING,
             RecipeImportStatus.MATCHING, RecipeImportStatus.READY);
     static final String TOO_MANY_PENDING = "recipe-import.too-many-pending";
@@ -322,6 +322,7 @@ public class RecipeImportJobs {
                         recipeImport.setItems(write(recipes.stream()
                                 .map(recipe -> new ImportItem(mapper.valueToTree(recipe), ImportItemState.PENDING))
                                 .toList()));
+                        quota.recordExtraRecipes(recipeImport.getUserId(), recipes.size() - 1);
                     }
                     finishAttempt(recipeImport, outcome);
                     return true;

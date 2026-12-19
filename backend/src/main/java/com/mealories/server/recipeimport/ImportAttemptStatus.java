@@ -7,5 +7,7 @@ public enum ImportAttemptStatus {
     PROVIDER_REJECTED,
     PROVIDER_LIMIT,
     EXTRA_REQUEST,
+    EXTRA_RECIPE,
+    PHOTO_GROUPING,
     SOURCE_FAILED
 }

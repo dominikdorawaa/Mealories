@@ -30,8 +30,9 @@ class RecipeImportQuotaTest {
     private final RecipeImportAttemptRepository repository = mock(RecipeImportAttemptRepository.class);
     private final RecipeImportQuota quota = new RecipeImportQuota(repository, 5, 10, 50, Clock.fixed(NOW, ZoneOffset.UTC));
 
-    private void userAttempts(ImportAttemptStatus status, Instant since, long count) {
-        when(repository.countByUserIdAndStatusAndCreatedAtGreaterThanEqual(USER, status, since)).thenReturn(count);
+    private void usedImports(long count) {
+        when(repository.countByUserIdAndStatusInAndCreatedAtGreaterThanEqual(USER, RecipeImportQuota.USED_IMPORTS, DAY_START))
+                .thenReturn(count);
     }
 
     private static ApiException rejection(Runnable call) {
@@ -50,8 +51,7 @@ class RecipeImportQuotaTest {
 
     @Test
     void countsSuccessfulAndUnfinishedImportsOfTheCurrentUtcDay() {
-        userAttempts(ImportAttemptStatus.SUCCEEDED, DAY_START, 2);
-        userAttempts(ImportAttemptStatus.PENDING, DAY_START, 1);
+        usedImports(3);
         when(repository.countByStatusInAndCreatedAtGreaterThanEqual(RecipeImportQuota.PROVIDER_REQUESTS, DAY_START)).thenReturn(10L);
 
         assertThat(quota.status(USER)).isEqualTo(new ImportQuotaStatus(2, 5, NEXT_DAY, true));
@@ -78,8 +78,7 @@ class RecipeImportQuotaTest {
 
     @Test
     void blocksUserWhenImportsInProgressFillTheLimit() {
-        userAttempts(ImportAttemptStatus.SUCCEEDED, DAY_START, 3);
-        userAttempts(ImportAttemptStatus.PENDING, DAY_START, 2);
+        usedImports(5);
 
         assertThat(rejection(() -> quota.start(USER)).getMessageKey()).isEqualTo(RecipeImportQuota.USER_LIMIT_REACHED);
         verify(repository, never()).save(any());
@@ -87,7 +86,7 @@ class RecipeImportQuotaTest {
 
     @Test
     void neverShowsNegativeRemainingImports() {
-        userAttempts(ImportAttemptStatus.SUCCEEDED, DAY_START, 7);
+        usedImports(7);
 
         assertThat(quota.status(USER).remaining()).isZero();
     }
@@ -160,13 +159,13 @@ class RecipeImportQuotaTest {
 
         early.status(USER);
 
-        verify(repository).countByUserIdAndStatusAndCreatedAtGreaterThanEqual(USER, ImportAttemptStatus.PENDING, NEXT_DAY);
+        verify(repository).countByUserIdAndStatusInAndCreatedAtGreaterThanEqual(USER, RecipeImportQuota.USED_IMPORTS, NEXT_DAY);
     }
 
     @Test
     void springConstructorUsesSystemClock() {
         RecipeImportQuota systemQuota = new RecipeImportQuota(repository, 5, 10, 50);
-        when(repository.countByUserIdAndStatusAndCreatedAtGreaterThanEqual(eq(USER), any(), any())).thenReturn(0L);
+        when(repository.countByUserIdAndStatusInAndCreatedAtGreaterThanEqual(eq(USER), any(), any())).thenReturn(0L);
 
         assertThat(systemQuota.status(USER).resetsAt()).isAfter(Instant.now());
     }

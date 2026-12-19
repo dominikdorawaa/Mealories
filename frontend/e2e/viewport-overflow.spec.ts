@@ -73,3 +73,19 @@ for (const { route, subject, widths, check } of CASES) {
     });
   }
 }
+
+for (const width of PHONE_WIDTHS) {
+  test(`choosing recipes to import fits at ${width}px`, async ({ page }) => {
+    await mockApi(page);
+    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+    await page.goto('/import-recipe');
+    const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+    await page.getByTestId('recipe-import-gallery').setInputFiles(
+      ['1.png', '2.png', '3.png'].map(name => ({ name, mimeType: 'image/png', buffer }))
+    );
+    await page.getByRole('button', { name: /^Popraw zdjęcia: Konst/ }).click();
+
+    await expect(page.getByRole('button', { name: 'Importuj 2 przepisy' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+}

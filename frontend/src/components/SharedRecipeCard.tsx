@@ -1,24 +1,12 @@
-import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import type { ImportContent } from '../lib/sharedRecipe';
-
-function Thumbnail({ photo }: { photo: Blob }) {
-  const image = useRef<HTMLImageElement>(null);
-
-  useEffect(() => {
-    const url = URL.createObjectURL(photo);
-    if (image.current) image.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
-
-  return <img ref={image} alt="" className="w-14 h-14 rounded-xl object-cover bg-surface-container" />;
-}
+import { PhotoThumbnail } from './PhotoThumbnail';
 
 function Preview({ content }: { content: ImportContent }) {
   if (content.kind === 'photos') {
     return (
       <div className="flex flex-wrap gap-2">
-        {content.photos.map((photo, index) => <Thumbnail key={index} photo={photo} />)}
+        {content.photos.map((photo, index) => <PhotoThumbnail key={index} photo={photo} className="w-14 h-14 rounded-xl" />)}
       </div>
     );
   }

@@ -37,6 +37,7 @@ import {
   type RecipeImage,
 } from '../lib/recipeImage';
 import { ConfirmSheet } from '../components/ConfirmSheet';
+import { UndoSnackbar } from '../components/UndoSnackbar';
 import { RecipeStepsEditor } from '../components/RecipeStepsEditor';
 import { RecipeIngredientsEditor } from '../components/RecipeIngredientsEditor';
 import {
@@ -64,9 +65,9 @@ import {
   estimatedProductPrefill,
   importedRecipeDraft,
   isImportedRecipe,
-  isImportJobRecipe,
   needsCreating,
 } from '../lib/recipeImport';
+import { useImportReview, useImportReviewKey } from '../lib/useImportReview';
 import { RecipeFormSkeleton } from '../components/LoadingSkeletons';
 
 interface AmountTarget {
@@ -115,6 +116,10 @@ function usesOven(draft: RecipeDraft): boolean {
 const EMPTY_DRAFT: RecipeDraft = { name: '', prepTime: '', ovenTemperature: '', ovenMinutes: '', ovenMode: null, appliance: null, portions: '', images: [], ingredients: [], instructions: [], sourceUrl: '' };
 
 export default function AddRecipe() {
+  return <RecipeForm key={useImportReviewKey()} />;
+}
+
+function RecipeForm() {
   const { id } = useParams();
   const isEditMode = !!id;
   const navigate = useNavigate();
@@ -125,10 +130,8 @@ export default function AddRecipe() {
     const importedRecipe = (location.state as { importedRecipe?: unknown } | null)?.importedRecipe;
     return !isEditMode && isImportedRecipe(importedRecipe) ? importedRecipeDraft(importedRecipe, number => t('recipeForm.sectionFallback', { number })) : null;
   });
-  const [importJob] = useState(() => {
-    const job = (location.state as { importJob?: unknown } | null)?.importJob;
-    return imported && isImportJobRecipe(job) ? job : null;
-  });
+  const { job, review, dismissed, openNext, closeDismissed, undoDismissed } = useImportReview();
+  const importJob = imported ? job : null;
   const [isDismissing, setIsDismissing] = useState(false);
   const initial = imported ?? EMPTY_DRAFT;
 
@@ -346,6 +349,10 @@ export default function AddRecipe() {
     else navigate(-1);
   };
 
+  const handleUndoDismissed = () => {
+    undoDismissed().catch(() => setSaveError(t('recipeImports.restoreFailed')));
+  };
+
   const sendRecipe = (payload: Record<string, unknown>): Promise<RecipeSummary> => {
     if (isEditMode && id) return api.recipes.update(id, payload);
     if (importJob) return api.recipeImports.saveRecipe(importJob.id, importJob.index, payload);
@@ -400,6 +407,7 @@ export default function AddRecipe() {
       };
 
       upsertRecipe(await sendRecipe(recipePayload));
+      if (importJob && await openNext()) return;
       navigate(-1);
     } catch (err) {
       setIngredients(current => current.map(ingredient => {
@@ -417,6 +425,7 @@ export default function AddRecipe() {
     setSaveError(null);
     try {
       await api.recipeImports.dismissRecipe(importJob.id, importJob.index);
+      if (await openNext(importJob)) return;
       navigate('/recipes', { replace: true, state: { dismissedImport: importJob } });
     } catch (err) {
       setSaveError(t('recipeForm.dismissImportFailed', { message: err instanceof Error ? err.message : '' }).trim());
@@ -480,7 +489,10 @@ export default function AddRecipe() {
       <main className="flex-1 w-full max-w-xl mx-auto px-4 pt-1 flex flex-col gap-4">
         {imported && (
           <div className="flex items-center gap-2 bg-surface-container-low rounded-2xl pl-4 pr-1.5 py-1.5">
-            <p role="status" className="flex-1 min-w-0 py-1.5 text-sm font-semibold text-on-surface">{t('recipeForm.importedHint')}</p>
+            <p role="status" className="flex-1 min-w-0 py-1.5 text-sm font-semibold text-on-surface">
+              {review.total > 1 && <span className="block tabular-nums text-primary">{t('recipeForm.importReview', { ...review })}</span>}
+              {t(review.position < review.total ? 'recipeForm.importedNextHint' : 'recipeForm.importedHint')}
+            </p>
             {importJob && (
               <button
                 type="button"
@@ -504,6 +516,10 @@ export default function AddRecipe() {
             {t('recipeForm.importQuestion')}
             <span className="font-bold text-primary">{t('recipeForm.importAction')}</span>
           </button>
+        )}
+
+        {dismissed && (
+          <UndoSnackbar message={t('recipeForm.importDismissed')} onUndo={handleUndoDismissed} onClose={closeDismissed} />
         )}
 
         {saveError && (

@@ -29,3 +29,16 @@ export function sourceHost(value: string): string | null {
   const url = isWebLink(value) ? parsed(value.trim()) : null;
   return url ? url.hostname.replace(/^www\./i, '') : null;
 }
+
+export function isOnPlatform(host: string, platform: string): boolean {
+  return host === platform || host.endsWith(`.${platform}`);
+}
+
+export function needsScreenshot(link: string): boolean {
+  return isOnPlatform(sourceHost(link) ?? '', 'instagram.com');
+}
+
+export function linkList(text: string): string[] {
+  const links = text.split(/\s+/).filter(Boolean).map(normalizedLink);
+  return links.every(link => link !== null) ? [...new Set(links)] : [];
+}

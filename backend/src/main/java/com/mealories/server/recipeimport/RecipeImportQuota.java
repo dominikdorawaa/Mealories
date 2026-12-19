@@ -14,6 +14,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 public class RecipeImportQuota {
@@ -21,10 +22,13 @@ public class RecipeImportQuota {
     static final String USER_LIMIT_REACHED = "recipe-import.user-limit-reached";
     static final String TOO_MANY_FAILURES = "recipe-import.too-many-failures";
     static final String UNAVAILABLE_TODAY = "recipe-import.unavailable-today";
+    static final int USER_DAILY_GROUPING_LIMIT = 20;
     static final Duration ATTEMPT_RETENTION = Duration.ofDays(30);
     static final List<ImportAttemptStatus> PROVIDER_REQUESTS =
             List.of(ImportAttemptStatus.PENDING, ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.FAILED,
-                    ImportAttemptStatus.EXTRA_REQUEST);
+                    ImportAttemptStatus.EXTRA_REQUEST, ImportAttemptStatus.PHOTO_GROUPING);
+    static final List<ImportAttemptStatus> USED_IMPORTS =
+            List.of(ImportAttemptStatus.PENDING, ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.EXTRA_RECIPE);
     static final List<ImportAttemptStatus> FAILURES =
             List.of(ImportAttemptStatus.FAILED, ImportAttemptStatus.SOURCE_FAILED);
 
@@ -36,9 +40,9 @@ public class RecipeImportQuota {
 
     @Autowired
     public RecipeImportQuota(RecipeImportAttemptRepository repository,
-                             @Value("${recipe-import.user-daily-limit:5}") int userDailyLimit,
+                             @Value("${recipe-import.user-daily-limit:15}") int userDailyLimit,
                              @Value("${recipe-import.user-daily-failure-limit:10}") int userDailyFailureLimit,
-                             @Value("${recipe-import.app-daily-limit:50}") int appDailyLimit) {
+                             @Value("${recipe-import.app-daily-limit:150}") int appDailyLimit) {
         this(repository, userDailyLimit, userDailyFailureLimit, appDailyLimit, Clock.systemUTC());
     }
 
@@ -84,6 +88,22 @@ public class RecipeImportQuota {
         return true;
     }
 
+    public synchronized boolean usePhotoGrouping(UUID userId) {
+        if (repository.countByUserIdAndStatusInAndCreatedAtGreaterThanEqual(userId,
+                List.of(ImportAttemptStatus.PHOTO_GROUPING), dayStart()) >= USER_DAILY_GROUPING_LIMIT) {
+            return false;
+        }
+        repository.save(new RecipeImportAttempt(userId, ImportAttemptStatus.PHOTO_GROUPING, clock.instant()));
+        return true;
+    }
+
+    public void recordExtraRecipes(UUID userId, int count) {
+        repository.saveAll(Stream.generate(() ->
+                        new RecipeImportAttempt(userId, ImportAttemptStatus.EXTRA_RECIPE, clock.instant()))
+                .limit(count)
+                .toList());
+    }
+
     public void recordProviderLimit(UUID userId) {
         repository.save(new RecipeImportAttempt(userId, ImportAttemptStatus.PROVIDER_LIMIT, clock.instant()));
     }
@@ -99,8 +119,7 @@ public class RecipeImportQuota {
     }
 
     private int remaining(UUID userId, Instant dayStart) {
-        long used = repository.countByUserIdAndStatusAndCreatedAtGreaterThanEqual(userId, ImportAttemptStatus.SUCCEEDED, dayStart)
-                + repository.countByUserIdAndStatusAndCreatedAtGreaterThanEqual(userId, ImportAttemptStatus.PENDING, dayStart);
+        long used = repository.countByUserIdAndStatusInAndCreatedAtGreaterThanEqual(userId, USED_IMPORTS, dayStart);
         return (int) Math.max(0, userDailyLimit - used);
     }
 
