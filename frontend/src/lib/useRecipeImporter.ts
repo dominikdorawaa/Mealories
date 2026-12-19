@@ -39,15 +39,10 @@ export function useRecipeImporter(initialError: string | null = null) {
     return () => { mounted.current = false; };
   }, []);
 
-  const add = async (contents: ImportContent[], onStarted: StartedHandler) => {
+  const collect = async (contents: ImportContent[]) => {
     setError(null);
     if (contents.some(content => content.kind === 'photos' && content.photos.length > IMPORT_MAX_PICKED_PHOTOS)) {
       setError(t('recipeImport.tooManyPhotos', { count: IMPORT_MAX_PICKED_PHOTOS }));
-      return;
-    }
-    const [only] = contents;
-    if (drafts.length === 0 && contents.length === 1 && !(only.kind === 'photos' && only.photos.length > 1)) {
-      await start(only, job => onStarted([job]));
       return;
     }
     setSorting(true);
@@ -56,6 +51,15 @@ export function useRecipeImporter(initialError: string | null = null) {
     if (contents.every(content => content.kind === 'link' || content.kind === 'text')) setText('');
     setSorting(false);
     setAdding(false);
+  };
+
+  const add = async (contents: ImportContent[], onStarted: StartedHandler) => {
+    const [only] = contents;
+    if (drafts.length === 0 && contents.length === 1 && !(only.kind === 'photos' && only.photos.length > 1)) {
+      await start(only, job => onStarted([job]));
+      return;
+    }
+    await collect(contents);
   };
 
   const send = async (onStarted: StartedHandler) => {
@@ -88,6 +92,7 @@ export function useRecipeImporter(initialError: string | null = null) {
     busy: starting || sorting || sending,
     selecting: drafts.length > 0 && !adding,
     add,
+    collect,
     send,
     addMore: () => setAdding(true),
     backToSelection: () => setAdding(false),

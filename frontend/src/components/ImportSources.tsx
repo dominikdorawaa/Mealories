@@ -1,8 +1,9 @@
-import { useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react';
+import { useState, type ClipboardEvent } from 'react';
 import { pluralForm, t, type MessageKey } from '../i18n';
 import { IMPORT_TEXT_MAX_LENGTH } from '../lib/recipeImport';
 import { isOnPlatform, linkList, needsScreenshot, normalizedLink, sourceHost } from '../lib/recipeSource';
 import { textContent, type ImportContent, type TextContent } from '../lib/sharedRecipe';
+import { useImportFilePicker } from '../lib/useImportFilePicker';
 import { SheetSubmit } from './FormSheet';
 
 const RECIPE_SIGNS = /\d|\n/;
@@ -13,6 +14,7 @@ interface ImportSourcesProps {
   disabled: boolean;
   busy?: boolean;
   collecting?: boolean;
+  textOnly?: boolean;
   onTextChange: (text: string) => void;
   onImport: (contents: ImportContent[]) => void;
 }
@@ -34,16 +36,8 @@ function describeContent(content: TextContent): { icon: string; label: string; n
   return { icon: 'link', label: host };
 }
 
-function pickedFiles(event: ChangeEvent<HTMLInputElement>): File[] {
-  const files = Array.from(event.target.files ?? []);
-  event.target.value = '';
-  return files;
-}
-
-export function ImportSources({ layout, text, disabled, busy = false, collecting = false, onTextChange, onImport }: ImportSourcesProps) {
-  const cameraInput = useRef<HTMLInputElement>(null);
-  const galleryInput = useRef<HTMLInputElement>(null);
-  const pdfInput = useRef<HTMLInputElement>(null);
+export function ImportSources({ layout, text, disabled, busy = false, collecting = false, textOnly = false, onTextChange, onImport }: ImportSourcesProps) {
+  const { openCamera, openGallery, openPdf, inputs } = useImportFilePicker(onImport);
   const page = layout === 'page';
   const [chosenKind, setChosenKind] = useState<TextContent['kind'] | null>(null);
   const links = linkList(text);
@@ -62,16 +56,6 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
     onTextChange(value);
   };
 
-  const handlePhotos = (event: ChangeEvent<HTMLInputElement>) => {
-    const photos = pickedFiles(event);
-    if (photos.length > 0) onImport([{ kind: 'photos', photos }]);
-  };
-
-  const handlePdf = (event: ChangeEvent<HTMLInputElement>) => {
-    const pdfs = pickedFiles(event);
-    if (pdfs.length > 0) onImport(pdfs.map(pdf => ({ kind: 'pdf', pdf })));
-  };
-
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const photos = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
     if (disabled || photos.length === 0 || event.clipboardData.getData('text/plain')) return;
@@ -80,7 +64,7 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
   };
 
   const submit = () => {
-    if (recognized?.needsScreenshot) galleryInput.current?.click();
+    if (recognized?.needsScreenshot) openGallery();
     else if (several) onImport(links.map(url => ({ kind: 'link', url })));
     else if (content) onImport([content]);
   };
@@ -129,23 +113,25 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
             {t(kind === 'text' ? 'recipeImport.useLink' : 'recipeImport.useText')}
           </button>
         )}
-        {page && !recognized && <p className="text-sm leading-relaxed text-on-surface-variant">{t('recipeImport.hint')}</p>}
+        {(page || textOnly) && !recognized && <p className="text-sm leading-relaxed text-on-surface-variant">{t(textOnly ? 'recipeImport.screenshotHint' : 'recipeImport.hint')}</p>}
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
-        <button type="button" disabled={disabled} onClick={() => cameraInput.current?.click()} className={tileClass}>
-          <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">photo_camera</span>
-          {t('recipeImport.camera')}
-        </button>
-        <button type="button" disabled={disabled} onClick={() => galleryInput.current?.click()} className={tileClass}>
-          <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">photo_library</span>
-          {t('recipeImport.gallery')}
-        </button>
-        <button type="button" disabled={disabled} onClick={() => pdfInput.current?.click()} className={tileClass}>
-          <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">picture_as_pdf</span>
-          {t('recipeImport.pdf')}
-        </button>
-      </div>
+      {!textOnly && (
+        <div className="grid grid-cols-3 gap-2">
+          <button type="button" disabled={disabled} onClick={openCamera} className={tileClass}>
+            <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">photo_camera</span>
+            {t('recipeImport.camera')}
+          </button>
+          <button type="button" disabled={disabled} onClick={openGallery} className={tileClass}>
+            <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">photo_library</span>
+            {t('recipeImport.gallery')}
+          </button>
+          <button type="button" disabled={disabled} onClick={openPdf} className={tileClass}>
+            <span aria-hidden="true" className="material-symbols-outlined text-primary text-[24px]">picture_as_pdf</span>
+            {t('recipeImport.pdf')}
+          </button>
+        </div>
+      )}
 
       {recognized && (
         <div className={page ? 'mt-auto pt-2' : ''}>
@@ -158,9 +144,7 @@ export function ImportSources({ layout, text, disabled, busy = false, collecting
         </div>
       )}
 
-      <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="hidden" data-testid="recipe-import-camera" onChange={handlePhotos} />
-      <input ref={galleryInput} type="file" accept="image/*" multiple className="hidden" data-testid="recipe-import-gallery" onChange={handlePhotos} />
-      <input ref={pdfInput} type="file" accept="application/pdf,.pdf" multiple className="hidden" data-testid="recipe-import-pdf" onChange={handlePdf} />
+      {inputs}
     </div>
   );
 }

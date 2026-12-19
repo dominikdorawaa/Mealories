@@ -3,16 +3,17 @@ import type { RecipeImportJob } from '../lib/recipeImport';
 import type { RecipeImporter } from '../lib/useRecipeImporter';
 import { ImportSpinner } from './ImportProgress';
 import { ImportSelection } from './ImportSelection';
+import { ImportSourceGuide } from './ImportSourceGuide';
 import { ImportSources } from './ImportSources';
 
 interface ImportEntryProps {
-  layout: 'page' | 'sheet';
+  layout: 'page' | 'sheet' | 'guide';
   importer: RecipeImporter;
   onStarted: (jobs: RecipeImportJob[]) => void;
 }
 
 export function ImportEntry({ layout, importer, onStarted }: ImportEntryProps) {
-  const { text, setText, drafts, blocked, busy, sorting, selecting, add, backToSelection } = importer;
+  const { text, setText, drafts, blocked, busy, sorting, selecting, add, collect, backToSelection } = importer;
   const collecting = drafts.length > 0;
 
   if (sorting) {
@@ -23,7 +24,7 @@ export function ImportEntry({ layout, importer, onStarted }: ImportEntryProps) {
       </p>
     );
   }
-  if (selecting) return <ImportSelection importer={importer} onStarted={onStarted} />;
+  if (selecting) return <ImportSelection prominent={layout === 'guide'} importer={importer} onStarted={onStarted} />;
   return (
     <>
       {collecting && (
@@ -32,7 +33,11 @@ export function ImportEntry({ layout, importer, onStarted }: ImportEntryProps) {
           {t('recipeImport.backToSelection')}
         </button>
       )}
-      <ImportSources layout={layout} text={text} collecting={collecting} disabled={blocked || busy} busy={busy} onTextChange={setText} onImport={contents => add(contents, onStarted)} />
+      {layout === 'guide' ? (
+        <ImportSourceGuide text={text} disabled={blocked || busy} busy={busy} onTextChange={setText} onImport={collect} />
+      ) : (
+        <ImportSources layout={layout} text={text} collecting={collecting} disabled={blocked || busy} busy={busy} onTextChange={setText} onImport={contents => add(contents, onStarted)} />
+      )}
     </>
   );
 }

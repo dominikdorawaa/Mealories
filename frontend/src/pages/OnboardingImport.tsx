@@ -1,20 +1,14 @@
 import { useNavigate } from 'react-router-dom';
-import { t, type MessageKey } from '../i18n';
+import { t } from '../i18n';
 import { ImportEntry } from '../components/ImportEntry';
-import { ImportQuotaLabel, ImportQuotaNotice } from '../components/ImportQuotaStatus';
+import { ImportQuotaNotice } from '../components/ImportQuotaStatus';
 import { ImportReviewBar } from '../components/ImportReviewBar';
 import { PrimaryButton } from '../components/settings/SettingsUi';
 import { api } from '../lib/apiClient';
 import { startImportReview } from '../lib/importReview';
-import type { RecipeImportJob } from '../lib/recipeImport';
+import { isImportRunning, type RecipeImportJob } from '../lib/recipeImport';
 import { useRecipeImportJobs } from '../lib/recipeImportJobs';
 import { useRecipeImporter } from '../lib/useRecipeImporter';
-
-const HOW_IT_WORKS: { icon: string; label: MessageKey }[] = [
-  { icon: 'add_photo_alternate', label: 'onboarding.import.add' },
-  { icon: 'receipt_long', label: 'onboarding.import.read' },
-  { icon: 'check_circle', label: 'onboarding.import.check' },
-];
 
 function QuietButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
   return (
@@ -24,18 +18,51 @@ function QuietButton({ label, disabled, onClick }: { label: string; disabled?: b
   );
 }
 
+interface StartedImportsProps {
+  jobs: RecipeImportJob[];
+  onDismiss: (job: RecipeImportJob) => void;
+}
+
+function StartedImports({ jobs, onDismiss }: StartedImportsProps) {
+  const navigate = useNavigate();
+  const running = jobs.some(isImportRunning);
+  const ready = jobs.find(job => job.status === 'READY');
+
+  const enterApp = () => navigate('/recipes', { replace: true });
+  const openRecipe = (job: RecipeImportJob, index: number) => {
+    enterApp();
+    navigate('/add-recipe', { state: startImportReview(jobs, job.id, index) });
+  };
+  const review = ready && (() => openRecipe(ready, ready.recipes[0].index));
+
+  return (
+    <>
+      <h1 className="px-1 font-headline font-extrabold tracking-tight text-[28px] leading-tight text-balance">
+        {t(running ? 'onboarding.import.runningTitle' : ready ? 'onboarding.import.readyTitle' : 'onboarding.import.failedTitle')}
+      </h1>
+      {running && <p className="mt-2 px-1 text-[15px] leading-relaxed text-on-surface-variant">{t('onboarding.import.runningText')}</p>}
+      <div className="mt-3">
+        <ImportReviewBar asList jobs={jobs} onOpenRecipe={openRecipe} onDismissFailed={onDismiss} onReplaceFailed={onDismiss} />
+      </div>
+      <div className="mt-auto pt-4 flex flex-col gap-1">
+        <div className="flex">
+          {running || !review
+            ? <PrimaryButton onClick={enterApp} icon="arrow_forward">{t('onboarding.import.openApp')}</PrimaryButton>
+            : <PrimaryButton onClick={review} icon="arrow_forward">{t('onboarding.import.review')}</PrimaryButton>}
+        </div>
+        {review && (running
+          ? <QuietButton label={t('onboarding.import.reviewReady')} onClick={review} />
+          : <QuietButton label={t('onboarding.import.later')} onClick={enterApp} />)}
+      </div>
+    </>
+  );
+}
+
 export function OnboardingImport() {
   const navigate = useNavigate();
   const importer = useRecipeImporter();
   const { jobs, setJobs, refresh } = useRecipeImportJobs();
-  const { quota, now, error, busy, selecting, sorting } = importer;
-  const reading = jobs.length > 0 && !selecting;
-  const ready = jobs.find(job => job.status === 'READY');
-
-  const openRecipe = (job: RecipeImportJob, index: number) => {
-    navigate('/recipes', { replace: true });
-    navigate('/add-recipe', { state: startImportReview(jobs, job.id, index) });
-  };
+  const { quota, now, error, busy, selecting } = importer;
 
   const dismissFailed = (job: RecipeImportJob) => {
     setJobs(current => current.filter(other => other.id !== job.id));
@@ -43,54 +70,18 @@ export function OnboardingImport() {
   };
 
   return (
-    <div className="bg-surface font-body text-on-surface min-h-dvh">
-      <main className="max-w-xl mx-auto min-h-dvh px-4 pt-safe pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col">
-        <h1 className="mt-8 px-1 font-headline font-extrabold tracking-tight text-[28px] leading-tight text-balance">
-          {t(reading ? 'onboarding.import.readingTitle' : 'onboarding.import.title')}
-        </h1>
-        <p className="mt-2.5 px-1 text-[15px] leading-relaxed text-on-surface-variant">
-          {t(reading ? 'onboarding.import.readingText' : 'onboarding.import.text')}
-        </p>
-
-        {reading ? (
-          <>
-            <ImportReviewBar asList jobs={jobs} onOpenRecipe={openRecipe} onDismissFailed={dismissFailed} onReplaceFailed={dismissFailed} />
-            <div className="mt-auto pt-4 flex flex-col gap-1">
-              {ready && (
-                <div className="flex">
-                  <PrimaryButton onClick={() => openRecipe(ready, ready.recipes[0].index)} icon="arrow_forward">{t('onboarding.import.review')}</PrimaryButton>
-                </div>
-              )}
-              <QuietButton label={t('onboarding.import.openApp')} onClick={() => navigate('/recipes', { replace: true })} />
-            </div>
-          </>
+    <div className="bg-surface font-body text-on-surface min-h-dvh pt-safe">
+      <main className="max-w-xl mx-auto min-h-[calc(100dvh-env(safe-area-inset-top))] px-4 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col">
+        {jobs.length > 0 && !selecting ? (
+          <StartedImports jobs={jobs} onDismiss={dismissFailed} />
         ) : (
           <>
-            {!selecting && !sorting && (
-              <ol className="my-5 grid grid-cols-3 gap-2">
-                {HOW_IT_WORKS.map(({ icon, label }) => (
-                  <li key={label} className="flex flex-col items-center gap-1.5 text-center text-[13px] leading-snug text-on-surface-variant">
-                    <span aria-hidden="true" className="material-symbols-outlined text-[26px] text-primary">{icon}</span>
-                    {t(label)}
-                  </li>
-                ))}
-              </ol>
-            )}
-            <div className={`flex flex-col gap-2.5 ${selecting || sorting ? 'mt-5 flex-1' : ''}`}>
-              {quota && <ImportQuotaNotice quota={quota} now={now} />}
-              {error && <p role="alert" className="text-sm font-semibold text-error bg-error/10 rounded-2xl px-4 py-3">{error}</p>}
-              <ImportEntry layout="sheet" importer={importer} onStarted={setJobs} />
+            <div className="flex-1 flex flex-col">
+              {quota && <div className="pb-3 empty:hidden"><ImportQuotaNotice quota={quota} now={now} /></div>}
+              {error && <p role="alert" className="mb-3 text-sm font-semibold text-error bg-error/10 rounded-2xl px-4 py-3">{error}</p>}
+              <ImportEntry layout="guide" importer={importer} onStarted={setJobs} />
             </div>
-            {!selecting && !sorting && (
-              <div className="mt-3 px-1 flex flex-col gap-2 text-[13.5px] leading-relaxed text-on-surface-variant">
-                <div className="flex items-start justify-between gap-3">
-                  <p>{t('onboarding.import.limit')}</p>
-                  {quota && <ImportQuotaLabel quota={quota} />}
-                </div>
-                <p>{t('recipeImport.hint')}</p>
-              </div>
-            )}
-            <div className={`flex flex-col ${selecting ? '' : 'mt-auto pt-4'}`}>
+            <div className="pt-2 flex flex-col">
               <QuietButton label={t('onboarding.import.skip')} disabled={busy} onClick={() => navigate('/', { replace: true })} />
             </div>
           </>

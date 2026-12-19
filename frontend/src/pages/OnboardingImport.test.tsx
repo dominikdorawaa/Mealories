@@ -34,11 +34,14 @@ function renderScreen() {
 }
 
 function importLinks() {
+  fireEvent.click(screen.getByRole('button', { name: /W internecie/ }));
   fireEvent.change(screen.getByLabelText(t('recipeImport.field')), { target: { value: 'https://a.pl/1 https://b.pl/2' } });
   fireEvent.click(screen.getByRole('button', { name: t('recipeImport.add') }));
 }
 
 beforeEach(() => {
+  URL.createObjectURL = vi.fn(() => 'blob:photo');
+  URL.revokeObjectURL = vi.fn();
   mocks.quota.mockResolvedValue({ remaining: 15, limit: 15, resets_at: '2099-01-01T00:00:00Z', available: true });
   mocks.list.mockResolvedValue({ imports: [], quota: null });
   mocks.dismiss.mockResolvedValue(undefined);
@@ -51,61 +54,102 @@ afterEach(() => {
 });
 
 describe('OnboardingImport', () => {
-  it('explains importing and can be skipped', async () => {
+  it('asks where the recipes are and can be skipped', () => {
     renderScreen();
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Masz już swoje przepisy?');
-    expect(await screen.findByText('Zostało 15 importów na dziś')).toBeTruthy();
-    expect(screen.getByText('Dodajesz zdjęcia lub linki')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Gdzie masz swoje przepisy?');
     fireEvent.click(screen.getByRole('button', { name: 'Pomiń' }));
 
     expect(screen.getByText('plan screen')).toBeTruthy();
     expect(mocks.start).not.toHaveBeenCalled();
   });
 
-  it('imports several recipes and opens the finished ones for review', async () => {
+  it.each([
+    [/W zeszycie lub książce/, 'recipe-import-camera'],
+    [/W galerii telefonu/, 'recipe-import-gallery'],
+    [/W pliku PDF/, 'recipe-import-pdf'],
+  ])('opens the right picker for %s', (name, input) => {
     renderScreen();
-    await screen.findByText('Zostało 15 importów na dziś');
+    const click = vi.spyOn(screen.getByTestId(input), 'click');
+
+    fireEvent.click(screen.getByRole('button', { name }));
+
+    expect(click).toHaveBeenCalledOnce();
+  });
+
+  it('collects one photo after another before importing', async () => {
+    renderScreen();
+    const takePhoto = () => fireEvent.change(screen.getByTestId('recipe-import-camera'), { target: { files: [new File(['photo'], 'page.png', { type: 'image/png' })] } });
+    takePhoto();
+    fireEvent.click(await screen.findByRole('button', { name: t('recipeImport.addMore') }));
+    takePhoto();
+
+    expect(await screen.findByRole('button', { name: 'Importuj 2 przepisy' })).toBeTruthy();
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
+  it('goes back from pasting links to the sources', () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: /W internecie/ }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Przepisy z internetu');
+    fireEvent.click(screen.getByRole('button', { name: t('settings.back') }));
+
+    expect(screen.getByRole('button', { name: /W internecie/ })).toBeTruthy();
+  });
+
+  it('tells the user not to wait and lets them enter the app first', async () => {
+    renderScreen();
     importLinks();
     const submit = await screen.findByRole('button', { name: 'Importuj 2 przepisy' });
     mocks.start.mockResolvedValueOnce(job('job-1', 'QUEUED')).mockResolvedValueOnce(job('job-2', 'QUEUED'));
-    mocks.list.mockResolvedValue({ imports: [ready('job-1', 'Omlet'), ready('job-2', 'Zupa')], quota: null });
+    mocks.list.mockResolvedValue({ imports: [job('job-1', 'READING'), job('job-2', 'QUEUED')], quota: null });
     fireEvent.click(submit);
 
-    expect(await screen.findByText('Czytamy Twoje przepisy')).toBeTruthy();
-    expect(await screen.findByText('Zupa')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sprawdź przepisy' }));
-
-    expect(await screen.findByText('form with Omlet of 2')).toBeTruthy();
-  });
-
-  it('lets the user enter the app while recipes are being read', async () => {
-    mocks.list.mockResolvedValue({ imports: [job('job-1', 'READING')], quota: null });
-    renderScreen();
-
-    expect(await screen.findByText(t('recipeImport.stage.READING'))).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Sprawdź przepisy' })).toBeNull();
+    expect(await screen.findByText('Nie musisz czekać')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Sprawdź/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Przejdź do aplikacji' }));
 
     expect(screen.getByText('recipes screen')).toBeTruthy();
   });
 
-  it('goes back to adding recipes when every import failed and was dismissed', async () => {
+  it('offers the finished recipes while others are still being read', async () => {
+    mocks.list.mockResolvedValue({ imports: [ready('job-1', 'Omlet'), job('job-2', 'READING')], quota: null });
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sprawdź gotowe' }));
+
+    expect(await screen.findByText('form with Omlet of 1')).toBeTruthy();
+  });
+
+  it('opens the review when everything is ready or leaves it for later', async () => {
+    mocks.list.mockResolvedValue({ imports: [ready('job-1', 'Omlet'), ready('job-2', 'Zupa')], quota: null });
+    renderScreen();
+    expect(await screen.findByText('Przepisy są gotowe')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Sprawdzę później' }));
+    expect(screen.getByText('recipes screen')).toBeTruthy();
+    cleanup();
+
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sprawdź przepisy' }));
+    expect(await screen.findByText('form with Omlet of 2')).toBeTruthy();
+  });
+
+  it('goes back to the sources when every import failed and was dismissed', async () => {
     mocks.list.mockResolvedValue({ imports: [job('job-1', 'FAILED', { error: 'Strona nie działa.' })], quota: null });
     renderScreen();
-    expect(await screen.findByText('Strona nie działa.')).toBeTruthy();
+    expect(await screen.findByText('Nie udało się odczytać przepisów')).toBeTruthy();
+    expect(screen.getByText('Strona nie działa.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: t('recipeImports.dismiss') }));
 
-    expect(await screen.findByText('Masz już swoje przepisy?')).toBeTruthy();
+    expect(await screen.findByText('Gdzie masz swoje przepisy?')).toBeTruthy();
     await waitFor(() => expect(mocks.dismiss).toHaveBeenCalledWith('job-1'));
   });
 
-  it('shows why an import could not start', async () => {
-    mocks.start.mockRejectedValue(new Error('offline'));
+  it('explains too many photos', async () => {
     renderScreen();
-    fireEvent.change(screen.getByLabelText(t('recipeImport.field')), { target: { value: 'https://a.pl/1' } });
-    fireEvent.click(screen.getByRole('button', { name: t('recipeImport.submit') }));
+    const files = Array.from({ length: 11 }, (_, index) => new File(['photo'], `${index}.png`, { type: 'image/png' }));
+    fireEvent.change(screen.getByTestId('recipe-import-gallery'), { target: { files } });
 
-    expect(await screen.findByText(t('recipeImport.failed'))).toBeTruthy();
+    expect(await screen.findByText('Możesz wybrać maksymalnie 10 zdjęć naraz.')).toBeTruthy();
   });
 });

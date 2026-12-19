@@ -73,8 +73,15 @@ function PhotoEditor({ id, photos, targets, disabled, onMove }: PhotoEditorProps
 
 const ROW_BUTTON = 'w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform disabled:opacity-50';
 
-export function ImportSelection({ importer, onStarted }: { importer: RecipeImporter; onStarted: (jobs: RecipeImportJob[]) => void }) {
+interface ImportSelectionProps {
+  prominent?: boolean;
+  importer: RecipeImporter;
+  onStarted: (jobs: RecipeImportJob[]) => void;
+}
+
+export function ImportSelection({ prominent = false, importer, onStarted }: ImportSelectionProps) {
   const { drafts, selected, limit, busy, blocked, toggle, remove, move, addMore, send } = importer;
+  const Heading = prominent ? 'h1' : 'h2';
   const [edited, setEdited] = useState<string | null>(null);
   const named = drafts.map((draft, index) => ({ ...draft, name: draft.name || t('recipeImport.unnamed', { number: index + 1 }) }));
   const photoDrafts = named.filter(draft => draft.content.kind === 'photos');
@@ -124,8 +131,8 @@ export function ImportSelection({ importer, onStarted }: { importer: RecipeImpor
   return (
     <section aria-labelledby="import-selection-title" className="flex-1 flex flex-col gap-2.5">
       <div className="px-1 pb-1">
-        <h2 id="import-selection-title" className="text-base font-bold text-on-surface">{t('recipeImport.selectionTitle')}</h2>
-        <p className="mt-0.5 text-sm leading-relaxed text-on-surface-variant">{t('recipeImport.selectionHint')}</p>
+        <Heading id="import-selection-title" className={prominent ? 'font-headline font-extrabold tracking-tight text-[28px] leading-tight text-balance' : 'text-base font-bold text-on-surface'}>{t('recipeImport.selectionTitle')}</Heading>
+        <p className={`text-sm leading-relaxed text-pretty text-on-surface-variant ${prominent ? 'mt-2' : 'mt-0.5'}`}>{t('recipeImport.selectionHint')}</p>
       </div>
       <ul className="flex flex-col gap-2">{named.map(renderDraft)}</ul>
       <button
