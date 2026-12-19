@@ -3,6 +3,7 @@ package com.mealories.server.recipeimport;
 import com.mealories.server.TestcontainersConfiguration;
 import com.mealories.server.auth.ClerkTokens;
 import com.mealories.server.off.OffLookupService;
+import com.mealories.server.product.MeasureKindRepository;
 import com.mealories.server.product.Product;
 import com.mealories.server.recipe.CookingAppliance;
 import com.mealories.server.recipe.OvenMode;
@@ -68,6 +69,9 @@ class RecipeImportIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private MeasureKindRepository measureKinds;
 
     @MockitoBean
     private RecipeReader reader;
@@ -222,6 +226,8 @@ class RecipeImportIntegrationTest {
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].search").value("xqzvxqzv"))
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product.id").value(nullValue()))
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product.kcal").value(210.0))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].product.measures[?(@.code=='tbsp')].base_amount")
+                        .value(18.0))
                 .andExpect(jsonPath("$.recipes[0].recipe.ingredients[1].amount").value(1.0))
                 .andExpect(jsonPath("$.recipes[1].recipe.ingredients[0].product.name").value("Jajko"))
                 .andExpect(jsonPath("$.recipes[1].recipe.ingredients[1].product").value(nullValue()));
@@ -230,6 +236,28 @@ class RecipeImportIntegrationTest {
         assertThat(attempts.findAll()).extracting(RecipeImportAttempt::getStatus)
                 .containsExactlyInAnyOrder(ImportAttemptStatus.SUCCEEDED, ImportAttemptStatus.EXTRA_REQUEST,
                         ImportAttemptStatus.EXTRA_RECIPE);
+    }
+
+    @Test
+    void keepsProductMeasuresAfterAnotherRecipeIsDismissed() throws Exception {
+        User user = saveUser();
+        when(reader.read(any(), any())).thenReturn(List.of(omelette(0), omelette(0)));
+        Product egg = new Product();
+        egg.setName("Jajko");
+        egg.setUnit("100g");
+        egg.addMeasure(measureKinds.findById("piece").orElseThrow(), 56);
+        ImportedIngredient eggs = new ImportedIngredient("Jajka", 3, "piece", egg, false, "Jajko", null);
+        doReturn(List.of(eggs, eggs, eggs, eggs)).when(matcher).match(any(), anyString(), any(), any());
+        ResultActions job = finished(user, importText(user, "Dwa omlety"));
+        String id = JSON.readTree(job.andReturn().getResponse().getContentAsString()).path("id").asString();
+
+        dismiss(user, job);
+
+        mockMvc.perform(get(JOBS + "/" + id).header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(jsonPath("$.recipes.length()").value(1))
+                .andExpect(jsonPath("$.recipes[0].index").value(1))
+                .andExpect(jsonPath("$.recipes[0].recipe.ingredients[0].product.measures[?(@.code=='piece')].base_amount")
+                        .value(56.0));
     }
 
     @Test
