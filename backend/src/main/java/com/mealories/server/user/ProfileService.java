@@ -17,6 +17,7 @@ public class ProfileService {
 
     static final String HEALTH_CONSENT_VERSION = "2026-12-09";
     static final String HEALTH_CONSENT_REQUIRED = "profile.health-consent-required";
+    static final String UNKNOWN_TIP = "profile.unknown-tip";
 
     private final UserProfileRepository profileRepository;
     private final UserRepository userRepository;
@@ -41,7 +42,7 @@ public class ProfileService {
         }
         if (updatedProfile.getGender() != null) existing.setGender(updatedProfile.getGender());
         if (updatedProfile.getAge() != null) existing.setAge(updatedProfile.getAge());
-        if (updatedProfile.getWeight() != null) existing.setWeight(updatedProfile.getWeight());
+        if (updatedProfile.getWeight() != null) existing.changeWeight(updatedProfile.getWeight(), Instant.now());
         if (updatedProfile.getHeight() != null) existing.setHeight(updatedProfile.getHeight());
         if (updatedProfile.getTargetWeight() != null) existing.setTargetWeight(updatedProfile.getTargetWeight());
         if (updatedProfile.getLifestyleActivity() != null) existing.setLifestyleActivity(updatedProfile.getLifestyleActivity());
@@ -78,6 +79,22 @@ public class ProfileService {
     public UserProfile withdrawHealthConsent(String email) {
         UserProfile profile = profileOf(requireUser(email));
         profile.withdrawHealthConsent();
+        return profileRepository.save(profile);
+    }
+
+    @Transactional
+    public UserProfile markTipSeen(String email, String tipId) {
+        FeatureTip tip = FeatureTip.withId(tipId)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, UNKNOWN_TIP));
+        UserProfile profile = profileOf(requireUser(email));
+        profile.markTipSeen(tip);
+        return profileRepository.save(profile);
+    }
+
+    @Transactional
+    public UserProfile forgetSeenTips(String email) {
+        UserProfile profile = profileOf(requireUser(email));
+        profile.forgetSeenTips();
         return profileRepository.save(profile);
     }
 

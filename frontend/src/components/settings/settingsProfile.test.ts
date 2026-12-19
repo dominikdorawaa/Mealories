@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { manualRange, toSettingsProfile, withCalculatedTargets } from './settingsProfile';
 import { activityLabel, formatLongDate, formatPace, formatShortDate, formatWeight } from './settingsFormat';
+import { isWeightOld } from './settingsProfile';
 
 describe('toSettingsProfile', () => {
   it('fills missing values with defaults', () => {
@@ -57,5 +58,18 @@ describe('settings formatting', () => {
     localStorage.setItem('mp_language', 'en');
     expect(formatLongDate(new Date(2027, 0, 6))).toBe('6 January 2027');
     localStorage.clear();
+  });
+});
+
+describe('isWeightOld', () => {
+  const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  it('is true two weeks after the last change', () => {
+    expect(isWeightOld(daysAgo(14))).toBe(true);
+    expect(isWeightOld(daysAgo(13))).toBe(false);
+  });
+
+  it('is false when the date is unknown', () => {
+    expect(isWeightOld(null)).toBe(false);
   });
 });

@@ -30,6 +30,8 @@ export function apiProfile(overrides: Partial<ApiProfile> = {}): ApiProfile {
     kitchen_fractions: true,
     health_consent_at: null,
     health_consent_version: null,
+    seen_tips: [],
+    weight_changed_at: null,
     ...overrides,
   };
 }

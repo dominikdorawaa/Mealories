@@ -9,7 +9,10 @@ import { UndoSnackbar } from '../components/UndoSnackbar';
 import { ImportReviewBar } from '../components/ImportReviewBar';
 import { ImportSuggestionCard } from '../components/ImportSuggestionCard';
 import { ImportSheet } from '../components/ImportSheet';
-import { hideImportSuggestion, importSuggestionHidden } from '../lib/importSuggestion';
+import { ShareRecipesTip } from '../components/ShareRecipesTip';
+import { IMPORT_SUGGESTION, tipTarget, useFeatureTips, type FeatureTipId } from '../lib/featureTips';
+import { useCanShareToApp } from '../lib/recipeShareTip';
+import { useRecipeToSave } from '../lib/useRecipeToSave';
 import { startImportReview } from '../lib/importReview';
 import { useRecipeImportJobs } from '../lib/recipeImportJobs';
 import { isImportJobRecipe, type RecipeImportJob } from '../lib/recipeImport';
@@ -87,9 +90,10 @@ function saveLabel(recipe: RecipeSummary, saved: boolean): string {
   return t(saved ? 'recipes.unsaveNamed' : 'recipes.saveNamed', { name: recipe.name });
 }
 
-function RecipeRow({ recipe, saved, detail, onOpen, onToggleSaved }: {
+function RecipeRow({ recipe, saved, tip, detail, onOpen, onToggleSaved }: {
   recipe: RecipeSummary;
   saved: boolean;
+  tip?: FeatureTipId;
   detail?: string;
   onOpen: () => void;
   onToggleSaved: (event: MouseEvent) => void;
@@ -124,15 +128,18 @@ function RecipeRow({ recipe, saved, detail, onOpen, onToggleSaved }: {
         aria-label={saveLabel(recipe, saved)}
         className="-mr-2.5 w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant/80 active:scale-90 transition-transform"
       >
-        <HeartIcon saved={saved} className="text-[22px]" />
+        <span {...tipTarget(tip)} className="w-8 h-8 rounded-full flex items-center justify-center">
+          <HeartIcon saved={saved} className="text-[22px]" />
+        </span>
       </button>
     </li>
   );
 }
 
-function RecipeTile({ recipe, saved, onOpen, onToggleSaved }: {
+function RecipeTile({ recipe, saved, tip, onOpen, onToggleSaved }: {
   recipe: RecipeSummary;
   saved: boolean;
+  tip?: FeatureTipId;
   onOpen: () => void;
   onToggleSaved: (event: MouseEvent) => void;
 }) {
@@ -161,7 +168,7 @@ function RecipeTile({ recipe, saved, onOpen, onToggleSaved }: {
         aria-label={saveLabel(recipe, saved)}
         className="absolute top-0 right-0 w-11 h-11 flex items-center justify-center active:scale-90 transition-transform"
       >
-        <span className="dark w-[26px] h-[26px] rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center text-white">
+        <span {...tipTarget(tip)} className="dark w-[26px] h-[26px] rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center text-white">
           <HeartIcon saved={saved} className="text-[15px]" />
         </span>
       </button>
@@ -303,12 +310,15 @@ export function Recipes() {
   const location = useLocation();
   const { jobs, setJobs, refresh: refreshImports } = useRecipeImportJobs();
   const [importOpen, setImportOpen] = useState(false);
-  const [suggestionHidden, setSuggestionHidden] = useState(importSuggestionHidden);
-  const suggestImport = !suggestionHidden && listReady && jobs.length === 0 && visible.length > 0 && !hasConstraints;
+  const tips = useFeatureTips();
+  const canShareToApp = useCanShareToApp(user?.userId);
+  const suggestImport = !tips?.isSeen(IMPORT_SUGGESTION) && listReady && jobs.length === 0 && visible.length > 0 && !hasConstraints;
   const [dismissedImport, setDismissedImport] = useState(() => {
     const dismissed = (location.state as { dismissedImport?: unknown } | null)?.dismissedImport;
     return isImportJobRecipe(dismissed) ? dismissed : null;
   });
+
+  const recipeToSave = useRecipeToSave(scope === 'all' && !suggestImport ? visible : [], recipe => !isSaved(recipe) && !isOwnItem(recipe, user));
 
   const closeDismissedImport = useCallback(() => {
     setDismissedImport(null);
@@ -349,15 +359,13 @@ export function Recipes() {
   };
 
   const closeSuggestion = () => {
-    hideImportSuggestion();
-    setSuggestionHidden(true);
+    tips?.close(IMPORT_SUGGESTION);
     setSnackbar({ message: t('importSuggestion.closed') });
   };
 
   const showStartedImports = (started: RecipeImportJob[]) => {
     setJobs(current => [...started, ...current.filter(other => started.every(job => job.id !== other.id))]);
     setImportOpen(false);
-    setSuggestionHidden(true);
     window.scrollTo({ top: 0 });
   };
 
@@ -365,10 +373,12 @@ export function Recipes() {
   const chipIdle = 'border-outline-variant/20 text-on-surface-variant';
   const chipOn = 'border-primary bg-primary/10 text-primary';
 
+  const heartTip = (recipe: RecipeSummary) => (recipe.id === recipeToSave ? 'recipes-save' : undefined);
+
   const renderRecipe = (recipe: RecipeSummary, detail?: string) => (view === 'grid' && !detail ? (
-    <RecipeTile key={recipe.id} recipe={recipe} saved={isSaved(recipe)} onOpen={() => openRecipe(recipe)} onToggleSaved={toggleSaved(recipe)} />
+    <RecipeTile key={recipe.id} recipe={recipe} saved={isSaved(recipe)} tip={heartTip(recipe)} onOpen={() => openRecipe(recipe)} onToggleSaved={toggleSaved(recipe)} />
   ) : (
-    <RecipeRow key={recipe.id} recipe={recipe} saved={isSaved(recipe)} detail={detail} onOpen={() => openRecipe(recipe)} onToggleSaved={toggleSaved(recipe)} />
+    <RecipeRow key={recipe.id} recipe={recipe} saved={isSaved(recipe)} tip={heartTip(recipe)} detail={detail} onOpen={() => openRecipe(recipe)} onToggleSaved={toggleSaved(recipe)} />
   ));
 
   return (
@@ -425,6 +435,7 @@ export function Recipes() {
           onReplaceFailed={replaceFailedImport}
         />
         {suggestImport && <ImportSuggestionCard onImport={() => setImportOpen(true)} onClose={closeSuggestion} />}
+        {canShareToApp && !suggestImport && <ShareRecipesTip />}
         <div role="radiogroup" aria-label={t('recipes.scope.label')} className="flex bg-surface-container-low rounded-full p-[3px] mt-2.5">
           {(['mine', 'all'] as RecipeScope[]).map(option => (
             <button

@@ -3,12 +3,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { RECIPES_VIEW_STORAGE_KEY, Recipes } from './Recipes';
 import { t } from '../i18n';
+import { closeTip, reopenTips } from '../lib/closedTips';
+import { FeatureTipsProvider } from '../lib/FeatureTipsProvider';
 
 const data = vi.hoisted(() => ({
   recipes: [] as unknown[],
   mealHistory: [] as unknown[],
   mealHistoryFailed: false,
-  user: null,
+  user: null as { userId: string } | null,
+  profile: { seen_tips: [] as string[] },
+  applyProfile: vi.fn(),
   loading: false,
   loadFailed: { recipes: false },
   refreshRecipes: vi.fn(),
@@ -16,6 +20,7 @@ const data = vi.hoisted(() => ({
 
 const api = vi.hoisted(() => ({
   auth: { getUser: vi.fn(() => ({ userId: 'user-1' })) },
+  profile: { markTipSeen: vi.fn() },
   recipes: { save: vi.fn(), unsave: vi.fn() },
   recipeImports: { quota: vi.fn(), start: vi.fn(), list: vi.fn(), dismiss: vi.fn(), restore: vi.fn(), restoreRecipe: vi.fn() },
 }));
@@ -38,14 +43,14 @@ function renderRecipes(recipes: unknown[] = [OATMEAL, SALMON, PASTA], loading = 
   data.recipes = recipes;
   data.loading = loading;
   return render(
-    <MemoryRouter initialEntries={[{ pathname: '/recipes', state }]}>
+    <FeatureTipsProvider><MemoryRouter initialEntries={[{ pathname: '/recipes', state }]}>
       <Routes>
         <Route path="/recipes" element={<Recipes />} />
         <Route path="/recipe/:id" element={<p>details screen</p>} />
         <Route path="/add-recipe" element={<ImportStateScreen name="new recipe screen" />} />
         <Route path="/import-recipe" element={<ImportStateScreen name="import recipe screen" />} />
       </Routes>
-    </MemoryRouter>
+    </MemoryRouter></FeatureTipsProvider>
   );
 }
 
@@ -92,6 +97,9 @@ beforeEach(() => {
   api.recipeImports.restore = vi.fn().mockResolvedValue(undefined);
   api.recipeImports.restoreRecipe = vi.fn().mockResolvedValue(undefined);
   localStorage.clear();
+  data.user = null;
+  api.profile.markTipSeen = vi.fn().mockResolvedValue({});
+  reopenTips('user-1');
 });
 
 afterEach(() => {
@@ -460,6 +468,22 @@ describe('Recipes search and filters', () => {
 describe('Recipes import suggestion', () => {
   const card = () => screen.queryByRole('region', { name: t('importSuggestion.title') });
 
+  beforeEach(() => {
+    data.user = { userId: 'user-1' };
+  });
+
+  it('points at the heart of the same recipe also after saving it', () => {
+    closeTip('user-1', 'import-suggestion');
+    renderRecipes();
+    const marked = () => document.querySelector('[data-feature-tip="recipes-save"]')?.closest('li')?.textContent;
+    expect(marked()).toBeUndefined();
+
+    showAll();
+    expect(marked()).toContain('Pasta');
+    fireEvent.click(heart('Pasta', false));
+    expect(marked()).toContain('Pasta');
+  });
+
   it('suggests importing until the user closes it', () => {
     renderRecipes();
     fireEvent.change(screen.getByLabelText(t('recipes.searchPlaceholder')), { target: { value: 'oat' } });
@@ -476,7 +500,7 @@ describe('Recipes import suggestion', () => {
     expect(card()).toBeNull();
     cleanup();
 
-    api.auth.getUser.mockReturnValueOnce({ userId: 'user-2' });
+    data.user = { userId: 'user-2' };
     renderRecipes();
     expect(card()).toBeTruthy();
   });

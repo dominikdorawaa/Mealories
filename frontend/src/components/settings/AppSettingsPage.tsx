@@ -8,6 +8,7 @@ import { useAppData } from '../../lib/AppDataContext';
 import { clearOnboardingDraft } from '../../lib/onboardingDraft';
 import { ChoiceList } from './ChoiceList';
 import { SelectRow } from './SelectRow';
+import { ShowTipsAgain } from './ShowTipsAgain';
 import { SettingsGroup, SettingsPage, SettingsRow, SettingsSectionLabel } from './SettingsUi';
 import { formatLongDate, readHeightUnit, storeHeightUnit, type HeightUnit } from './settingsFormat';
 
@@ -122,6 +123,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
       <div className="mt-10">
         <ProductDataAttribution />
       </div>
+      <ShowTipsAgain />
       {confirmWithdraw && (
         <ConfirmSheet
           title={t('settings.privacy.withdrawTitle')}

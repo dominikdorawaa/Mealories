@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { t, type MessageKey } from '../i18n';
 import { useBottomSheet } from '../lib/bottomSheet';
 import { formatCompactNumber } from '../lib/compactNumber';
+import { tipTarget, type FeatureTipId } from '../lib/featureTips';
 import { macroFillClass } from '../lib/macroColors';
 import { COMPACT_KCAL_SIZES, COMPACT_MACRO_SIZES, fitTextClass } from '../lib/fitText';
 import {
@@ -19,6 +20,7 @@ type DaySummaryProps = {
   targets: SummaryTargets;
   dayLabel: string;
   interactive: boolean;
+  tip?: FeatureTipId;
 };
 
 const shortLabel: Record<SummaryMetricKey, MessageKey> = {
@@ -185,7 +187,7 @@ function SummaryDetails({ metrics, dayLabel, onClose }: { metrics: SummaryMetric
   );
 }
 
-export function DaySummary({ consumed, targets, dayLabel, interactive }: DaySummaryProps) {
+export function DaySummary({ consumed, targets, dayLabel, interactive, tip }: DaySummaryProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const metrics = buildDaySummary(consumed, targets);
@@ -203,6 +205,7 @@ export function DaySummary({ consumed, targets, dayLabel, interactive }: DaySumm
       <button
         ref={triggerRef}
         type="button"
+        {...tipTarget(tip)}
         aria-label={t('plan.summary.open', { day: dayLabel })}
         aria-expanded={open}
         onClick={e => { e.stopPropagation(); setOpen(true); }}

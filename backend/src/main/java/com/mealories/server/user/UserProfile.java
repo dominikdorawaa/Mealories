@@ -9,7 +9,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
@@ -107,6 +109,13 @@ public class UserProfile implements Persistable<UUID> {
     @Column(name = "kitchen_fractions")
     private Boolean kitchenFractions;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "seen_tips", nullable = false)
+    private Set<String> seenTips = new LinkedHashSet<>();
+
+    @Column(name = "weight_changed_at")
+    private Instant weightChangedAt;
+
     @Column(name = "health_consent_at")
     private Instant healthConsentAt;
 
@@ -127,6 +136,23 @@ public class UserProfile implements Persistable<UUID> {
                 changeSpeed).anyMatch(Objects::nonNull);
     }
 
+    void markTipSeen(FeatureTip tip) {
+        Set<String> seen = new LinkedHashSet<>(seenTips);
+        seen.add(tip.id());
+        seenTips = seen;
+    }
+
+    void forgetSeenTips() {
+        seenTips = new LinkedHashSet<>();
+    }
+
+    void changeWeight(Double newWeight, Instant at) {
+        if (!Objects.equals(weight, newWeight)) {
+            weightChangedAt = at;
+        }
+        weight = newWeight;
+    }
+
     public void giveHealthConsent(String version, Instant at) {
         healthConsentAt = at;
         healthConsentVersion = version;
@@ -138,6 +164,7 @@ public class UserProfile implements Persistable<UUID> {
         gender = null;
         age = null;
         weight = null;
+        weightChangedAt = null;
         height = null;
         targetWeight = null;
         lifestyleActivity = null;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { t } from '../../i18n';
 import { registerOverlay } from '../../lib/backNavigation';
+import { tipTarget, type FeatureTipId } from '../../lib/featureTips';
 
 type SettingsPageProps = {
   title: string;
@@ -82,9 +83,10 @@ type SettingsRowProps = {
   onClick?: () => void;
   danger?: boolean;
   chevron?: boolean;
+  tip?: FeatureTipId;
 };
 
-export function SettingsRow({ icon, label, value, onClick, danger = false, chevron = !danger }: SettingsRowProps) {
+export function SettingsRow({ icon, label, value, onClick, danger = false, chevron = !danger, tip }: SettingsRowProps) {
   const content = (
     <>
       {icon && (
@@ -104,6 +106,7 @@ export function SettingsRow({ icon, label, value, onClick, danger = false, chevr
     <button
       type="button"
       onClick={onClick}
+      {...tipTarget(tip)}
       className="w-full min-h-[52px] flex items-center gap-3.5 transition-opacity active:opacity-60"
     >
       {content}

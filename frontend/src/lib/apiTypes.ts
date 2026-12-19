@@ -162,6 +162,8 @@ export type ApiProfile = {
   kitchen_fractions: boolean | null;
   health_consent_at: string | null;
   health_consent_version: string | null;
+  seen_tips: string[];
+  weight_changed_at: string | null;
 };
 
 export type ApiProfileInput = Record<string, unknown>;
