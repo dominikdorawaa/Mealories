@@ -50,14 +50,13 @@ export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport
               type="button"
               disabled={disabled}
               onClick={open}
-              className="w-full min-h-[84px] rounded-[22px] bg-surface-container py-3 pl-3.5 pr-3 flex items-center gap-4 text-left active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100"
+              className="w-full min-h-[84px] rounded-[22px] overflow-hidden bg-surface-container pr-4 flex items-center gap-4 text-left active:scale-[0.98] transition-transform disabled:opacity-50 disabled:active:scale-100"
             >
               <ImportSourceArt name={art} />
-              <span className="flex-1 min-w-0">
+              <span className="flex-1 min-w-0 py-2">
                 <span className="block text-base font-semibold leading-snug text-on-surface">{t(label)}</span>
                 <span className="block mt-0.5 text-[13.5px] leading-snug text-on-surface-variant">{t(hint)}</span>
               </span>
-              <span aria-hidden="true" className="material-symbols-outlined text-on-surface-variant">chevron_right</span>
             </button>
           </li>
         ))}
