@@ -3,20 +3,13 @@ import { t } from '../i18n';
 import { ImportEntry } from '../components/ImportEntry';
 import { ImportQuotaNotice } from '../components/ImportQuotaStatus';
 import { ImportReviewBar } from '../components/ImportReviewBar';
+import { QuietButton } from '../components/QuietButton';
 import { PrimaryButton } from '../components/settings/SettingsUi';
 import { api } from '../lib/apiClient';
 import { startImportReview } from '../lib/importReview';
 import { isImportRunning, type RecipeImportJob } from '../lib/recipeImport';
 import { useRecipeImportJobs } from '../lib/recipeImportJobs';
 import { useRecipeImporter } from '../lib/useRecipeImporter';
-
-function QuietButton({ label, disabled, onClick }: { label: string; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button type="button" disabled={disabled} onClick={onClick} className="h-12 rounded-full text-[15px] font-bold text-primary active:opacity-60 transition-opacity disabled:opacity-50">
-      {label}
-    </button>
-  );
-}
 
 interface StartedImportsProps {
   jobs: RecipeImportJob[];
@@ -62,7 +55,7 @@ export function OnboardingImport() {
   const navigate = useNavigate();
   const importer = useRecipeImporter();
   const { jobs, setJobs, refresh } = useRecipeImportJobs();
-  const { quota, now, error, busy, selecting } = importer;
+  const { quota, now, error, selecting } = importer;
 
   const dismissFailed = (job: RecipeImportJob) => {
     setJobs(current => current.filter(other => other.id !== job.id));
@@ -76,14 +69,9 @@ export function OnboardingImport() {
           <StartedImports jobs={jobs} onDismiss={dismissFailed} />
         ) : (
           <>
-            <div className="flex-1 flex flex-col">
-              {quota && <div className="pb-3 empty:hidden"><ImportQuotaNotice quota={quota} now={now} /></div>}
-              {error && <p role="alert" className="mb-3 text-sm font-semibold text-error bg-error/10 rounded-2xl px-4 py-3">{error}</p>}
-              <ImportEntry layout="guide" importer={importer} onStarted={setJobs} />
-            </div>
-            <div className="pt-2 flex flex-col">
-              <QuietButton label={t('onboarding.import.skip')} disabled={busy} onClick={() => navigate('/', { replace: true })} />
-            </div>
+            {quota && <div className="pb-3 empty:hidden"><ImportQuotaNotice quota={quota} now={now} /></div>}
+            {error && <p role="alert" className="mb-3 text-sm font-semibold text-error bg-error/10 rounded-2xl px-4 py-3">{error}</p>}
+            <ImportEntry layout="guide" importer={importer} onStarted={setJobs} onSkip={() => navigate('/', { replace: true })} />
           </>
         )}
       </main>

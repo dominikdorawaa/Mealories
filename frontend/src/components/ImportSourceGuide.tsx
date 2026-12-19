@@ -1,17 +1,22 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { useCloseOnBack } from '../lib/backNavigation';
 import type { ImportContent } from '../lib/sharedRecipe';
 import { useImportFilePicker } from '../lib/useImportFilePicker';
+import { ConfirmSheet } from './ConfirmSheet';
 import { ImportSourceArt, type ImportArt } from './ImportSourceArt';
 import { ImportSources } from './ImportSources';
+import { QuietButton } from './QuietButton';
 
 interface ImportSourceGuideProps {
   text: string;
   disabled: boolean;
   busy: boolean;
+  unsent: boolean;
+  backToDrafts: ReactNode;
   onTextChange: (text: string) => void;
   onImport: (contents: ImportContent[]) => void;
+  onSkip?: () => void;
 }
 
 const PASTED = {
@@ -19,9 +24,10 @@ const PASTED = {
   links: { title: 'onboarding.import.linksTitle', label: 'onboarding.import.linksField', hint: 'recipeImport.screenshotHint' },
 } satisfies Record<string, Record<'title' | 'label' | 'hint', MessageKey>>;
 
-export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport }: ImportSourceGuideProps) {
+export function ImportSourceGuide({ text, disabled, busy, unsent, backToDrafts, onTextChange, onImport, onSkip }: ImportSourceGuideProps) {
   const [pasting, setPasting] = useState<keyof typeof PASTED | null>(null);
-  const { openCamera, openGallery, openPdf, inputs } = useImportFilePicker(onImport);
+  const [confirmingSkip, setConfirmingSkip] = useState(false);
+  const { openGallery, openPdf, inputs } = useImportFilePicker(onImport);
   useCloseOnBack(pasting !== null, () => setPasting(null));
 
   if (pasting) {
@@ -40,7 +46,6 @@ export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport
   }
 
   const sources: { art: ImportArt; label: MessageKey; hint: MessageKey; open: () => void }[] = [
-    { art: 'notebook', label: 'onboarding.import.notebook', hint: 'onboarding.import.notebookHint', open: openCamera },
     { art: 'notes', label: 'onboarding.import.notes', hint: 'onboarding.import.notesHint', open: () => setPasting('notes') },
     { art: 'gallery', label: 'onboarding.import.gallery', hint: 'onboarding.import.galleryHint', open: openGallery },
     { art: 'link', label: 'onboarding.import.links', hint: 'onboarding.import.linksHint', open: () => setPasting('links') },
@@ -49,6 +54,7 @@ export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport
 
   return (
     <>
+      {backToDrafts}
       <h1 className="px-1 pb-4 font-headline font-extrabold tracking-tight text-[28px] leading-tight text-balance">{t('onboarding.import.title')}</h1>
       <ul className="flex flex-col gap-2.5">
         {sources.map(({ art, label, hint, open }) => (
@@ -70,6 +76,21 @@ export function ImportSourceGuide({ text, disabled, busy, onTextChange, onImport
         ))}
       </ul>
       {inputs}
+      {onSkip && (
+        <div className="mt-auto pt-2">
+          <QuietButton label={t('onboarding.import.skip')} disabled={busy} onClick={() => (unsent ? setConfirmingSkip(true) : onSkip())} />
+        </div>
+      )}
+      {onSkip && confirmingSkip && (
+        <ConfirmSheet
+          title={t('onboarding.import.skipTitle')}
+          description={t('onboarding.import.skipText')}
+          confirmLabel={t('onboarding.import.skip')}
+          cancelLabel={t('onboarding.import.skipCancel')}
+          onConfirm={onSkip}
+          onCancel={() => setConfirmingSkip(false)}
+        />
+      )}
     </>
   );
 }

@@ -7,13 +7,6 @@ const CREAM = '#f6e3c5';
 const SHEET = { fill: PAPER, stroke: INK, strokeOpacity: 0.35 };
 
 const ART = {
-  notebook: (
-    <g transform="rotate(-7 32 32)">
-      <rect x="13" y="6" width="38" height="52" rx="5" {...SHEET} />
-      <path d="M21 6v52" stroke="#e39a8a" strokeWidth="1.5" />
-      <path d="M25 17c5-3 8 3 12 0s6 1 10 0M25 26c4-2 6 2 9 0s7 1 11 0M25 35c5-2 7 2 12 0s5 1 9 0M25 44c3-2 6 2 10 0" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" />
-    </g>
-  ),
   notes: (
     <>
       <rect x="15" y="4" width="34" height="56" rx="7" fill={INK} />

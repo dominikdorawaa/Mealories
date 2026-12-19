@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { pluralForm, t, type MessageKey } from '../i18n';
+import { useCloseOnBack } from '../lib/backNavigation';
 import { NEW_RECIPE, REMOVE_PHOTO, draftProblem, mayHoldMoreRecipes, type ImportDraft } from '../lib/importDrafts';
 import type { RecipeImportJob } from '../lib/recipeImport';
 import type { ImportContent } from '../lib/sharedRecipe';
@@ -81,6 +82,7 @@ interface ImportSelectionProps {
 
 export function ImportSelection({ prominent = false, importer, onStarted }: ImportSelectionProps) {
   const { drafts, selected, limit, busy, blocked, toggle, remove, move, addMore, send } = importer;
+  useCloseOnBack(prominent && !busy, addMore);
   const Heading = prominent ? 'h1' : 'h2';
   const [edited, setEdited] = useState<string | null>(null);
   const named = drafts.map((draft, index) => ({ ...draft, name: draft.name || t('recipeImport.unnamed', { number: index + 1 }) }));

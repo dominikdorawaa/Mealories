@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { OnboardingImport } from './OnboardingImport';
 import { t } from '../i18n';
@@ -65,7 +65,6 @@ describe('OnboardingImport', () => {
   });
 
   it.each([
-    [/W zeszycie lub książce/, 'recipe-import-camera'],
     [/W galerii telefonu/, 'recipe-import-gallery'],
     [/W pliku PDF/, 'recipe-import-pdf'],
   ])('opens the right picker for %s', (name, input) => {
@@ -79,10 +78,10 @@ describe('OnboardingImport', () => {
 
   it('collects one photo after another before importing', async () => {
     renderScreen();
-    const takePhoto = () => fireEvent.change(screen.getByTestId('recipe-import-camera'), { target: { files: [new File(['photo'], 'page.png', { type: 'image/png' })] } });
-    takePhoto();
+    const addPhoto = () => fireEvent.change(screen.getByTestId('recipe-import-gallery'), { target: { files: [new File(['photo'], 'page.png', { type: 'image/png' })] } });
+    addPhoto();
     fireEvent.click(await screen.findByRole('button', { name: t('recipeImport.addMore') }));
-    takePhoto();
+    addPhoto();
 
     expect(await screen.findByRole('button', { name: 'Importuj 2 przepisy' })).toBeTruthy();
     expect(mocks.start).not.toHaveBeenCalled();
@@ -155,6 +154,34 @@ describe('OnboardingImport', () => {
 
     expect(await screen.findByText('Gdzie masz swoje przepisy?')).toBeTruthy();
     await waitFor(() => expect(mocks.dismiss).toHaveBeenCalledWith('job-1'));
+  });
+
+  it('hides skipping while text is being pasted and asks before losing it', async () => {
+    renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: /W notatkach w telefonie/ }));
+    expect(screen.queryByRole('button', { name: 'Pomiń' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Wklej tekst z notatek'), { target: { value: 'Omlet' } });
+    fireEvent.click(screen.getByRole('button', { name: t('settings.back') }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pomiń' }));
+
+    const sheet = within(screen.getByRole('alertdialog', { name: 'Pominąć dodawanie przepisów?' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Wróć' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /W notatkach w telefonie/ }));
+    expect((screen.getByLabelText('Wklej tekst z notatek') as HTMLTextAreaElement).value).toBe('Omlet');
+  });
+
+  it('asks before skipping recipes that were added but not imported', async () => {
+    renderScreen();
+    importLinks();
+    const addMore = await screen.findByRole('button', { name: t('recipeImport.addMore') });
+    expect(screen.queryByRole('button', { name: 'Pomiń' })).toBeNull();
+    fireEvent.click(addMore);
+    fireEvent.click(screen.getByRole('button', { name: 'Pomiń' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Pomiń' }));
+
+    expect(screen.getByText('plan screen')).toBeTruthy();
+    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it('explains too many photos', async () => {

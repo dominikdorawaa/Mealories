@@ -140,6 +140,7 @@ export default defineConfig({
         'src/lib/importSuggestion.ts',
         'src/components/ImportSuggestionCard.tsx',
         'src/components/ImportSourceGuide.tsx',
+        'src/components/QuietButton.tsx',
         'src/components/ImportSourceArt.tsx',
         'src/lib/useImportFilePicker.tsx',
         'src/pages/OnboardingImport.tsx',
