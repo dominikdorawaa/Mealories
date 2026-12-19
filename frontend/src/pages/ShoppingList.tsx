@@ -383,27 +383,28 @@ export function ShoppingList() {
   return (
     <div className={`bg-surface font-body text-on-surface min-h-dvh ${showAddBar ? ABOVE_ADD_BAR : 'pb-bottom-nav'}`}>
       <main className="pt-[calc(1rem+env(safe-area-inset-top))] max-w-xl mx-auto px-4">
-        <div className="flex items-center justify-between gap-2.5 pl-1 pb-3">
-          <h1 className="font-headline font-extrabold text-xl tracking-tight text-on-surface">{t('nav.shopping')}</h1>
-          <button
-            type="button"
-            onClick={() => setShowConfirm(true)}
-            disabled={!canClear}
-            aria-label={t('shopping.clearConfirm')}
-            className="w-10 h-10 -my-1 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high active:scale-95 transition-colors disabled:opacity-40"
-          >
-            <span aria-hidden="true" className="material-symbols-outlined text-[22px]">delete_sweep</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5 pl-1 pb-3">
+          <h1 className="flex-1 font-headline font-extrabold text-xl tracking-tight text-on-surface">{t('nav.shopping')}</h1>
+          <div className="ml-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={openFromPlan}
+              className="h-10 -my-1 pl-3 pr-4 shrink-0 rounded-full bg-primary text-on-primary flex items-center gap-1.5 font-bold text-sm active:scale-95 transition-transform"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">event_note</span>
+              {t('shopping.fromPlan')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowConfirm(true)}
+              disabled={!canClear}
+              aria-label={t('shopping.clearConfirm')}
+              className="w-10 h-10 -my-1 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high active:scale-95 transition-colors disabled:opacity-40"
+            >
+              <span aria-hidden="true" className="material-symbols-outlined text-[22px]">delete_sweep</span>
+            </button>
+          </div>
         </div>
-
-        <button
-          type="button"
-          onClick={openFromPlan}
-          className="w-full h-[52px] mb-3 px-3 rounded-2xl bg-primary text-on-primary flex items-center justify-center gap-2 font-bold text-[15px] active:scale-[0.98] transition-transform"
-        >
-          <span aria-hidden="true" className="material-symbols-outlined text-[21px]">event_note</span>
-          {t('shopping.fromPlan')}
-        </button>
 
         <div className="flex items-center gap-1.5 mb-4">
           {(['products', 'recipes'] as const).map(tab => (

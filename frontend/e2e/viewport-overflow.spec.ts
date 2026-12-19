@@ -75,6 +75,31 @@ for (const { route, subject, widths, check } of CASES) {
   }
 }
 
+for (const { locale, width, rows } of [
+  { locale: 'pl-PL', width: 320, rows: 1 },
+  { locale: 'pl-PL', width: 360, rows: 1 },
+  { locale: 'en-US', width: 320, rows: 2 },
+  { locale: 'en-US', width: 360, rows: 1 },
+]) {
+  test.describe(`shopping header in ${locale}`, () => {
+    test.use({ locale });
+
+    test(`keeps the title clear of the buttons at ${width}px`, async ({ page }) => {
+      await mockApi(page);
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
+      await page.goto('/cart');
+      await expect(page.locator('h1')).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+
+      expect(await page.evaluate(cutTitle)).toEqual([]);
+      const title = (await page.locator('h1').boundingBox())!;
+      const buttons = (await page.locator('h1 + div').boundingBox())!;
+      expect(buttons.y >= title.y + title.height ? 2 : 1).toBe(rows);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    });
+  });
+}
+
 for (const width of PHONE_WIDTHS) {
   test(`choosing recipes to import fits at ${width}px`, async ({ page }) => {
     await mockApi(page);

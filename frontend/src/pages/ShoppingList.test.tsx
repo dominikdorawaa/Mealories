@@ -113,6 +113,15 @@ afterEach(() => {
 });
 
 describe('ShoppingList create from plan', () => {
+  it('keeps creating from the plan next to clearing the list in the header', () => {
+    renderPage();
+
+    const header = screen.getByRole('heading', { level: 1 }).parentElement!;
+    const buttons = within(header).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.lastChild?.textContent);
+
+    expect(buttons).toEqual([t('shopping.fromPlan'), t('shopping.clearConfirm')]);
+  });
+
   it('adds the chosen plan meals, closes the picker and confirms briefly', async () => {
     renderPage();
 

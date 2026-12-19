@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { resolveMealProduct } from '../lib/mealProducts';
 import { mealColor, type MealType } from '../lib/mealTypes';
 import { formatDayMonth, formatRelativeDayLabel, planDays } from '../lib/planDates';
@@ -11,6 +11,12 @@ import { ShoppingSheet } from './ShoppingSheet';
 import { SheetSubmit } from './FormSheet';
 
 const DAYS_PER_PAGE = 7;
+
+const PRESETS: { label: MessageKey; days: number }[] = [
+  { label: 'shopping.presetToday', days: 1 },
+  { label: 'shopping.presetTodayAndTomorrow', days: 2 },
+  { label: 'shopping.presetWeek', days: DAYS_PER_PAGE },
+];
 
 interface NamedRecipe {
   id: string;
@@ -59,6 +65,7 @@ export function ShoppingFromPlanPicker({
 }: ShoppingFromPlanPickerProps) {
   const [startDate, setStartDate] = useState(startOfToday);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [pickedPreset, setPickedPreset] = useState<MessageKey | null>(null);
 
   const days = planDays(startDate, DAYS_PER_PAGE);
   const mealDays = useShownMealDays(days[0].date, days[days.length - 1].date);
@@ -82,6 +89,23 @@ export function ShoppingFromPlanPicker({
 
   const toggle = (ids: string[]) => setSelectedIds(prev => toggleMealIds(prev, ids));
 
+  const presets = PRESETS.map(preset => {
+    const dates = planDays(startOfToday(), preset.days).map(day => day.date);
+    const loaded = dates.every(date => mealDays.statusOf(date) === 'loaded');
+    const mealIds = loaded ? dates.flatMap(date => mealsForDay(date).map(meal => meal.id)) : [];
+    const active = pickedPreset === preset.label
+      && mealIds.length > 0
+      && mealIds.length === selectedIds.length
+      && mealIds.every(id => selectedIds.includes(id));
+    return { label: preset.label, mealIds, active };
+  });
+
+  const togglePreset = ({ label, mealIds, active }: typeof presets[number]) => {
+    setPickedPreset(label);
+    setSelectedIds(active ? [] : mealIds);
+    setStartDate(startOfToday());
+  };
+
   return (
     <ShoppingSheet
       title={t('shopping.fromPlanTitle')}
@@ -100,6 +124,21 @@ export function ShoppingFromPlanPicker({
         </>
       }
     >
+      <div className="flex flex-wrap gap-2 pb-2">
+        {presets.map(preset => (
+          <button
+            key={preset.label}
+            type="button"
+            aria-pressed={preset.active}
+            disabled={preset.mealIds.length === 0}
+            onClick={() => togglePreset(preset)}
+            className={`h-10 px-4 rounded-full text-sm font-bold active:scale-95 transition disabled:opacity-40 ${preset.active ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-on-surface'}`}
+          >
+            {t(preset.label)}
+          </button>
+        ))}
+      </div>
+
       <div className="sticky top-0 z-10 -mx-2 flex items-center justify-between gap-2 bg-surface-container-low pb-1">
         <button type="button" onClick={() => shiftWeek(-1)} aria-label={t('shopping.previousWeek')} className={WEEK_BUTTON}>
           <span aria-hidden="true" className="material-symbols-outlined text-[22px]">chevron_left</span>
