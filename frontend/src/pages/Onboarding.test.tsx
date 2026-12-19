@@ -71,7 +71,7 @@ function typeInto(label: string, value: string) {
 
 async function finish() {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: /Zaplanuj dzisiejszy dzień/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dalej' }))
   })
 }
 
@@ -146,7 +146,7 @@ describe('Onboarding guided setup', () => {
     }))
     expect(mocks.updateProfile.mock.calls[0][0]).not.toHaveProperty('display_name')
     expect(mocks.refreshProfile).toHaveBeenCalled()
-    expect(mocks.navigate).toHaveBeenCalledWith('/')
+    expect(mocks.navigate).toHaveBeenCalledWith('/onboarding/import', { replace: true })
     expect(localStorage.getItem('mp_onboarding_draft')).toBeNull()
   })
 
@@ -385,7 +385,7 @@ describe('Onboarding health data consent', () => {
 
     expect(mocks.giveHealthConsent).toHaveBeenCalledOnce()
     expect(mocks.giveHealthConsent.mock.invocationCallOrder[0]).toBeLessThan(mocks.updateProfile.mock.invocationCallOrder[0])
-    expect(mocks.navigate).toHaveBeenCalledWith('/')
+    expect(mocks.navigate).toHaveBeenCalledWith('/onboarding/import', { replace: true })
   })
 
   it('does not save the profile when the consent cannot be recorded', async () => {
@@ -427,7 +427,7 @@ describe('Onboarding saving', () => {
       fireEvent.click(screen.getByRole('button', { name: /^(Next|Show my goal)$/ }))
     }
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
+      fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     })
 
     expect(alertMock).toHaveBeenCalledWith('Could not save your profile. Please try again in a moment.')
@@ -452,7 +452,7 @@ describe('Onboarding saving', () => {
     }))
     renderOnboarding()
     for (let index = 0; index < 5; index += 1) next()
-    fireEvent.click(screen.getByRole('button', { name: /Zaplanuj dzisiejszy dzień/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dalej' }))
 
     const saving = screen.getByRole('button', { name: /Zapisywanie/ }) as HTMLButtonElement
     expect(saving.disabled).toBe(true)
@@ -460,6 +460,6 @@ describe('Onboarding saving', () => {
     await act(async () => {
       resolveSave({})
     })
-    expect(mocks.navigate).toHaveBeenCalledWith('/')
+    expect(mocks.navigate).toHaveBeenCalledWith('/onboarding/import', { replace: true })
   })
 })

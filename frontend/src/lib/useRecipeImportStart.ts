@@ -9,6 +9,7 @@ import {
   type ImportQuota,
   type RecipeImportJob,
 } from './recipeImport';
+import { hideImportSuggestion } from './importSuggestion';
 import { notifyRecipeImportsChanged } from './recipeImportJobs';
 import { resizeRecipePhoto } from './recipePhoto';
 import type { ImportContent } from './sharedRecipe';
@@ -59,6 +60,7 @@ export async function submitImport(content: ImportContent): Promise<RecipeImport
   const job = await api.recipeImports.start(source).catch((failure: unknown) => {
     throw new Error(failure instanceof ApiError ? failure.message : t('recipeImport.failed'));
   });
+  hideImportSuggestion();
   notifyRecipeImportsChanged();
   return job;
 }

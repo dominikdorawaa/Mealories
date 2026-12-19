@@ -188,7 +188,7 @@ export function Onboarding() {
     await refreshProfile();
     storeDraft(null);
     setLoading(false);
-    navigate('/');
+    navigate('/onboarding/import', { replace: true });
     return true;
   };
 
@@ -389,7 +389,7 @@ export function Onboarding() {
           <div className="flex">
           {step === 'result' ? (
             <PrimaryButton onClick={() => void save(guidedPayload(final, accountFirstName))} disabled={loading} icon="arrow_forward">
-              {loading ? t('onboarding.saving') : t('onboarding.result.start')}
+              {loading ? t('onboarding.saving') : t('onboarding.next')}
             </PrimaryButton>
           ) : (
             <PrimaryButton onClick={next} disabled={step === 'body' && !healthConsent} icon="arrow_forward">

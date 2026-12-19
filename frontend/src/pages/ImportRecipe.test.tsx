@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/apiClient', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),
-  api: { recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss, groupPhotos: mocks.groupPhotos } },
+  api: { auth: { getUser: () => ({ userId: 'user-1' }) }, recipeImports: { quota: mocks.quota, start: mocks.start, get: mocks.get, dismiss: mocks.dismiss, groupPhotos: mocks.groupPhotos } },
   hasSession: mocks.hasSession,
 }));
 
@@ -534,9 +534,11 @@ describe('ImportRecipe with several recipes at once', () => {
     fireEvent.change(screen.getByTestId('recipe-import-pdf'), { target: { files: [pdf] } });
 
     expect(await screen.findByRole('checkbox', { name: 'zeszyt.pdf' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Importuj 3 przepisy' })).toBeTruthy();
+    expect(screen.getByText('Zużyjesz co najmniej 3 z 3 importów')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Importuj' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Usuń: zeszyt.pdf' }));
     expect(screen.queryByRole('checkbox', { name: 'zeszyt.pdf' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Importuj 2 przepisy' })).toBeTruthy();
   });
 
   it('can go back to the selection without adding anything', async () => {

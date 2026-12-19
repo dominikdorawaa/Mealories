@@ -11,6 +11,8 @@ export interface ImportDraft {
   error?: string;
 }
 
+const NAME_MAX_LENGTH = 80;
+
 export const NEW_RECIPE = 'new';
 export const REMOVE_PHOTO = 'remove';
 
@@ -19,7 +21,7 @@ function contentName(content: ImportContent): string | null {
     case 'photos': return null;
     case 'pdf': return content.pdf.name;
     case 'link': return sourceHost(content.url);
-    case 'text': return content.text.split('\n', 1)[0];
+    case 'text': return content.text.split('\n', 1)[0].slice(0, NAME_MAX_LENGTH).trim();
   }
 }
 
@@ -34,6 +36,10 @@ export function draftProblem({ content }: ImportDraft): string | null {
   if (content.kind === 'pdf' && content.pdf.size > IMPORT_PDF_MAX_BYTES) return t('recipeImport.pdfTooLarge');
   if (content.kind === 'link' && needsScreenshot(content.url)) return t('recipeImport.kind.instagram');
   return null;
+}
+
+export function mayHoldMoreRecipes({ content }: ImportDraft): boolean {
+  return content.kind === 'text' || content.kind === 'pdf';
 }
 
 export function selectedDrafts(drafts: ImportDraft[], limit: number): ImportDraft[] {

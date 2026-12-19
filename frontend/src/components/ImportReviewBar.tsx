@@ -11,6 +11,7 @@ const DETAIL_CLASS = 'text-[13px] leading-snug text-on-surface-variant';
 const ACTION_CLASS = 'h-11 rounded-full px-3 text-sm font-bold active:scale-[0.98] transition-transform';
 
 type ImportReviewBarProps = {
+  asList?: boolean;
   jobs: RecipeImportJob[];
   onOpenRecipe: (job: RecipeImportJob, index: number) => void;
   onDismissFailed: (job: RecipeImportJob) => void;
@@ -78,12 +79,12 @@ function FailedImport({ job, single, onDismiss, onReplace }: { job: RecipeImport
   );
 }
 
-export function ImportReviewBar({ jobs, onOpenRecipe, onDismissFailed, onReplaceFailed }: ImportReviewBarProps) {
+export function ImportReviewBar({ asList = false, jobs, onOpenRecipe, onDismissFailed, onReplaceFailed }: ImportReviewBarProps) {
   const [expanded, setExpanded] = useState(false);
   const items = importItems(jobs);
   if (items.length === 0) return null;
-  const single = items.length === 1;
-  const shown = expanded ? items : items.slice(0, COLLAPSED_ITEMS);
+  const single = !asList && items.length === 1;
+  const shown = asList || expanded ? items : items.slice(0, COLLAPSED_ITEMS);
 
   const renderItem = ({ job, ready }: ImportItem) => {
     if (ready) return <ReadyImport recipe={ready.recipe} single={single} onOpen={() => onOpenRecipe(job, ready.index)} />;
@@ -101,7 +102,7 @@ export function ImportReviewBar({ jobs, onOpenRecipe, onDismissFailed, onReplace
   return (
     <section className="mt-2.5 rounded-[22px] bg-primary/10 p-4 flex flex-col gap-3" aria-label={t('recipeImports.title')}>
       <ul className="flex flex-col gap-3">{shown.map(item => <li key={item.key}>{renderItem(item)}</li>)}</ul>
-      {items.length > COLLAPSED_ITEMS && (
+      {!asList && items.length > COLLAPSED_ITEMS && (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(current => !current)} className={`${ACTION_CLASS} -my-1.5 text-primary`}>
           {expanded ? t('recipeImports.showLess') : t('recipeImports.showAll', { count: items.length })}
         </button>
