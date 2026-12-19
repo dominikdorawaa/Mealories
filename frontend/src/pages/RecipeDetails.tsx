@@ -14,7 +14,7 @@ import { RecipePhotoViewer } from '../components/RecipePhotoViewer';
 import { recipeImages } from '../lib/recipeImage';
 import { NutritionSummary } from '../components/NutritionSummary';
 import { recipeExtraNutrients, type ExtraNutrient } from '../lib/nutrients';
-import { addSelectionAfterItem, readPlanSelection } from '../lib/planSelection';
+import { addSelectionAfterItem, markSelectionItemDeleted, readPlanSelection } from '../lib/planSelection';
 import { groupBySection, sectionHeading, sectionsFromIngredients } from '../lib/ingredientSections';
 import { ingredientAmountLabel, ingredientGrams, ingredientNutrition, ingredientsWithoutProduct } from '../lib/recipeIngredient';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
@@ -247,6 +247,7 @@ export function RecipeDetails() {
     setIsDeleting(true);
     try {
       await api.recipes.archive(recipe.id);
+      markSelectionItemDeleted('recipe', recipe.id);
       announceDeletedRecipe({ id: recipe.id, name: recipe.name });
       await refreshRecipes();
       leaveDetails();

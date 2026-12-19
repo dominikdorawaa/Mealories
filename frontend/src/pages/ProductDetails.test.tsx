@@ -5,6 +5,7 @@ import { BrowserRouter, Link, MemoryRouter, Route, Routes, useLocation } from 'r
 import { ProductDetails } from './ProductDetails';
 import { SavedFoodProvider } from '../lib/SavedFoodProvider';
 import { useSavedFood } from '../lib/savedFood';
+import { planSelectionState, readPlanSelection } from '../lib/planSelection';
 import { t } from '../i18n';
 import { MEASURE_KINDS, measure, withGenericMeasures, withMeasures } from '../lib/measureFixtures';
 
@@ -127,6 +128,8 @@ beforeEach(() => {
   mocks.unsave.mockResolvedValue(undefined);
   mocks.deleteProduct.mockResolvedValue(undefined);
   vi.stubGlobal('alert', vi.fn());
+  window.history.replaceState(null, '', '/');
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -667,6 +670,55 @@ describe('ProductDetails saving and ownership', () => {
     expect(mocks.deleteProduct).toHaveBeenCalledWith('p1');
   });
 
+  it('does not ask to delete the previous product after going back to it', async () => {
+    mocks.getProduct.mockImplementation((id: string) => Promise.resolve({ ...OWN, id, name: `Product ${id}` }));
+    window.history.replaceState(null, '', '/product/p1');
+    render(
+      <BrowserRouter>
+        <Link to="/product/p2">open second</Link>
+        <Routes>
+          <Route path="/product/:id" element={<ProductDetails />} />
+        </Routes>
+      </BrowserRouter>
+    );
+    await screen.findByRole('heading', { name: 'Product p1' });
+    fireEvent.click(screen.getByRole('link', { name: 'open second' }));
+    await screen.findByRole('heading', { name: 'Product p2' });
+
+    confirmDelete();
+
+    expect(await screen.findByRole('heading', { name: 'Product p1' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mocks.deleteProduct).toHaveBeenCalledExactlyOnceWith('p2');
+  });
+
+  it('locks the delete sheet until the product is deleted', async () => {
+    let finishDelete = () => {};
+    mocks.deleteProduct.mockReturnValue(new Promise<void>(resolve => { finishDelete = resolve; }));
+    mocks.getProduct.mockResolvedValue(OWN);
+    renderDetails();
+    await screen.findByText('Twój');
+
+    confirmDelete();
+
+    expect(screen.getByRole('button', { name: t('product.deleteConfirm') })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: t('product.cancel') })).toHaveProperty('disabled', true);
+    finishDelete();
+    expect(await screen.findByText(/^product list/)).toBeTruthy();
+  });
+
+  it('drops the deleted product from the items selected for the plan', async () => {
+    mocks.getProduct.mockResolvedValue(OWN);
+    const state = planSelectionState({ id: 's1', items: [{ kind: 'product', id: 'p1' }, { kind: 'recipe', id: 'r1' }] });
+    renderDetails();
+    await screen.findByText('Twój');
+
+    confirmDelete();
+    await screen.findByText(/^product list/);
+
+    expect(readPlanSelection(state)?.items).toEqual([{ kind: 'recipe', id: 'r1' }]);
+  });
+
   it('opens the own products for the same meal after deleting a product without a previous screen', async () => {
     mocks.getProduct.mockResolvedValue(OWN);
     renderDetails();
@@ -696,6 +748,7 @@ describe('ProductDetails saving and ownership', () => {
     confirmDelete();
 
     await waitFor(() => expect(alert).toHaveBeenCalledWith(t('product.deleteFailed', { message: 'offline' })));
+    expect(screen.getByRole('button', { name: t('product.deleteConfirm') })).toHaveProperty('disabled', false);
   });
 
   it('closes the form without saving', async () => {

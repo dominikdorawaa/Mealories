@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { clearDeletedRecipe, useDeletedRecipe } from '../lib/deletedRecipe';
+import { markSelectionItemRestored } from '../lib/planSelection';
 import { UndoSnackbar } from './UndoSnackbar';
 
 export const RECIPE_UNDO_DURATION_MS = 5000;
@@ -20,6 +21,7 @@ export function DeletedRecipeSnackbar() {
     clearDeletedRecipe();
     try {
       await api.recipes.restore(deleted.id);
+      markSelectionItemRestored('recipe', deleted.id);
       await refreshRecipes();
     } catch {
       setRestoreFailed(true);
