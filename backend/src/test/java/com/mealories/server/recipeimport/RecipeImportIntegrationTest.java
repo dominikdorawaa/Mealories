@@ -50,6 +50,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -144,6 +145,12 @@ class RecipeImportIntegrationTest {
             Thread.sleep(20);
         }
         throw new AssertionError("Import " + id + " did not finish");
+    }
+
+    private void dismiss(User user, ResultActions job) throws Exception {
+        String id = JSON.readTree(job.andReturn().getResponse().getContentAsString()).path("id").asString();
+        mockMvc.perform(delete(JOBS + "/" + id + "/recipes/0").header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                .andExpect(status().isNoContent());
     }
 
     private ResultActions quota(User user) throws Exception {
