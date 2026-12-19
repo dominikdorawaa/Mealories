@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { RecipeDetails } from './RecipeDetails';
 import { t } from '../i18n';
 import { measure, withMeasures } from '../lib/measureFixtures';
+import { planSelectionState, readPlanSelection } from '../lib/planSelection';
 import { addDaysToIsoDate, todayIsoDate } from '../lib/planDates';
 import { fullDayLabel, shortDayLabel, weekStartOf } from '../lib/planTarget';
 
@@ -128,6 +129,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
+  sessionStorage.clear();
 });
 
 describe('RecipeDetails loading', () => {
@@ -710,6 +712,7 @@ describe('RecipeDetails own recipe actions', () => {
 
     await screen.findByText('recipes screen');
     expect(mocks.archive).toHaveBeenCalledWith('r1');
+    expect(readPlanSelection(planSelectionState({ id: 's1', items: [{ kind: 'recipe', id: 'r1' }] }))?.items).toEqual([]);
     expect(mocks.announceDeletedRecipe).toHaveBeenCalledWith({ id: 'r1', name: 'Owsianka bananowa' });
     expect(mocks.refreshRecipes).toHaveBeenCalled();
   });

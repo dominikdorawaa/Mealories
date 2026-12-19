@@ -19,6 +19,7 @@ export const DEFAULT_PRODUCT_GRAMS = 100;
 const STATE_KEY = 'planSelection';
 const FINISHED_KEY = 'mp_finished_plan_selections';
 const FINISHED_LIMIT = 20;
+const DELETED_KEY = 'mp_deleted_plan_items';
 
 function isPlanSelectionItem(value: unknown): value is PlanSelectionItem {
   if (typeof value !== 'object' || value === null) return false;
@@ -26,13 +27,25 @@ function isPlanSelectionItem(value: unknown): value is PlanSelectionItem {
   return (item.kind === 'recipe' || item.kind === 'product') && typeof item.id === 'string';
 }
 
-function finishedSelectionIds(): string[] {
+function readStoredIds(key: string): string[] {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(FINISHED_KEY) ?? '[]');
+    const stored = JSON.parse(sessionStorage.getItem(key) ?? '[]');
     return Array.isArray(stored) ? stored : [];
   } catch {
     return [];
   }
+}
+
+function storeIds(key: string, ids: string[]) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(ids));
+  } catch {
+    return;
+  }
+}
+
+function deletedItemId(kind: PlanSelectionKind, id: string) {
+  return `${kind}:${id}`;
 }
 
 export function newPlanSelection(): PlanSelection {
@@ -44,8 +57,9 @@ export function readPlanSelection(locationState: unknown): PlanSelection | null 
   const stored = (locationState as Record<string, unknown>)[STATE_KEY];
   if (typeof stored !== 'object' || stored === null) return null;
   const { id, items } = stored as Record<string, unknown>;
-  if (typeof id !== 'string' || !Array.isArray(items) || finishedSelectionIds().includes(id)) return null;
-  return { id, items: items.filter(isPlanSelectionItem) };
+  if (typeof id !== 'string' || !Array.isArray(items) || readStoredIds(FINISHED_KEY).includes(id)) return null;
+  const deleted = readStoredIds(DELETED_KEY);
+  return { id, items: items.filter(isPlanSelectionItem).filter(item => !deleted.includes(deletedItemId(item.kind, item.id))) };
 }
 
 export function planSelectionState(selection: PlanSelection) {
@@ -53,12 +67,15 @@ export function planSelectionState(selection: PlanSelection) {
 }
 
 export function finishPlanSelection(selection: PlanSelection) {
-  try {
-    const ids = [...finishedSelectionIds().filter(id => id !== selection.id), selection.id].slice(-FINISHED_LIMIT);
-    sessionStorage.setItem(FINISHED_KEY, JSON.stringify(ids));
-  } catch {
-    return;
-  }
+  storeIds(FINISHED_KEY, [...readStoredIds(FINISHED_KEY).filter(id => id !== selection.id), selection.id].slice(-FINISHED_LIMIT));
+}
+
+export function markSelectionItemDeleted(kind: PlanSelectionKind, id: string) {
+  storeIds(DELETED_KEY, [...readStoredIds(DELETED_KEY), deletedItemId(kind, id)]);
+}
+
+export function markSelectionItemRestored(kind: PlanSelectionKind, id: string) {
+  storeIds(DELETED_KEY, readStoredIds(DELETED_KEY).filter(deleted => deleted !== deletedItemId(kind, id)));
 }
 
 export function isSelected(items: PlanSelectionItem[], kind: PlanSelectionKind, id: string | number) {

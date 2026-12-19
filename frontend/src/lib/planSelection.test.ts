@@ -5,6 +5,8 @@ import {
   addSelectionToPlan,
   finishPlanSelection,
   isSelected,
+  markSelectionItemDeleted,
+  markSelectionItemRestored,
   newPlanSelection,
   planSelectionState,
   readPlanSelection,
@@ -77,6 +79,19 @@ describe('planSelection', () => {
     const ids = JSON.parse(sessionStorage.getItem('mp_finished_plan_selections')!);
     expect(ids).toHaveLength(20);
     expect(ids[0]).toBe('s5');
+  });
+
+  it('leaves deleted items out of selections until they are restored', () => {
+    const state = planSelectionState({ id: 's1', items: [RECIPE, PRODUCT] });
+
+    markSelectionItemDeleted('recipe', 'r1');
+    expect(readPlanSelection(state)?.items).toEqual([PRODUCT]);
+
+    markSelectionItemDeleted('product', 'p1');
+    expect(readPlanSelection(state)?.items).toEqual([]);
+
+    markSelectionItemRestored('recipe', 'r1');
+    expect(readPlanSelection(state)?.items).toEqual([RECIPE]);
   });
 
   it('treats unreadable or blocked storage as nothing saved', () => {

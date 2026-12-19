@@ -33,8 +33,8 @@ import {
   type MeasureValues,
 } from '../lib/measures';
 import { t } from '../i18n';
-import { useCloseOnBack } from '../lib/backNavigation';
-import { addSelectionAfterItem, readPlanSelection } from '../lib/planSelection';
+import { hasPreviousScreen, useCloseOnBack } from '../lib/backNavigation';
+import { addSelectionAfterItem, markSelectionItemDeleted, readPlanSelection } from '../lib/planSelection';
 import { scaleMacros } from '../lib/macros';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { formatCompactNumber } from '../lib/compactNumber';
@@ -73,6 +73,7 @@ export function ProductDetails() {
   const [showMenu, setShowMenu] = useState(false);
   const [showTarget, setShowTarget] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [isTogglingSaved, setIsTogglingSaved] = useState(false);
   const [formMode, setFormMode] = useState<ProductFormMode | null>(null);
@@ -173,14 +174,25 @@ export function ProductDetails() {
     }
   };
 
+  const leaveDetails = () => {
+    if (hasPreviousScreen()) navigate(-1);
+    else if (selectDate && selectType) navigate(`/add-food?${new URLSearchParams({ selectDate, selectType, tab: 'own' })}`);
+    else navigate('/');
+  };
+
   const handleDeleteProduct = async () => {
     if (!product) return;
+    setIsDeleting(true);
     try {
       await api.products.delete(product.id);
       forgetProduct(product.id);
-      navigate('/?refresh=true');
+      markSelectionItemDeleted('product', product.id);
+      setShowDeleteConfirm(false);
+      leaveDetails();
     } catch (e: any) {
       alert(t('product.deleteFailed', { message: e.message }));
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -293,6 +305,7 @@ export function ProductDetails() {
           description={t('product.deleteText')}
           confirmLabel={t('product.deleteConfirm')}
           cancelLabel={t('product.cancel')}
+          busy={isDeleting}
           onConfirm={handleDeleteProduct}
           onCancel={() => setShowDeleteConfirm(false)}
         />

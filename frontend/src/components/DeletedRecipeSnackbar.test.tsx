@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DeletedRecipeSnackbar, RECIPE_UNDO_DURATION_MS } from './DeletedRecipeSnackbar';
 import { announceDeletedRecipe, clearDeletedRecipe } from '../lib/deletedRecipe';
+import { markSelectionItemDeleted, planSelectionState, readPlanSelection } from '../lib/planSelection';
 import { t } from '../i18n';
 
 const mocks = vi.hoisted(() => ({
@@ -46,6 +47,18 @@ describe('DeletedRecipeSnackbar', () => {
     await waitFor(() => expect(mocks.refreshRecipes).toHaveBeenCalled());
     expect(mocks.restore).toHaveBeenCalledWith('r1');
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('keeps a restored recipe selected for the plan', async () => {
+    const selection = { id: 's1', items: [{ kind: 'recipe' as const, id: 'r1' }] };
+    markSelectionItemDeleted('recipe', 'r1');
+    render(<DeletedRecipeSnackbar />);
+
+    act(() => announceDeletedRecipe({ id: 'r1', name: 'Owsianka' }));
+    fireEvent.click(screen.getByRole('button', { name: t('plan.snackbar.undo') }));
+
+    await waitFor(() => expect(mocks.refreshRecipes).toHaveBeenCalled());
+    expect(readPlanSelection(planSelectionState(selection))).toEqual(selection);
   });
 
   it('tells when the recipe cannot be restored', async () => {

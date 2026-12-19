@@ -89,6 +89,10 @@ function go(this: History, delta = 0) {
   browserHistory.go.call(this, delta - 1);
 }
 
+export function hasPreviousScreen(): boolean {
+  return ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+}
+
 export function registerOverlay(close: () => void, isLocked: () => boolean = () => false): () => void {
   const overlay: Overlay = { close, isLocked };
   overlays.push(overlay);
