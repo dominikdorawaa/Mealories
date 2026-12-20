@@ -1,4 +1,5 @@
 import { api } from './apiClient';
+import { ingredientsPayload, type MealIngredient } from './mealIngredients';
 
 type EntityReference = string | { id?: string } | null | undefined;
 
@@ -16,6 +17,7 @@ export type PlanMeal = {
   manual_protein?: number | null;
   manual_fat?: number | null;
   manual_carbs?: number | null;
+  ingredients?: MealIngredient[] | null;
 };
 export type Placement = { meal: PlanMeal; meal_date: string; meal_type: string };
 export type ConflictMode = 'overwrite' | 'append';
@@ -48,6 +50,7 @@ export const mealCopyPayload = (meal: PlanMeal, mealDate: string, mealType: stri
   manual_protein: meal.manual_protein,
   manual_fat: meal.manual_fat,
   manual_carbs: meal.manual_carbs,
+  ingredients: ingredientsPayload(meal.ingredients ?? []),
 });
 
 export const mealsOfDay = (meals: PlanMeal[], mealDate: string) => meals.filter(meal => meal.meal_date === mealDate);

@@ -1,9 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { type AuthUser, ApiError, api } from './apiClient';
-import type { ApiShoppingRecipe, RecipeSummary } from './apiTypes';
+import type { RecipeSummary } from './apiTypes';
+import { scaleMacros } from './macros';
+import { mealRecipeMacros } from './mealIngredients';
 import { resolveMealProduct } from './mealProducts';
 import { setKitchenFractions } from './kitchenAmount';
 import { profileMealTypes } from './mealTypes';
+import { uniqueListRecipes } from './shoppingListRecipes';
 import { sortRecipes } from './recipeFilters';
 import { useMealStore, type MealDays } from './useMealStore';
 
@@ -101,11 +104,6 @@ function resolveProfileStatus(fetch: ProfileFetch, profile: { target_kcal?: numb
   if (fetch !== 'loaded') return fetch;
   if ((profile?.target_kcal ?? 0) <= 0) return 'needsOnboarding';
   return profile?.health_consent_at ? 'ready' : 'needsConsent';
-}
-
-function uniqueListRecipes(entries: ApiShoppingRecipe[]) {
-  const recipes = entries.map(entry => ({ ...entry.recipe, portions: entry.portions }));
-  return Array.from(new Map(recipes.map(recipe => [recipe.id, recipe])).values());
 }
 
 interface AppDataProviderProps {
@@ -229,11 +227,11 @@ export function AppDataProvider({ children, user, onLogout }: AppDataProviderPro
         const rec = recipes.find(r => r.id === (meal.recipe?.id || meal.recipe))
           ?? (typeof meal.recipe?.kcal === 'number' ? meal.recipe : null);
         if (rec) {
-          const mult = meal.portions_consumed || 1;
-          kcal += Math.round(rec.kcal * mult);
-          protein += parseFloat((rec.protein * mult).toFixed(1));
-          fat += parseFloat((rec.fat * mult).toFixed(1));
-          carbs += parseFloat((rec.carbs * mult).toFixed(1));
+          const macros = scaleMacros(mealRecipeMacros(meal, rec), meal.portions_consumed || 1);
+          kcal += macros.kcal;
+          protein += macros.protein;
+          fat += macros.fat;
+          carbs += macros.carbs;
         }
       } else if (meal.product) {
         const prod = resolveMealProduct(meal, userMeals);

@@ -16,10 +16,11 @@ interface PlanMealCardProps {
   isCopyMode?: boolean;
   isSelected?: boolean;
   isManual?: boolean;
+  isChanged?: boolean;
   tip?: FeatureTipId;
 }
 
-export function PlanMealCard({ title, kcal, imgSrc, recipeImage = null, isRecipe, onMenuClick, onClick, isCopyMode, isSelected, isManual, tip }: PlanMealCardProps) {
+export function PlanMealCard({ title, kcal, imgSrc, recipeImage = null, isRecipe, onMenuClick, onClick, isCopyMode, isSelected, isManual, isChanged, tip }: PlanMealCardProps) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
 
   const imageClassName = `absolute inset-0 w-full h-full object-cover transition-transform duration-500 ${isCopyMode && !isSelected ? 'grayscale opacity-70' : 'group-hover:scale-105'}`;
@@ -89,6 +90,7 @@ export function PlanMealCard({ title, kcal, imgSrc, recipeImage = null, isRecipe
       </div>
       <div className="flex flex-col px-0.5 min-w-0">
         <h3 className="font-headline font-semibold text-[12px] sm:text-[13px] text-on-surface leading-tight line-clamp-2">{title}</h3>
+        {isChanged && <span className="mt-0.5 text-[11.5px] leading-tight text-on-surface-variant">{t('plan.changedMeal')}</span>}
       </div>
     </div>
   );

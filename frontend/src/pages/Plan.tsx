@@ -41,6 +41,7 @@ import {
 import { AppLoading } from '../components/AppLoading';
 import { PlanMealCard } from '../components/PlanMealCard';
 import { tipTarget } from '../lib/featureTips';
+import { isAdjustedMeal, mealRecipeMacros } from '../lib/mealIngredients';
 import { planTipTargets } from '../lib/planTips';
 
 type PendingTransfer = {
@@ -512,9 +513,10 @@ export function Plan() {
             key={assignedMeal.id}
             {...shared}
             title={recipe.name}
-            kcal={formatCompactNumber(recipe.kcal * mult)}
+            kcal={formatCompactNumber(mealRecipeMacros(assignedMeal, recipe).kcal * mult)}
             recipeImage={recipeCoverImage(recipe)}
             isRecipe
+            isChanged={isAdjustedMeal(assignedMeal)}
             onClick={() => {
               if (!copyModeDay && !copyModeMeal) navigate(`/recipe/${recipe.id}?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
             }}

@@ -7,8 +7,10 @@ import com.mealories.server.user.User;
 import com.mealories.server.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +27,7 @@ public class MealService {
     private final ProductService productService;
     private final RecipeService recipeService;
     private final RecentMeals recentMeals;
+    private final MealIngredients mealIngredients;
 
     public List<UserMeal> findInRange(String email, LocalDate from, LocalDate to) {
         return userMealRepository.findInRange(userService.requireUser(email), from == null ? FIRST_DATE : from,
@@ -43,6 +46,7 @@ public class MealService {
         return userMealRepository.findByIdAndUser(id, userService.requireUser(email));
     }
 
+    @Transactional
     public UserMeal add(UserMeal meal, String email) {
         User user = userService.requireUser(email);
         InputChecks.require(meal.getMealDate() != null, "meal.date-missing");
@@ -52,9 +56,13 @@ public class MealService {
         meal.setUser(user);
         meal.setProduct(productService.findReferenced(meal.getProduct(), email));
         meal.setRecipe(recipeService.findReferenced(meal.getRecipe(), email));
+        List<MealIngredient> requested = meal.getIngredients();
+        meal.setIngredients(new ArrayList<>());
+        mealIngredients.replace(meal, requested);
         return userMealRepository.save(meal);
     }
 
+    @Transactional
     public Optional<UserMeal> update(UUID id, UserMeal details, String email) {
         return findOwn(id, email).map(meal -> {
             validateAmounts(details);
@@ -66,6 +74,9 @@ public class MealService {
             meal.setPortionsConsumed(details.getPortionsConsumed());
             meal.setMeasureCode(details.getMeasureCode());
             meal.setMeasureAmount(details.getMeasureAmount());
+            if (details.getIngredients() != null) {
+                mealIngredients.replace(meal, details.getIngredients());
+            }
             return userMealRepository.save(meal);
         });
     }

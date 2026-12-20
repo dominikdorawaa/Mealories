@@ -36,6 +36,8 @@ interface TipCase {
 
 const showAllRecipes = (page: Page) => page.getByRole('radio', { name: 'Wszystkie' }).click();
 
+const showAdjustButton = (page: Page) => page.getByRole('button', { name: 'Dopasuj składniki' }).evaluate(button => button.scrollIntoView({ block: 'center' }));
+
 const CASES: TipCase[] = [
   { id: 'plan-copy-day', route: '/', title: 'Zaplanuj dzień raz i skopiuj go dalej' },
   { id: 'plan-day-summary', route: '/', title: 'Zobacz cały dzień w liczbach', seen: ['plan-copy-day'] },
@@ -47,6 +49,8 @@ const CASES: TipCase[] = [
   { id: 'shopping-department', route: '/cart', title: 'Produkt trafił do złego działu?' },
   { id: 'shopping-hide-suggestion', route: '/cart', title: 'Nie chcesz tej podpowiedzi?', seen: ['shopping-department'], prepare: page => page.locator('[data-add-bar] input').click() },
   { id: 'recipe-portions', route: '/recipe/toast', title: 'Gotujesz więcej porcji?', prepare: page => page.getByRole('button', { name: 'Więcej porcji' }).evaluate(button => button.scrollIntoView({ block: 'center' })) },
+  { id: 'recipe-adjust', route: `/recipe/toast?selectDate=${isoDate(new Date())}&selectType=dinner`, title: 'Gotujesz trochę inaczej niż w przepisie?', seen: ['recipe-portions'], prepare: showAdjustButton },
+  { id: 'recipe-adjust-amount', route: `/recipe/toast?selectDate=${isoDate(new Date())}&selectType=dinner`, title: 'Odznacz to, czego nie używasz', seen: ['recipe-portions', 'recipe-adjust'], prepare: async page => { await showAdjustButton(page); await page.getByRole('button', { name: 'Dopasuj składniki' }).click(); } },
   { id: 'profile-daily-goal', route: '/profile', title: 'Skąd się wzięło 1242 kcal?' },
   { id: 'profile-weight', route: '/profile', title: 'Waga się zmieniła?', seen: ['profile-daily-goal'] },
 ];

@@ -1,3 +1,4 @@
+import type { MealIngredient } from './mealIngredients';
 import type { ProductMeasure } from './measures';
 import type { Appliance, OvenMode } from './oven';
 import type { RecipeImage, RecipeImageInput } from './recipeImage';
@@ -109,7 +110,17 @@ export type ApiMeal = {
   manual_protein: number | null;
   manual_fat: number | null;
   manual_carbs: number | null;
+  ingredients: MealIngredient[];
   created_at: string | null;
+};
+
+export type ApiMealIngredientInput = {
+  name: string;
+  amount: number;
+  unit: string;
+  section: string | null;
+  included: boolean;
+  product: EntityId | null;
 };
 
 export type ApiMealInput = {
@@ -125,6 +136,7 @@ export type ApiMealInput = {
   manual_protein?: number | null;
   manual_fat?: number | null;
   manual_carbs?: number | null;
+  ingredients?: ApiMealIngredientInput[];
 };
 
 export type ApiRecentMeal = {
@@ -194,10 +206,12 @@ export type ApiShoppingRecipe = {
   id: string;
   recipe: ApiRecipe;
   portions: number | null;
+  ingredients?: ApiRecipeIngredient[];
   created_at: string | null;
 };
 
 export type ApiShoppingRecipeInput = {
   recipe: EntityId;
   portions: number;
+  meal_id?: string;
 };

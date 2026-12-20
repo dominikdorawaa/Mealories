@@ -33,6 +33,7 @@ export function FeatureTipsProvider({ children }: { children: ReactNode }) {
   const seen = useMemo(() => new Set([...closed, ...(saved ?? NO_TIPS)]), [closed, saved]);
   const [offered, setOffered] = useState<{ userId: string; id: FeatureTipId } | null>(null);
   const offeredId = offered?.userId === userId ? offered.id : null;
+  const openTip = offeredId && !seen.has(offeredId) ? offeredId : null;
   const requests = useRef<Promise<unknown>>(Promise.resolve());
   const supported = saved !== null;
 
@@ -47,10 +48,10 @@ export function FeatureTipsProvider({ children }: { children: ReactNode }) {
   }, [userId, supported, closed]);
 
   useEffect(() => {
-    if (!userId || !supported || offeredId) return;
+    if (!userId || !supported || openTip) return;
     const waiting = TIP_IDS.filter(id => {
-      const { after } = FEATURE_TIPS[id];
-      return !seen.has(id) && (!after || seen.has(after));
+      const { after, isNextStep } = FEATURE_TIPS[id];
+      return !seen.has(id) && (!after || seen.has(after)) && (!offeredId || isNextStep);
     });
     if (waiting.length === 0) return;
     let candidate: FeatureTipId | undefined;
@@ -60,7 +61,7 @@ export function FeatureTipsProvider({ children }: { children: ReactNode }) {
       candidate = found;
     }, CHECK_EVERY_MS);
     return () => window.clearInterval(timer);
-  }, [userId, supported, offeredId, seen]);
+  }, [userId, supported, offeredId, openTip, seen]);
 
   useEffect(() => {
     let hiddenAt = Infinity;
@@ -71,8 +72,6 @@ export function FeatureTipsProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', startNewOpening);
     return () => document.removeEventListener('visibilitychange', startNewOpening);
   }, []);
-
-  const openTip = offeredId && !seen.has(offeredId) ? offeredId : null;
 
   const tips = useMemo<FeatureTips>(() => ({
     openTip,

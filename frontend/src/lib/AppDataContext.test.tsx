@@ -455,6 +455,19 @@ describe('AppDataProvider getConsumedForDay', () => {
     await waitFor(() => expect(JSON.parse(text('consumed') ?? '')).toEqual({ kcal: 1560, protein: 63, fat: 37.5, carbs: 184 }))
   })
 
+  it('counts ingredients changed for one meal instead of the recipe', async () => {
+    const eggs = { id: 'eggs', name: 'Eggs', unit: '100g', kcal: 140, protein: 12, fat: 10, carbs: 1 }
+    mocks.getProfile.mockResolvedValue({ visible_meals: ['breakfast'] })
+    mocks.getRecipes.mockResolvedValue([{ id: 'r1', kcal: 250, protein: 10, fat: 5, carbs: 30 }])
+    mocks.getMeals.mockResolvedValue([{
+      id: 'm1', meal_date: date, meal_type: 'breakfast', recipe: { id: 'r1' }, portions_consumed: 2,
+      ingredients: [{ name: 'Eggs', amount: 100, unit: 'g', included: true, product: eggs }, { name: 'More eggs', amount: 50, unit: 'g', included: false, product: eggs }],
+    }])
+    renderProvider({ date })
+
+    await waitFor(() => expect(JSON.parse(text('consumed') ?? '')).toEqual({ kcal: 280, protein: 24, fat: 20, carbs: 2 }))
+  })
+
   it('leaves out the given plan entry from the day totals', async () => {
     mocks.getProfile.mockResolvedValue({ visible_meals: ['breakfast'] })
     mocks.getRecipes.mockResolvedValue([])

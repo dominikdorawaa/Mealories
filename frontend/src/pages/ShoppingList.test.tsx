@@ -187,7 +187,7 @@ describe('ShoppingList create from plan', () => {
 
 describe('ShoppingList by recipes', () => {
   it('shows the total amount of kitchen measures in the base unit', () => {
-    APP_DATA.shoppingList = [{ id: 's1', ingredient_name: 'Olive oil', quantity: 2, unit: 'tbsp', is_checked: false }];
+    APP_DATA.shoppingList = ['Olive oil', 'Milk', 'Flour'].map(name => ({ id: name, ingredient_name: name, quantity: 2, unit: 'tbsp', is_checked: false }));
     const oil = withMeasures({ unit: '100ml' }, measure('tbsp', 15));
     APP_DATA.shoppingListRecipes = [{
       id: 'r1', name: 'Omelette', portions: 2,
@@ -442,8 +442,8 @@ describe('ShoppingList recipes view', () => {
     const toggleItem = vi.spyOn(api.shoppingList, 'toggleItem').mockResolvedValue(undefined as never);
     APP_DATA.shoppingList = ITEMS;
     APP_DATA.shoppingListRecipes = [
-      { id: 'r1', name: 'Omelette', kcal: 610.4, portions: 2, ingredients: [{ name: 'quinoa', amount: 250, unit: 'g' }, { name: 'Salt', amount: 1, unit: 'g' }] },
-      { recipe: { id: 'r2', name: 'Soup' }, portions: 1, ingredients: [] },
+      { id: 'r1', name: 'Omelette', kcal: 610.4, portions: 2, servings: 2, isChanged: true, ingredients: [{ name: 'quinoa', amount: 250, unit: 'g' }, { name: 'Salt', amount: 1, unit: 'g' }] },
+      { recipe: { id: 'r2', name: 'Soup' }, portions: 1, servings: 1, ingredients: [] },
     ];
     renderPage();
 
@@ -452,10 +452,10 @@ describe('ShoppingList recipes view', () => {
     expect(screen.queryByRole('button', { name: t('shopping.groupByCategory') })).toBeNull();
     const kcalBadge = screen.getByText('610 kcal');
     expect(kcalBadge.className).toContain('text-primary');
-    expect(kcalBadge.parentElement?.textContent).toBe(`${t('shopping.portions.few', { count: 2 })}, 610 kcal`);
+    expect(kcalBadge.parentElement?.textContent).toBe(`${t('shopping.portions.few', { count: 2 })}, 610 kcal · ${t('plan.changedMeal')}`);
     expect(screen.getByText('0 kcal').parentElement?.textContent).toBe(`${t('shopping.portions.one', { count: 1 })}, 0 kcal`);
     expect(screen.getByText(t('shopping.noRecipeIngredients'))).toBeTruthy();
-    expect((screen.getByRole('checkbox', { name: /Salt/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: /Salt/ })).toBeNull();
     expect(screen.queryByRole('button', { name: t('shopping.moveItem', { name: 'quinoa' }) })).toBeNull();
     expect(screen.queryByRole('textbox', { name: t('shopping.addField') })).toBeNull();
 
@@ -464,6 +464,37 @@ describe('ShoppingList recipes view', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Soup/ }));
     expect(screen.getByText('Recipe page')).toBeTruthy();
+  });
+
+  it('drops a product removed from the list, then the whole recipe, and brings them back after undoing', async () => {
+    vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
+    vi.spyOn(api.shoppingList, 'addItem').mockImplementation(async () => {
+      APP_DATA.shoppingList = ITEMS;
+      listListeners.forEach(listener => listener());
+      return {} as never;
+    });
+    APP_DATA.shoppingList = ITEMS;
+    APP_DATA.shoppingListRecipes = [{ id: 'r1', name: 'Salad', portions: 1, servings: 1, ingredients: [{ name: 'quinoa', amount: 1, unit: 'g' }] }];
+    renderPage();
+
+    removeFromSheet('Quinoa');
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.viewRecipes') }));
+    expect(screen.queryByText('Salad')).toBeNull();
+    expect(screen.getByText(t('shopping.noSourceRecipes'))).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole('button', { name: t('plan.snackbar.undo') }));
+    expect(await screen.findByRole('checkbox', { name: 'quinoa' })).toBeTruthy();
+  });
+
+  it('keeps recipe ingredients visible when the products could not be loaded', () => {
+    APP_DATA.shoppingList = [];
+    APP_DATA.loadFailed = { shoppingList: true, shoppingListRecipes: false };
+    APP_DATA.shoppingListRecipes = [{ id: 'r1', name: 'Salad', portions: 1, servings: 1, ingredients: [{ name: 'quinoa', amount: 1, unit: 'g' }] }];
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.viewRecipes') }));
+
+    expect((screen.getByRole('checkbox', { name: 'quinoa' }) as HTMLInputElement).disabled).toBe(true);
   });
 
   it('shows linked recipes or the empty recipes notice even when no products remain', () => {

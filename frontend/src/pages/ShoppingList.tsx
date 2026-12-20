@@ -62,6 +62,8 @@ interface SourceRecipe {
   kcal?: number | string | null;
   images?: (RecipeImageInput | null)[] | null;
   portions: number;
+  servings: number;
+  isChanged?: boolean;
   ingredients?: SourceIngredient[];
   recipe?: SourceRecipe;
 }
@@ -115,7 +117,13 @@ export function ShoppingList() {
   const outbox = useShoppingOutbox();
   const { savedProducts, ownProducts } = useSavedFood();
   const items: ShownShoppingItem[] = withPendingShopping(shoppingList || [], outbox.pending);
-  const sourceRecipes: SourceRecipe[] = shoppingListRecipes || [];
+  const listedRecipes = (shoppingListRecipes as SourceRecipe[]).map(recipe => ({
+    recipe,
+    ingredients: (recipe.ingredients ?? []).flatMap(ingredient => {
+      const shopItem = findByRecipeIngredient(items, ingredient.name);
+      return shopItem || loadFailed.shoppingList ? [{ ingredient, shopItem }] : [];
+    }),
+  })).filter(({ recipe, ingredients }) => ingredients.length > 0 || !recipe.ingredients?.length);
   const [activeTab, setActiveTab] = useState<'products' | 'recipes'>('products');
   const tabFailed = activeTab === 'products' ? loadFailed.shoppingList : loadFailed.shoppingListRecipes;
   const canClear = !loading && !loadFailed.shoppingList;
@@ -483,11 +491,11 @@ export function ShoppingList() {
           </>
         ) : (
           <div className="flex flex-col gap-5">
-            {sourceRecipes.map((r, idx) => {
+            {listedRecipes.map(({ recipe: r, ingredients }, idx) => {
               const recipe = r.recipe ?? r;
               const kcal = Math.round(Number(recipe.kcal) || 0);
               return (
-                <section key={recipe.id ?? idx}>
+                <section key={`${recipe.id}-${idx}`}>
                   <button
                     type="button"
                     onClick={() => navigate(`/recipe/${recipe.id}`)}
@@ -499,27 +507,25 @@ export function ShoppingList() {
                     <span className="flex-1 min-w-0">
                       <span className="block font-headline font-extrabold text-[15px] leading-tight tracking-tight text-on-surface line-clamp-2">{recipe.name}</span>
                       <span className="block mt-0.5 text-[12.5px] text-on-surface-variant tabular-nums">
-                        {t(`shopping.portions.${pluralForm(r.portions)}`, { count: r.portions })},{' '}
+                        {t(`shopping.portions.${pluralForm(r.servings)}`, { count: r.servings })},{' '}
                         <span className="font-semibold text-primary">{kcal} kcal</span>
+                        {r.isChanged && ` · ${t('plan.changedMeal')}`}
                       </span>
                     </span>
                     <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-on-surface-variant">chevron_right</span>
                   </button>
-                  {r.ingredients && r.ingredients.length > 0 ? (
+                  {ingredients.length > 0 ? (
                     <ul className={CARD}>
-                      {r.ingredients.map((ing, i) => {
-                        const shopItem = findByRecipeIngredient(items, ing.name);
-                        return (
-                          <ShoppingItemRow
-                            key={i}
-                            name={ing.name}
-                            amount={recipeAmount(ing, r.portions)}
-                            checked={!!shopItem?.is_checked}
-                            disabled={!shopItem}
-                            onToggle={() => shopItem && toggleCheck(shopItem.id, !!shopItem.is_checked)}
-                          />
-                        );
-                      })}
+                      {ingredients.map(({ ingredient, shopItem }, i) => (
+                        <ShoppingItemRow
+                          key={i}
+                          name={ingredient.name}
+                          amount={recipeAmount(ingredient, r.portions)}
+                          checked={!!shopItem?.is_checked}
+                          disabled={!shopItem}
+                          onToggle={() => shopItem && toggleCheck(shopItem.id, !!shopItem.is_checked)}
+                        />
+                      ))}
                     </ul>
                   ) : (
                     <p className="px-1 text-sm text-on-surface-variant">{t('shopping.noRecipeIngredients')}</p>
@@ -527,7 +533,7 @@ export function ShoppingList() {
                 </section>
               );
             })}
-            {sourceRecipes.length === 0 && (
+            {listedRecipes.length === 0 && (
               <p className="pt-12 px-6 text-center text-sm text-on-surface-variant">{t('shopping.noSourceRecipes')}</p>
             )}
           </div>
