@@ -67,6 +67,26 @@ describe('toggleMealIds', () => {
 });
 
 describe('buildShoppingAdditions', () => {
+  it('buys what was changed for this meal instead of the recipe', () => {
+    const ingredients = [
+      { name: 'Eggs', amount: 1, unit: 'pcs', included: true },
+      { name: 'Milk', amount: 50, unit: 'ml', included: false },
+      { name: 'Ham', amount: 30, unit: 'g', included: true },
+    ];
+
+    const { items, recipePortions } = buildShoppingAdditions(
+      [meal('m1', { recipe: 'r1', portions_consumed: 2, ingredients }), meal('m2', { recipe: 'r1', portions_consumed: 1 })],
+      [OMELETTE],
+    );
+
+    expect(items).toEqual([
+      { ingredient_name: 'Eggs', quantity: 4, unit: 'pcs' },
+      { ingredient_name: 'Ham', quantity: 60, unit: 'g' },
+      { ingredient_name: 'Milk', quantity: 50, unit: 'ml' },
+    ]);
+    expect(recipePortions.get('r1')).toBe(1.5);
+  });
+
   it('scales ingredients by eaten portions and merges the same name and unit', () => {
     const meals = [
       meal('m1', { recipe: { id: 'r1' }, portions_consumed: 1 }),

@@ -33,8 +33,9 @@ class MealServiceTest {
     private final ProductService productService = mock(ProductService.class);
     private final RecipeService recipeService = mock(RecipeService.class);
     private final RecentMeals recentMeals = mock(RecentMeals.class);
+    private final MealIngredients mealIngredients = mock(MealIngredients.class);
     private final MealService mealService = new MealService(userMealRepository, userService, productService,
-            recipeService, recentMeals);
+            recipeService, recentMeals, mealIngredients);
 
     private final User user = new User();
 

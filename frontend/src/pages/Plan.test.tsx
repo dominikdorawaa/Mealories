@@ -283,6 +283,17 @@ describe('Plan copying', () => {
     expect(mocks.delete).not.toHaveBeenCalled()
   })
 
+  it('marks a meal with ingredients changed only for it', () => {
+    const eggs = { id: 'eggs', name: 'Eggs', unit: '100g', kcal: 123, protein: 12, fat: 10, carbs: 1 }
+    mocks.userMeals.splice(0, 1, { ...omelette, ingredients: [{ name: 'Eggs', amount: 100, unit: 'g', included: true, product: eggs }] })
+    const { container } = renderPlan()
+
+    const card = slot(container, '2026-10-12', 'breakfast')
+    expect(card.getByText('zmieniony')).toBeTruthy()
+    expect(card.getByTestId('plan-card-kcal').textContent).toBe('123 kcal')
+    expect(screen.getAllByText('zmieniony')).toHaveLength(1)
+  })
+
   it('ignores hidden meals whose recipe no longer exists', async () => {
     mocks.userMeals.push({ id: 'meal-5', meal_date: '2026-10-14', meal_type: 'breakfast', recipe: { id: 'deleted-recipe' } })
     const { container } = renderPlan()

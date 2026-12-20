@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { type AuthUser, ApiError, api } from './apiClient';
 import type { ApiShoppingRecipe, RecipeSummary } from './apiTypes';
+import { scaleMacros } from './macros';
+import { mealRecipeMacros } from './mealIngredients';
 import { resolveMealProduct } from './mealProducts';
 import { setKitchenFractions } from './kitchenAmount';
 import { profileMealTypes } from './mealTypes';
@@ -229,11 +231,11 @@ export function AppDataProvider({ children, user, onLogout }: AppDataProviderPro
         const rec = recipes.find(r => r.id === (meal.recipe?.id || meal.recipe))
           ?? (typeof meal.recipe?.kcal === 'number' ? meal.recipe : null);
         if (rec) {
-          const mult = meal.portions_consumed || 1;
-          kcal += Math.round(rec.kcal * mult);
-          protein += parseFloat((rec.protein * mult).toFixed(1));
-          fat += parseFloat((rec.fat * mult).toFixed(1));
-          carbs += parseFloat((rec.carbs * mult).toFixed(1));
+          const macros = scaleMacros(mealRecipeMacros(meal, rec), meal.portions_consumed || 1);
+          kcal += macros.kcal;
+          protein += macros.protein;
+          fat += macros.fat;
+          carbs += macros.carbs;
         }
       } else if (meal.product) {
         const prod = resolveMealProduct(meal, userMeals);

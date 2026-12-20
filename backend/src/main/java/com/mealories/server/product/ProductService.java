@@ -2,6 +2,7 @@ package com.mealories.server.product;
 
 import com.mealories.server.handler.ApiException;
 import com.mealories.server.handler.InputChecks;
+import com.mealories.server.meal.MealIngredientRepository;
 import com.mealories.server.meal.UserMealRepository;
 import com.mealories.server.recipe.RecipeIngredientRepository;
 import com.mealories.server.user.User;
@@ -35,6 +36,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final UserMealRepository userMealRepository;
+    private final MealIngredientRepository mealIngredientRepository;
     private final RecipeIngredientRepository recipeIngredientRepository;
     private final SavedProductRepository savedProductRepository;
     private final MeasureKindRepository measureKindRepository;
@@ -170,7 +172,8 @@ public class ProductService {
             throw new ApiException(HttpStatus.FORBIDDEN, FORBIDDEN);
         }
 
-        if (userMealRepository.existsByProduct(product) || recipeIngredientRepository.existsByProduct(product)) {
+        if (userMealRepository.existsByProduct(product) || mealIngredientRepository.existsByProduct(product)
+                || recipeIngredientRepository.existsByProduct(product)) {
             product.setDeletedAt(OffsetDateTime.now());
             productRepository.save(product);
         } else {

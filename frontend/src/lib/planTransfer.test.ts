@@ -58,7 +58,11 @@ describe('planTransfer', () => {
       manual_protein: undefined,
       manual_fat: undefined,
       manual_carbs: undefined,
+      ingredients: [],
     });
+    const ingredients = [{ name: 'Eggs', amount: 2, unit: 'piece', included: false }];
+    expect(mealCopyPayload({ ...recipeMeal, ingredients }, '2026-10-20', 'dinner').ingredients)
+      .toEqual([{ ...ingredients[0], section: null, product: null }]);
     expect(mealCopyPayload(productMeal, '2026-10-20', 'lunch')).toMatchObject({ recipe: null, product: { id: 'product-1' } });
     expect(mealCopyPayload({ ...productMeal, measure_code: 'piece', measure_amount: 2 }, '2026-10-20', 'lunch'))
       .toMatchObject({ portions_consumed: 150, measure_code: 'piece', measure_amount: 2 });

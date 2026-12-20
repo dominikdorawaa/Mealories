@@ -335,6 +335,31 @@ class OffImportIntegrationTest {
     }
 
     @Test
+    void hidesOutdatedProductsThatWereAddedToOneMeal() throws IOException {
+        Product added = storedOffProduct("5901234123457", "Kysané podmáslí");
+        UUID userId = addToOneMeal(added);
+
+        ImportReport report = importService.importDump(dump(skyr("Skyr naturalny", 64.6)));
+
+        assertThat(report.hiddenInUse()).isEqualTo(1);
+        assertThat(report.removed()).isZero();
+        assertThat(productRepository.findById(added.getId()).orElseThrow().getDeletedAt()).isNotNull();
+        jdbcTemplate.update("delete from user_meals where user_id = ?", userId);
+    }
+
+    private UUID addToOneMeal(Product product) {
+        UUID userId = UUID.randomUUID();
+        UUID mealId = UUID.randomUUID();
+        jdbcTemplate.update("insert into app_users (id, email, password_hash) values (?, ?, 'hash')",
+                userId, userId + "@example.com");
+        jdbcTemplate.update("insert into user_meals (id, user_id, meal_date, meal_type) "
+                + "values (?, ?, current_date, 'breakfast')", mealId, userId);
+        jdbcTemplate.update("insert into user_meal_ingredients (id, meal_id, product_id, name, amount, unit, included, position) "
+                + "values (?, ?, ?, 'Extra', 200, 'g', true, 0)", UUID.randomUUID(), mealId, product.getId());
+        return userId;
+    }
+
+    @Test
     void hidesOutdatedProductsThatAreUsedInRecipes() throws IOException {
         Product inRecipe = storedOffProduct("5901234123457", "Kysané podmáslí");
         UUID recipeId = UUID.randomUUID();
@@ -521,6 +546,7 @@ class OffImportIntegrationTest {
         jdbcTemplate.update("insert into user_meals (id, user_id, product_id, meal_date, meal_type, measure_code, "
                 + "measure_amount) values (?, ?, ?, current_date, 'BREAKFAST', 'g', 200)",
                 UUID.randomUUID(), userId, juice.getId());
+        UUID adjusterId = addToOneMeal(juice);
         UUID recipeId = UUID.randomUUID();
         jdbcTemplate.update("insert into recipes (id, name) values (?, 'Koktajl')", recipeId);
         jdbcTemplate.update("insert into recipe_ingredients (id, recipe_id, name, amount, unit, product_id) "
@@ -534,6 +560,9 @@ class OffImportIntegrationTest {
                 String.class, juice.getId())).isEqualTo("ml");
         assertThat(jdbcTemplate.queryForObject("select unit from recipe_ingredients where product_id = ?",
                 String.class, juice.getId())).isEqualTo("ml");
+        assertThat(jdbcTemplate.queryForObject("select unit from user_meal_ingredients where product_id = ?",
+                String.class, juice.getId())).isEqualTo("ml");
+        jdbcTemplate.update("delete from user_meals where user_id = ?", adjusterId);
         jdbcTemplate.update("delete from recipe_ingredients where recipe_id = ?", recipeId);
         jdbcTemplate.update("delete from recipes where id = ?", recipeId);
     }

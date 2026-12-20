@@ -116,6 +116,18 @@ describe('FeatureTipsProvider', () => {
     expect(screen.getByText(SCAN)).toBeTruthy();
   });
 
+  it('shows the next step of a tutorial in the same opening', async () => {
+    render(app(['recipe-adjust', 'recipe-adjust-amount', 'profile-daily-goal']));
+    await wait();
+    gotIt();
+    await wait(HALF_HOUR_MS);
+    expect(screen.queryByText(t('tips.recipe-adjust.title'))).toBeNull();
+    expect(screen.getByRole('region', { name: t('tips.recipe-adjust-amount.title') })).toBeTruthy();
+    gotIt();
+    await wait();
+    expect(screen.queryByText(t('tips.profile-daily-goal.title', { kcal: 0 }))).toBeNull();
+  });
+
   it('does not count a short break as a new opening', async () => {
     render(app(['plan-copy-day', 'add-food-scan']));
     await wait();

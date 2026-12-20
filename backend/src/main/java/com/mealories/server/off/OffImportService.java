@@ -48,6 +48,7 @@ public class OffImportService {
     static final String HIDE_USED = """
             UPDATE products SET deleted_at = now()
             WHERE id IN (%s) AND (EXISTS (SELECT 1 FROM user_meals m WHERE m.product_id = products.id)
+                OR EXISTS (SELECT 1 FROM user_meal_ingredients i WHERE i.product_id = products.id)
                 OR EXISTS (SELECT 1 FROM recipe_ingredients r WHERE r.product_id = products.id)
                 OR EXISTS (SELECT 1 FROM saved_products s WHERE s.product_id = products.id))
             """;
@@ -56,6 +57,8 @@ public class OffImportService {
             "UPDATE user_meals SET measure_code = ? WHERE product_id = ? AND measure_code = ?";
     static final String SWITCH_INGREDIENT_UNIT =
             "UPDATE recipe_ingredients SET unit = ? WHERE product_id = ? AND unit = ?";
+    static final String SWITCH_MEAL_INGREDIENT_UNIT =
+            "UPDATE user_meal_ingredients SET unit = ? WHERE product_id = ? AND unit = ?";
     static final String MEASURE_COVERAGE = """
             SELECT COUNT(*) AS products,
                    COUNT(*) FILTER (WHERE p.unit = '100ml') AS in_milliliters,
@@ -235,6 +238,7 @@ public class OffImportService {
                 .toList();
         jdbcTemplate.batchUpdate(SWITCH_MEAL_MEASURE, arguments);
         jdbcTemplate.batchUpdate(SWITCH_INGREDIENT_UNIT, arguments);
+        jdbcTemplate.batchUpdate(SWITCH_MEAL_INGREDIENT_UNIT, arguments);
     }
 
     private record UnitSwitch(UUID productId, String from, String to) {

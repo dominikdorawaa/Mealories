@@ -3,7 +3,7 @@ import { ovenOfRecipe } from '../lib/oven';
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import { useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/apiClient';
-import type { ApiRecipe, ApiRecipeIngredient } from '../lib/apiTypes';
+import type { ApiRecipe } from '../lib/apiTypes';
 import { useAppData } from '../lib/AppDataContext';
 import { usePlannedMealLoader } from '../lib/plannedMeal';
 import { useShownMealDays } from '../lib/useShownMealDays';
@@ -15,15 +15,16 @@ import { recipeImages } from '../lib/recipeImage';
 import { NutritionSummary } from '../components/NutritionSummary';
 import { recipeExtraNutrients, type ExtraNutrient } from '../lib/nutrients';
 import { addSelectionAfterItem, markSelectionItemDeleted, readPlanSelection } from '../lib/planSelection';
-import { groupBySection, sectionHeading, sectionsFromIngredients } from '../lib/ingredientSections';
-import { ingredientAmountLabel, ingredientGrams, ingredientNutrition, ingredientsWithoutProduct } from '../lib/recipeIngredient';
+import { includedIngredients, ingredientsForPortion, mealRecipeMacros, ownIngredients, portionWeight, type MealIngredient } from '../lib/mealIngredients';
+import { useMealIngredients } from '../lib/useMealIngredients';
+import { portionsAccusative, portionWord } from '../lib/portionWords';
+import { ingredientsWithoutProduct } from '../lib/recipeIngredient';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { hasPreviousScreen } from '../lib/backNavigation';
 import { announceDeletedRecipe } from '../lib/deletedRecipe';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { UndoSnackbar } from '../components/UndoSnackbar';
-import { pluralForm, t, type MessageKey } from '../i18n';
-import { macroTextClass } from '../lib/macroColors';
+import { t } from '../i18n';
 import { AMOUNT_LIMITS } from '../lib/inputLimits';
 import { formatCompactNumber } from '../lib/compactNumber';
 import { scaleMacros } from '../lib/macros';
@@ -36,7 +37,7 @@ import { PlanTargetSheet } from '../components/PlanTargetSheet';
 import { PlanAction, PlanActionGroup, PlanActionSheet, PlanSheetThumb } from '../components/PlanActionSheet';
 import { addToMealLabel, planTargetMeals } from '../lib/planTarget';
 import { DetailsSkeleton } from '../components/LoadingSkeletons';
-import { tipTarget } from '../lib/featureTips';
+import { RecipeIngredientsSection } from '../components/RecipeIngredientsSection';
 
 const DEFAULT_RECIPE_WEIGHT = 300;
 const GRAMS_MEASURE = 'g';
@@ -47,18 +48,9 @@ const SAVED_GRAMS_TOLERANCE = 0.5;
 type AmountInputType = 'portions' | 'grams' | 'quick-pick';
 
 const QUICK_PICK_MULTIPLIERS = [0.5, 1, 1.5, 2];
-const PORTION_STEP = 0.5;
 
-function portionForm(count: number): string {
-  return Number.isInteger(count) ? pluralForm(count) : 'fraction';
-}
-
-function portionWord(count: number): string {
-  return t(`recipeDetails.portionWord.${portionForm(count)}` as MessageKey);
-}
-
-function portionsAccusative(count: number): string {
-  return t(`recipeDetails.portionsAccusative.${portionForm(count)}` as MessageKey, { count: Math.round(count * 100) / 100 });
+function weightOfPortion(ingredients: MealIngredient[], portions: number | null | undefined): number {
+  return portionWeight(ingredients) || DEFAULT_RECIPE_WEIGHT / (portions || 1);
 }
 
 function toNumber(value: number | string | null | undefined): number {
@@ -77,8 +69,8 @@ export function RecipeDetails() {
   const mealId = searchParams.get('mealId');
 
   const [recipe, setRecipe] = useState<ApiRecipe | null>(null);
-  const [ingredients, setIngredients] = useState<ApiRecipeIngredient[]>([]);
-  const [totalWeight, setTotalWeight] = useState<number>(0);
+  const meal = useMealIngredients(recipe);
+  const { load: loadMealIngredients } = meal;
   const [loading, setLoading] = useState(true);
   const [showMenu, setShowMenu] = useState(false);
   const [viewedImage, setViewedImage] = useState<number | null>(null);
@@ -87,7 +79,6 @@ export function RecipeDetails() {
   const [portionInput, setPortionInput] = useState<number | ''>(1);
   const [gramInput, setGramInput] = useState<number | ''>(100);
   const [quickPickPortions, setQuickPickPortions] = useState<number | null>(null);
-  const [ingredientPortions, setIngredientPortions] = useState<number | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -109,7 +100,6 @@ export function RecipeDetails() {
   const sheetMeals = useMemo(() => planTargetMeals(mealTypes), [mealTypes]);
 
   const basePortions = recipe?.portions || 1;
-  const safeWeight = (totalWeight && totalWeight > 0) ? totalWeight : DEFAULT_RECIPE_WEIGHT;
 
   const loadPlannedMeal = usePlannedMealLoader();
 
@@ -120,17 +110,11 @@ export function RecipeDetails() {
       if (!id) return;
       setLoading(true);
       let loaded: ApiRecipe | null = null;
-      let weight = DEFAULT_RECIPE_WEIGHT;
 
       try {
         loaded = await api.recipes.getById(id);
-        const loadedIngredients = Array.isArray(loaded?.ingredients) ? loaded.ingredients : [];
-        const ingredientWeight = loadedIngredients.reduce((sum, ingredient) => sum + (ingredientGrams(ingredient) ?? 0), 0);
-        weight = ingredientWeight > 0 ? ingredientWeight : DEFAULT_RECIPE_WEIGHT;
         if (cancelled) return;
         setRecipe(loaded ?? null);
-        setIngredients(loadedIngredients);
-        setTotalWeight(weight);
         setSaved(Boolean(loaded?.saved));
       } catch (err) {
         console.error('Error loading recipe:', err);
@@ -142,8 +126,9 @@ export function RecipeDetails() {
           if (mealData && !cancelled) {
             const portions = mealData.portions_consumed;
             setSavedPortions(portions);
+            loadMealIngredients(mealData.ingredients);
             if (mealData.measure_code === GRAMS_MEASURE) {
-              const calculatedGrams = portions * (weight / (loaded.portions || 1));
+              const calculatedGrams = portions * weightOfPortion(ownIngredients(mealData) ?? ingredientsForPortion(loaded.ingredients, loaded.portions), loaded.portions);
               const storedGrams = mealData.measure_amount;
               const grams = storedGrams != null && Math.abs(storedGrams - calculatedGrams) < SAVED_GRAMS_TOLERANCE
                 ? storedGrams
@@ -173,21 +158,20 @@ export function RecipeDetails() {
     return () => {
       cancelled = true;
     };
-  }, [id, mealId, loadPlannedMeal]);
+  }, [id, mealId, loadPlannedMeal, loadMealIngredients]);
 
-  const gramsPerPortion = safeWeight / basePortions;
+  const gramsPerPortion = weightOfPortion(meal.ingredients, recipe?.portions);
   const consumedPortions =
     inputType === 'portions' ? toNumber(portionInput) :
     inputType === 'grams' ? toNumber(gramInput) / gramsPerPortion :
     (quickPickPortions || 0);
 
-  const unchangedPlanItem = Boolean(mealId) && (savedPortions === null || (
+  const unchangedPlanItem = Boolean(mealId) && !meal.isUnsaved && (savedPortions === null || (
     inputType === savedInputType
     && (inputType === 'grams' ? gramInput === savedGrams : Math.abs(consumedPortions - savedPortions) < 1e-9)
   ));
 
   const nutritionPortions = unchangedPlanItem && savedPortions !== null ? savedPortions : consumedPortions;
-  const activeIngredientPortions = ingredientPortions !== null ? ingredientPortions : basePortions;
 
   const amountMeasure = inputType === 'grams'
     ? { measure_code: GRAMS_MEASURE, measure_amount: toNumber(gramInput) }
@@ -202,7 +186,7 @@ export function RecipeDetails() {
 
     if (mealId) {
       try {
-        await api.meals.update(mealId, { portions_consumed: consumedPortions, ...amountMeasure });
+        await api.meals.update(mealId, { portions_consumed: consumedPortions, ...amountMeasure, ...meal.payload });
         await refreshMeals();
         navigate('/');
       } catch {
@@ -218,7 +202,8 @@ export function RecipeDetails() {
         meal_date: targetDate,
         meal_type: targetType,
         portions_consumed: consumedPortions,
-        ...amountMeasure
+        ...amountMeasure,
+        ...meal.payload,
       });
     } catch (err) {
       console.error("Error adding meal:", err);
@@ -298,15 +283,15 @@ export function RecipeDetails() {
     );
   }
 
-  const recipeMacros = { kcal: recipe.kcal ?? 0, protein: recipe.protein ?? 0, fat: recipe.fat ?? 0, carbs: recipe.carbs ?? 0 };
+  const recipeMacros = mealRecipeMacros({ ingredients: meal.changedIngredients }, recipe);
+  const savedMacros = mealRecipeMacros({ ingredients: meal.saved }, recipe);
+  const usedIngredients = includedIngredients(meal.ingredients);
   const currentMacros = scaleMacros(recipeMacros, nutritionPortions);
   const planMode = Boolean(selectDate && selectType);
   const isOwn = recipe.own !== false;
   const steps = stepsOfRecipe(recipe);
-  const withoutProduct = ingredientsWithoutProduct(ingredients);
-  const sectionedIngredients = sectionsFromIngredients(ingredients);
-  const ingredientGroups = groupBySection(sectionedIngredients.ingredients, sectionedIngredients.sections);
-  const extraNutrients = recipeExtraNutrients(ingredients, basePortions);
+  const withoutProduct = ingredientsWithoutProduct(usedIngredients);
+  const extraNutrients = recipeExtraNutrients(usedIngredients, 1);
   const extraNutrientNotes = Object.fromEntries(
     Object.entries(extraNutrients.missing).map(([nutrient, names]) => [nutrient as ExtraNutrient, t('nutrients.incomplete', { names: names.join(', ') })]),
   );
@@ -322,6 +307,17 @@ export function RecipeDetails() {
   const mealIndex = mealTypes.findIndex(meal => meal.id === activeMealType);
   const consumedForDay = (date: string) => getConsumedForDay(date, mealId);
   const thumb = <PlanSheetThumb kind="recipe" recipeImage={images[0] ?? null} alt={recipe.name} />;
+
+  const changeIngredients = (next: MealIngredient[] | null) => {
+    const losesWeight = next !== null && includedIngredients(next).length > 0 && portionWeight(next) === 0 && portionWeight(meal.original) > 0;
+    if (losesWeight) {
+      onUnitChange(PORTIONS_MEASURE);
+    } else if (inputType === 'grams') {
+      const grams = consumedPortions * weightOfPortion(next ?? meal.original, recipe.portions);
+      setGramInput(Math.min(AMOUNT_LIMITS.g, Math.round(grams * 10) / 10));
+    }
+    meal.set(next);
+  };
 
   const onAmountChange = (next: number | '') => {
     if (inputType === 'grams') {
@@ -432,7 +428,7 @@ export function RecipeDetails() {
             macroSplit={recipeMacros}
             tableColumns={[{
               label: t('nutrients.recipePortion'),
-              values: { kcal: recipe.kcal, protein: recipe.protein, fat: recipe.fat, carbs: recipe.carbs, ...extraNutrients.values },
+              values: { ...recipeMacros, ...extraNutrients.values },
             }]}
             tableNotes={extraNutrientNotes}
             notice={withoutProduct.length > 0 && (
@@ -455,83 +451,15 @@ export function RecipeDetails() {
           />
         </div>
 
-        {ingredients.length > 0 && (
-          <section className="px-4 mt-8 flex flex-col">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-headline font-extrabold text-lg tracking-tight text-on-surface">{t('recipeDetails.ingredients')}</h2>
-              <div className="flex items-center h-9 rounded-full bg-surface-container-low">
-                <button
-                  type="button"
-                  onClick={() => setIngredientPortions(Math.max(PORTION_STEP, activeIngredientPortions - PORTION_STEP))}
-                  aria-label={t('recipeDetails.fewerPortions')}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface active:scale-90 transition-transform"
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">remove</span>
-                </button>
-                <span className="min-w-16 px-1 text-center text-[13.5px] font-bold tabular-nums text-on-surface whitespace-nowrap">
-                  {formatCompactNumber(activeIngredientPortions, 2)} {portionWord(activeIngredientPortions)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIngredientPortions(activeIngredientPortions + PORTION_STEP)}
-                  aria-label={t('recipeDetails.morePortions')}
-                  {...tipTarget('recipe-portions')}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-on-surface active:scale-90 transition-transform"
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px]">add</span>
-                </button>
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 mt-1 min-h-8">
-              <span className="text-[13px] text-on-surface-variant">
-                {t('recipeDetails.ingredientsFor', { portions: portionsAccusative(activeIngredientPortions) })} · {formatCompactNumber(activeIngredientPortions * gramsPerPortion)} g
-              </span>
-              {Math.abs(activeIngredientPortions - basePortions) > 1e-9 && (
-                <button
-                  type="button"
-                  onClick={() => setIngredientPortions(null)}
-                  className="flex items-center gap-1 text-[13px] font-bold text-primary px-2 py-1.5 rounded-lg active:scale-95 transition-transform"
-                >
-                  <span aria-hidden="true" className="material-symbols-outlined text-[16px]">restart_alt</span>
-                  {t('recipeDetails.wholeRecipe')}
-                </button>
-              )}
-            </div>
-
-            {ingredientGroups.map((group, groupIndex) => (
-              <div key={group.section?.name ?? 'all'} className={`flex flex-col ${groupIndex > 0 ? 'mt-5 pt-4 border-t border-outline-variant/20' : ''}`}>
-                {group.section && (
-                  <h3 className={`${groupIndex > 0 ? '' : 'mt-4'} mb-1 font-headline font-bold text-[15px] text-on-surface`}>{sectionHeading(group.section.name)}</h3>
-                )}
-                <div className="flex flex-col divide-y divide-outline-variant/10">
-                  {group.items.map(({ ingredient: ing, index: idx }) => {
-                    const exactAmount = (Number(ing.amount) || 0) * (activeIngredientPortions / basePortions);
-                    const nutrition = ingredientNutrition({ ...ing, amount: exactAmount });
-                    return (
-                      <div key={idx} data-testid="recipe-ingredient" className="flex items-start justify-between gap-3 py-3">
-                        <div className="flex flex-col gap-1 min-w-0">
-                          <span className="font-semibold text-[15px] text-on-surface capitalize break-words leading-snug">{ing.name}</span>
-                          {nutrition ? (
-                            <span className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] tabular-nums leading-tight">
-                              <span data-testid="ingredient-kcal" className="text-primary"><b className="font-bold">{formatCompactNumber(nutrition.kcal)}</b> kcal</span>
-                              <span className={macroTextClass.protein}>{t('plan.summary.proteinShort')} <b className="font-bold">{formatCompactNumber(nutrition.protein, 1)}</b></span>
-                              <span className={macroTextClass.fat}>{t('plan.summary.fatShort')} <b className="font-bold">{formatCompactNumber(nutrition.fat, 1)}</b></span>
-                              <span className={macroTextClass.carbs}>{t('plan.summary.carbsShort')} <b className="font-bold">{formatCompactNumber(nutrition.carbs, 1)}</b></span>
-                            </span>
-                          ) : (
-                            <span className="text-[12.5px] italic text-on-surface-variant">{t('nutrients.noData')}</span>
-                          )}
-                        </div>
-                        <span className="text-sm font-semibold text-on-surface-variant whitespace-nowrap shrink-0 text-right">
-                          {ingredientAmountLabel({ ...ing, amount: exactAmount })}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </section>
+        {meal.ingredients.length > 0 && (
+          <RecipeIngredientsSection
+            meal={meal}
+            basePortions={basePortions}
+            gramsPerPortion={gramsPerPortion}
+            adjustable={planMode}
+            kcalPerPortion={recipeMacros.kcal}
+            onChange={changeIngredients}
+          />
         )}
 
         {planMode && profile && (
@@ -541,7 +469,7 @@ export function RecipeDetails() {
                 dayWithoutItem={getConsumedForDay(activeDate, mealId)}
                 item={currentMacros}
                 targets={profile}
-                previousItem={mealId && savedPortions !== null ? scaleMacros(recipeMacros, savedPortions) : null}
+                previousItem={mealId && savedPortions !== null ? scaleMacros(savedMacros, savedPortions) : null}
               />
             ) : (
               <MealDayNotice date={activeDate} className="w-full h-[70px]" />
@@ -598,7 +526,7 @@ export function RecipeDetails() {
           {planMode ? (
             <button
               onClick={() => handleAddMeal()}
-              disabled={isAdding || !(consumedPortions > 0) || unchangedPlanItem}
+              disabled={isAdding || !(consumedPortions > 0) || !meal.hasIncluded || unchangedPlanItem}
               className="w-full h-[52px] rounded-2xl bg-primary text-on-primary font-headline font-extrabold text-base flex items-center justify-center active:scale-[0.98] transition-transform disabled:bg-surface-container-high disabled:text-on-surface-variant"
             >
               {isAdding ? (
