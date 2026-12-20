@@ -81,6 +81,13 @@ describe('BottomNav', () => {
     expect(screen.getByRole('navigation').querySelector('div')?.className).toContain('bottom-[calc(0.5rem+env(safe-area-inset-bottom))]')
   })
 
+  it('covers the page content scrolled below it', () => {
+    renderApp()
+
+    const classes = screen.getByTestId('tab-bar').className.split(' ')
+    expect(classes).toContain('bg-surface-container-lowest')
+  })
+
   it('uses rounded rectangles for the bar and its tabs', () => {
     renderApp()
 

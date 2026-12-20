@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ShoppingFromPlanPicker } from './ShoppingFromPlanPicker';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import type { MealType } from '../lib/mealTypes';
 import type { PlanMeal } from '../lib/shoppingFromPlan';
 
@@ -45,6 +45,7 @@ function renderPicker(props: Partial<Parameters<typeof ShoppingFromPlanPicker>[0
 
 const dayCheckbox = (day: string) => screen.getByRole('checkbox', { name: t('shopping.selectDay', { day }) });
 const mealCheckbox = (name: string) => screen.getByRole('checkbox', { name: t('shopping.selectMeal', { name }) });
+const preset = (key: MessageKey) => screen.getByRole('button', { name: t(key) }) as HTMLButtonElement;
 const addButton = (count: number) => screen.getByRole('button', { name: new RegExp(`\\(${count}\\)`) });
 
 beforeEach(() => {
@@ -89,6 +90,94 @@ describe('ShoppingFromPlanPicker', () => {
     expect(mealCheckbox('Breakfast: Omelette').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(addButton(2));
     expect(onConfirm).toHaveBeenCalledWith([MEALS[0], MEALS[1]]);
+  });
+
+  it('selects the meals of today and tomorrow with one tap', () => {
+    renderPicker();
+
+    fireEvent.click(preset('shopping.presetTodayAndTomorrow'));
+
+    expect(preset('shopping.presetTodayAndTomorrow').getAttribute('aria-pressed')).toBe('true');
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('false');
+    expect(dayCheckbox('Dzisiaj').getAttribute('aria-checked')).toBe('true');
+    expect(dayCheckbox('Jutro').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('replaces earlier choices with the preset and clears them when tapped again', () => {
+    renderPicker();
+
+    fireEvent.click(mealCheckbox('Dinner: Pizza'));
+    fireEvent.click(preset('shopping.presetToday'));
+    fireEvent.click(addButton(2));
+    expect(onConfirm).toHaveBeenCalledWith([MEALS[0], MEALS[1]]);
+
+    fireEvent.click(preset('shopping.presetToday'));
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('false');
+    expect(addButton(0)).toBeTruthy();
+  });
+
+  it('stops marking the preset after a meal is changed by hand', () => {
+    renderPicker();
+
+    fireEvent.click(preset('shopping.presetWeek'));
+    fireEvent.click(mealCheckbox('Dinner: Pizza'));
+
+    expect(preset('shopping.presetWeek').getAttribute('aria-pressed')).toBe('false');
+    expect(mealCheckbox('Dinner: Pizza').getAttribute('aria-checked')).toBe('false');
+    expect(mealCheckbox('Dinner: Spaghetti').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('marks the preset again after a changed meal is restored, so the next tap clears it', () => {
+    renderPicker();
+
+    fireEvent.click(preset('shopping.presetToday'));
+    fireEvent.click(mealCheckbox('Dinner: Spaghetti'));
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(mealCheckbox('Dinner: Spaghetti'));
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(preset('shopping.presetToday'));
+    expect(addButton(0)).toBeTruthy();
+  });
+
+  it('marks only the tapped preset when several cover the same meals', () => {
+    renderPicker({ meals: MEALS.filter(meal => meal.meal_date === '2026-10-17') });
+
+    fireEvent.click(preset('shopping.presetToday'));
+
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('true');
+    expect(preset('shopping.presetWeek').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('selects the new day when the sheet stays open past midnight', () => {
+    renderPicker();
+
+    fireEvent.click(preset('shopping.presetToday'));
+    vi.setSystemTime(new Date(2026, 9, 18, 0, 5));
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.nextWeek') }));
+    expect(preset('shopping.presetToday').getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(preset('shopping.presetToday'));
+    expect(dayCheckbox('Dzisiaj').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('18.10 - 24.10')).toBeTruthy();
+  });
+
+  it('goes back to the current week when a preset is picked', () => {
+    renderPicker();
+
+    fireEvent.click(screen.getByRole('button', { name: t('shopping.nextWeek') }));
+    fireEvent.click(preset('shopping.presetToday'));
+
+    expect(screen.getByText('17.10 - 23.10')).toBeTruthy();
+    expect(dayCheckbox('Dzisiaj').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('blocks presets for days without meals', () => {
+    renderPicker({ meals: MEALS.filter(meal => meal.meal_date !== '2026-10-17') });
+
+    expect(preset('shopping.presetToday').disabled).toBe(true);
+    expect(preset('shopping.presetTodayAndTomorrow').disabled).toBe(false);
   });
 
   it('marks a partly selected day and clears it with the day checkbox', () => {

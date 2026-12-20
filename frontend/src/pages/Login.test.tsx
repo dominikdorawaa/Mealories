@@ -423,6 +423,24 @@ describe('Login screen', () => {
     expect(screen.getByText('Wpisz wszystkie 6 cyfr kodu.')).toBeTruthy()
   })
 
+  it.each([
+    ['sign-up', 'Wpisz go, żeby potwierdzić adres.'],
+    ['reset', 'Wpisz go i wybierz nowe hasło.'],
+  ])('shows the email on its own line in the %s code step', async (step, instruction) => {
+    if (step === 'reset') {
+      renderAt('/login')
+      type('E-mail', 'ania@example.com')
+      await click('Nie pamiętasz hasła?')
+    } else {
+      renderAt('/sign-up')
+      await fillSignUp()
+    }
+
+    const email = screen.getByText('ania@example.com')
+    expect(email.classList.contains('block')).toBe(true)
+    expect(email.nextSibling?.textContent).toBe(instruction)
+  })
+
   it('goes back to the form from the code step', async () => {
     renderAt('/sign-up')
     await fillSignUp()
