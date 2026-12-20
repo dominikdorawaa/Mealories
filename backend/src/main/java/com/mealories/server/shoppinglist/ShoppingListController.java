@@ -2,6 +2,8 @@ package com.mealories.server.shoppinglist;
 
 import com.mealories.server.handler.ApiException;
 import com.mealories.server.handler.InputChecks;
+import com.mealories.server.meal.MealService;
+import com.mealories.server.recipe.Recipe;
 import com.mealories.server.recipe.RecipeService;
 import com.mealories.server.user.User;
 import com.mealories.server.user.UserRepository;
@@ -23,6 +25,9 @@ public class ShoppingListController {
     public record ItemUpdate(String ingredientName, Boolean keepDepartment, Boolean isChecked) {
     }
 
+    public record NewListRecipe(Recipe recipe, Double portions, UUID mealId) {
+    }
+
     @Autowired
     private ShoppingListRepository shoppingListRepository;
 
@@ -34,6 +39,9 @@ public class ShoppingListController {
 
     @Autowired
     private RecipeService recipeService;
+
+    @Autowired
+    private MealService mealService;
 
     @Autowired
     private ShoppingDepartmentService departmentService;
@@ -77,17 +85,22 @@ public class ShoppingListController {
     }
 
     @PostMapping("/recipes")
-    public ResponseEntity<?> addRecipeToList(@RequestBody ShoppingListRecipe recipe, Authentication authentication) {
+    public ResponseEntity<?> addRecipeToList(@RequestBody NewListRecipe request, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated())
             return unauthorized();
         User user = getUser(authentication);
-        InputChecks.requirePortions(recipe.getPortions());
-        recipe.setId(null);
-        recipe.setUser(user);
-        recipe.setRecipe(recipeService.findReferenced(recipe.getRecipe(), user.getEmail()));
-        if (recipe.getRecipe() == null)
+        InputChecks.requirePortions(request.portions());
+        ShoppingListRecipe listRecipe = new ShoppingListRecipe();
+        listRecipe.setUser(user);
+        listRecipe.setPortions(request.portions());
+        listRecipe.setRecipe(recipeService.findReferenced(request.recipe(), user.getEmail()));
+        if (listRecipe.getRecipe() == null)
             throw new ApiException(HttpStatus.BAD_REQUEST, "error.validation-failed");
-        return ResponseEntity.ok(shoppingListRecipeRepository.save(recipe));
+        if (request.mealId() != null) {
+            listRecipe.copyIngredients(mealService.findOwn(request.mealId(), user.getEmail())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "error.not-found")));
+        }
+        return ResponseEntity.ok(shoppingListRecipeRepository.save(listRecipe));
     }
 
     @Transactional

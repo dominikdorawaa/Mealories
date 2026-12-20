@@ -206,10 +206,12 @@ export type ApiShoppingRecipe = {
   id: string;
   recipe: ApiRecipe;
   portions: number | null;
+  ingredients?: ApiRecipeIngredient[];
   created_at: string | null;
 };
 
 export type ApiShoppingRecipeInput = {
   recipe: EntityId;
   portions: number;
+  meal_id?: string;
 };

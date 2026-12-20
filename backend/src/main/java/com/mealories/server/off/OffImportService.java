@@ -59,6 +59,8 @@ public class OffImportService {
             "UPDATE recipe_ingredients SET unit = ? WHERE product_id = ? AND unit = ?";
     static final String SWITCH_MEAL_INGREDIENT_UNIT =
             "UPDATE user_meal_ingredients SET unit = ? WHERE product_id = ? AND unit = ?";
+    static final String SWITCH_LIST_INGREDIENT_UNIT =
+            "UPDATE shopping_list_recipe_ingredients SET unit = ? WHERE product_id = ? AND unit = ?";
     static final String MEASURE_COVERAGE = """
             SELECT COUNT(*) AS products,
                    COUNT(*) FILTER (WHERE p.unit = '100ml') AS in_milliliters,
@@ -239,6 +241,7 @@ public class OffImportService {
         jdbcTemplate.batchUpdate(SWITCH_MEAL_MEASURE, arguments);
         jdbcTemplate.batchUpdate(SWITCH_INGREDIENT_UNIT, arguments);
         jdbcTemplate.batchUpdate(SWITCH_MEAL_INGREDIENT_UNIT, arguments);
+        jdbcTemplate.batchUpdate(SWITCH_LIST_INGREDIENT_UNIT, arguments);
     }
 
     private record UnitSwitch(UUID productId, String from, String to) {

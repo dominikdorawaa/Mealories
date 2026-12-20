@@ -74,7 +74,7 @@ describe('buildShoppingAdditions', () => {
       { name: 'Ham', amount: 30, unit: 'g', included: true },
     ];
 
-    const { items, recipePortions } = buildShoppingAdditions(
+    const { items, listRecipes } = buildShoppingAdditions(
       [meal('m1', { recipe: 'r1', portions_consumed: 2, ingredients }), meal('m2', { recipe: 'r1', portions_consumed: 1 })],
       [OMELETTE],
     );
@@ -84,7 +84,25 @@ describe('buildShoppingAdditions', () => {
       { ingredient_name: 'Ham', quantity: 60, unit: 'g' },
       { ingredient_name: 'Milk', quantity: 50, unit: 'ml' },
     ]);
-    expect(recipePortions.get('r1')).toBe(1.5);
+    expect(listRecipes).toEqual([
+      { recipe: { id: 'r1' }, portions: 2, meal_id: 'm1' },
+      { recipe: { id: 'r1' }, portions: 0.5 },
+    ]);
+  });
+
+  it('joins meals changed the same way and separates those changed differently', () => {
+    const eggs = (amount: number) => [{ name: 'Eggs', amount, unit: 'pcs', included: true }];
+
+    const { listRecipes } = buildShoppingAdditions([
+      meal('m1', { recipe: 'r1', portions_consumed: 1, ingredients: eggs(1) }),
+      meal('m2', { recipe: 'r1', portions_consumed: 2, ingredients: eggs(1) }),
+      meal('m3', { recipe: 'r1', portions_consumed: 1, ingredients: eggs(3) }),
+    ], [OMELETTE]);
+
+    expect(listRecipes).toEqual([
+      { recipe: { id: 'r1' }, portions: 3, meal_id: 'm1' },
+      { recipe: { id: 'r1' }, portions: 1, meal_id: 'm3' },
+    ]);
   });
 
   it('scales ingredients by eaten portions and merges the same name and unit', () => {
@@ -96,16 +114,16 @@ describe('buildShoppingAdditions', () => {
       meal('m5', { recipe: 'missing' }),
     ];
 
-    const { items, recipePortions } = buildShoppingAdditions(meals, [OMELETTE, PANCAKES]);
+    const { items, listRecipes } = buildShoppingAdditions(meals, [OMELETTE, PANCAKES]);
 
     expect(items).toEqual([
       { ingredient_name: 'Eggs', quantity: 4, unit: 'pcs' },
       { ingredient_name: 'Milk', quantity: 200, unit: 'ml' },
       { ingredient_name: 'Flour', quantity: 75, unit: 'g' },
     ]);
-    expect([...recipePortions]).toEqual([
-      ['r1', 1],
-      ['r2', 0.5],
+    expect(listRecipes).toEqual([
+      { recipe: { id: 'r1' }, portions: 1 },
+      { recipe: { id: 'r2' }, portions: 0.5 },
     ]);
   });
 
@@ -134,10 +152,10 @@ describe('buildShoppingAdditions', () => {
   });
 
   it('keeps a recipe without ingredients in the recipe portions', () => {
-    const { items, recipePortions } = buildShoppingAdditions([meal('m1', { recipe: 'r3' })], [{ id: 'r3' }]);
+    const { items, listRecipes } = buildShoppingAdditions([meal('m1', { recipe: 'r3' })], [{ id: 'r3' }]);
 
     expect(items).toEqual([]);
-    expect([...recipePortions]).toEqual([['r3', 1]]);
+    expect(listRecipes).toEqual([{ recipe: { id: 'r3' }, portions: 1 }]);
   });
 });
 

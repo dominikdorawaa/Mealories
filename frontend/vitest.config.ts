@@ -66,6 +66,7 @@ export default defineConfig({
         'src/lib/daySummary.ts',
         'src/components/DaySummary.tsx',
         'src/lib/shoppingFromPlan.ts',
+        'src/lib/shoppingListRecipes.ts',
         'src/lib/shoppingNames.ts',
         'src/lib/shoppingOutbox.ts',
         'src/lib/ShoppingOutboxProvider.tsx',

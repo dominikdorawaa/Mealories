@@ -1,11 +1,12 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { type AuthUser, ApiError, api } from './apiClient';
-import type { ApiShoppingRecipe, RecipeSummary } from './apiTypes';
+import type { RecipeSummary } from './apiTypes';
 import { scaleMacros } from './macros';
 import { mealRecipeMacros } from './mealIngredients';
 import { resolveMealProduct } from './mealProducts';
 import { setKitchenFractions } from './kitchenAmount';
 import { profileMealTypes } from './mealTypes';
+import { uniqueListRecipes } from './shoppingListRecipes';
 import { sortRecipes } from './recipeFilters';
 import { useMealStore, type MealDays } from './useMealStore';
 
@@ -103,11 +104,6 @@ function resolveProfileStatus(fetch: ProfileFetch, profile: { target_kcal?: numb
   if (fetch !== 'loaded') return fetch;
   if ((profile?.target_kcal ?? 0) <= 0) return 'needsOnboarding';
   return profile?.health_consent_at ? 'ready' : 'needsConsent';
-}
-
-function uniqueListRecipes(entries: ApiShoppingRecipe[]) {
-  const recipes = entries.map(entry => ({ ...entry.recipe, portions: entry.portions }));
-  return Array.from(new Map(recipes.map(recipe => [recipe.id, recipe])).values());
 }
 
 interface AppDataProviderProps {

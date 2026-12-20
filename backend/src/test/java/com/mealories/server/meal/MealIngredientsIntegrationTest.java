@@ -223,6 +223,39 @@ class MealIngredientsIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Only a recipe in the plan can have its own ingredients."));
     }
 
+    private ResultActions addToShoppingList(String mealId) throws Exception {
+        return send(HttpMethod.POST, "/api/shopping-list/recipes",
+                "{\"recipe\":{\"id\":\"" + recipe.getId() + "\"},\"portions\":2,\"meal_id\":" + mealId + "}");
+    }
+
+    @Test
+    void shoppingListKeepsTheIngredientsUsedInTheMealWhenItWasAdded() throws Exception {
+        String id = addMeal("[" + ingredient("Eggs", 80, true, eggs) + "," + ingredient("Bacon", 100, false, bacon) + "]");
+
+        addToShoppingList("\"" + id + "\"").andExpect(status().isOk());
+        send(HttpMethod.DELETE, "/api/meals/" + id, null).andExpect(status().isOk());
+
+        send(HttpMethod.GET, "/api/shopping-list/recipes", null)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].portions").value(2.0))
+                .andExpect(jsonPath("$[0].ingredients.length()").value(1))
+                .andExpect(jsonPath("$[0].ingredients[0].name").value("Eggs"))
+                .andExpect(jsonPath("$[0].ingredients[0].amount").value(80.0))
+                .andExpect(jsonPath("$[0].ingredients[0].product.kcal").value(100.0));
+        send(HttpMethod.DELETE, "/api/shopping-list/clear", null).andExpect(status().isOk());
+        send(HttpMethod.GET, "/api/shopping-list/recipes", null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void shoppingListUsesTheRecipeWhenNoMealIsGivenAndRejectsMealsOfOthers() throws Exception {
+        String id = addMeal("[" + ingredient("Eggs", 80, true, eggs) + "]");
+        addToShoppingList("null").andExpect(status().isOk()).andExpect(jsonPath("$.ingredients.length()").value(0));
+
+        cook = saveUser();
+        recipe = saveRecipe(cook, RecipeVisibility.PRIVATE, eggs);
+        addToShoppingList("\"" + id + "\"").andExpect(status().isNotFound());
+    }
+
     @Test
     void deletingAProductUsedOnlyInAChangedMealKeepsTheMeal() throws Exception {
         Product own = saveProduct("Own cheese", ProductStatus.PENDING, cook);

@@ -549,6 +549,11 @@ class OffImportIntegrationTest {
         UUID adjusterId = addToOneMeal(juice);
         UUID recipeId = UUID.randomUUID();
         jdbcTemplate.update("insert into recipes (id, name) values (?, 'Koktajl')", recipeId);
+        UUID listRecipeId = UUID.randomUUID();
+        jdbcTemplate.update("insert into shopping_list_recipes (id, user_id, recipe_id, portions) values (?, ?, ?, 1)",
+                listRecipeId, userId, recipeId);
+        jdbcTemplate.update("insert into shopping_list_recipe_ingredients (id, list_recipe_id, product_id, name, amount, unit, position) "
+                + "values (?, ?, ?, 'Extra', 200, 'g', 0)", UUID.randomUUID(), listRecipeId, juice.getId());
         jdbcTemplate.update("insert into recipe_ingredients (id, recipe_id, name, amount, unit, product_id) "
                 + "values (?, ?, 'Sok', 300, 'g', ?)", UUID.randomUUID(), recipeId, juice.getId());
 
@@ -562,7 +567,10 @@ class OffImportIntegrationTest {
                 String.class, juice.getId())).isEqualTo("ml");
         assertThat(jdbcTemplate.queryForObject("select unit from user_meal_ingredients where product_id = ?",
                 String.class, juice.getId())).isEqualTo("ml");
+        assertThat(jdbcTemplate.queryForObject("select unit from shopping_list_recipe_ingredients where product_id = ?",
+                String.class, juice.getId())).isEqualTo("ml");
         jdbcTemplate.update("delete from user_meals where user_id = ?", adjusterId);
+        jdbcTemplate.update("delete from shopping_list_recipes where id = ?", listRecipeId);
         jdbcTemplate.update("delete from recipe_ingredients where recipe_id = ?", recipeId);
         jdbcTemplate.update("delete from recipes where id = ?", recipeId);
     }
