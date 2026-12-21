@@ -1,25 +1,16 @@
-import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { getLanguage, isSupportedLanguage, t, type Language } from '../i18n';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { getLanguage, t } from '../i18n';
 import { CONTACT_EMAIL, privacyPolicy } from '../lib/privacyPolicy';
 import { LogoWordmark } from '../components/auth/LogoWordmark';
-
-const LANGUAGE_LABELS: Record<Language, string> = { pl: 'Polski', en: 'English' };
-
-function initialLanguage(requested: string | null): Language {
-  return isSupportedLanguage(requested) ? requested : getLanguage();
-}
 
 export function Privacy() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const [language, setLanguage] = useState<Language>(() => initialLanguage(searchParams.get('lang')));
-  const policy = privacyPolicy(language);
+  const policy = privacyPolicy(getLanguage());
   const goBack = () => (location.key === 'default' ? navigate('/') : navigate(-1));
 
   return (
-    <div lang={language} className="min-h-dvh bg-surface text-on-surface">
+    <div className="min-h-dvh bg-surface text-on-surface">
       <header className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm border-b border-outline-variant/30">
         <div className="mx-auto max-w-2xl flex items-center gap-3 px-4 py-3">
           <button
@@ -28,30 +19,13 @@ export function Privacy() {
             className="flex items-center gap-1 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[20px]">arrow_back</span>
-            {t('privacy.back', {}, language)}
+            {t('privacy.back')}
           </button>
           <LogoWordmark className="ml-auto text-lg" />
         </div>
       </header>
 
       <main className="mx-auto max-w-2xl px-4 pt-6 pb-16">
-        <div role="group" aria-label={t('privacy.language', {}, language)} className="flex gap-2 mb-6">
-          {(Object.keys(LANGUAGE_LABELS) as Language[]).map(option => (
-            <button
-              key={option}
-              type="button"
-              lang={option}
-              aria-pressed={option === language}
-              onClick={() => setLanguage(option)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
-                option === language ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant'
-              }`}
-            >
-              {LANGUAGE_LABELS[option]}
-            </button>
-          ))}
-        </div>
-
         <h1 className="font-headline text-3xl font-extrabold tracking-tight">{policy.title}</h1>
         <p className="mt-2 text-sm text-on-surface-variant">{policy.effectiveDate}</p>
         <p className="mt-6 text-base leading-relaxed">{policy.intro}</p>
@@ -74,7 +48,7 @@ export function Privacy() {
         ))}
 
         <p className="mt-12 text-sm text-on-surface-variant">
-          {t('privacy.contact', {}, language)}:{' '}
+          {t('privacy.contact')}:{' '}
           <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-primary underline underline-offset-2">{CONTACT_EMAIL}</a>
         </p>
       </main>

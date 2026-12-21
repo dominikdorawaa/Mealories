@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Privacy } from './Privacy';
-import { setLanguage } from '../i18n';
+import { adoptDeviceLanguage, setLanguage } from '../i18n';
 import { CONTACT_EMAIL, privacyPolicy } from '../lib/privacyPolicy';
 
 function renderPrivacy(entries: string[] = ['/privacy'], index = entries.length - 1) {
@@ -43,30 +43,19 @@ describe('Privacy', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
   });
 
-  it('opens in the language given in the link', () => {
-    renderPrivacy(['/privacy?lang=en']);
+  it('uses the device language for a first visit', () => {
+    adoptDeviceLanguage(['en-GB']);
 
-    expect(heading()).toBe('Mealories Privacy Policy');
-  });
-
-  it('ignores an unknown language in the link', () => {
-    renderPrivacy(['/privacy?lang=de']);
-
-    expect(heading()).toBe('Polityka prywatności Mealories');
-  });
-
-  it('switches between Polish and English', () => {
     renderPrivacy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'English' }));
-
     expect(heading()).toBe('Mealories Privacy Policy');
-    expect(screen.getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('group', { name: 'Privacy policy language' })).toBeTruthy();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Polski' }));
+  it('opens in the app language even with a language in the link', () => {
+    renderPrivacy(['/privacy?lang=en']);
 
     expect(heading()).toBe('Polityka prywatności Mealories');
+    expect(screen.queryByRole('button', { name: 'English' })).toBeNull();
   });
 
   it('goes back to the previous page', () => {
