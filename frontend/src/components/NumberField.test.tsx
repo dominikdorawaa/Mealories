@@ -44,6 +44,17 @@ describe('NumberField', () => {
     expect(onStored).toHaveBeenLastCalledWith(1.05);
   });
 
+  it('starts a fraction with the separator', () => {
+    const onStored = vi.fn();
+    render(<StoredAmount initial="" onStored={onStored} />);
+
+    type(',');
+    expect(field().value).toBe(',');
+    type(',5');
+    expect(field().value).toBe(',5');
+    expect(onStored).toHaveBeenLastCalledWith(0.5);
+  });
+
   it('can be cleared and ignores text, signs, extra decimals and values above the limit', () => {
     const onStored = vi.fn();
     render(<StoredAmount initial={5} onStored={onStored} />);

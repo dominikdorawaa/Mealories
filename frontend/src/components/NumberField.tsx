@@ -28,14 +28,14 @@ function isSameNumber(left: string, right: string): boolean {
 export function NumberField({ value, max, decimals = AMOUNT_DECIMALS, onFocus, onValueChange, ...input }: NumberFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const current = plainNumber(String(value));
-  const keepsDraft = draft !== null && isSameNumber(plainNumber(draft), current);
+  const showDraft = draft !== null && isSameNumber(plainNumber(draft), current);
 
   return (
     <TextField
       {...input}
       {...selectOnFocusProps}
       inputMode={decimals > 0 ? 'decimal' : 'numeric'}
-      value={keepsDraft ? draft : localNumber(current)}
+      value={showDraft ? draft : localNumber(current)}
       onFocus={selectValueThen(onFocus)}
       onBlur={event => {
         selectOnFocusProps.onBlur(event);

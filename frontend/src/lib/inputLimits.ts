@@ -59,7 +59,7 @@ function numberPattern(decimals: number): RegExp {
 export function acceptsLimitedNumber(raw: string, max: number, decimals = AMOUNT_DECIMALS): boolean {
   if (raw === '') return true;
   if (!numberPattern(decimals).test(raw)) return false;
-  const value = Number(raw.replace(',', '.'));
+  const value = Number(raw.replace(',', '.').replace(/^\./, '0.'));
   return Number.isFinite(value) && value <= max;
 }
 

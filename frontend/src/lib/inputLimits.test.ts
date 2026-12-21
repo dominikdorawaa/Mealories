@@ -53,6 +53,8 @@ describe('acceptsLimitedNumber', () => {
 
   it('accepts two decimal places by default and rejects more', () => {
     expect(acceptsLimitedNumber('1.', 100)).toBe(true);
+    expect(acceptsLimitedNumber(',', 100)).toBe(true);
+    expect(acceptsLimitedNumber('.5', 100)).toBe(true);
     expect(acceptsLimitedNumber('0.25', 100)).toBe(true);
     expect(acceptsLimitedNumber('0,33', 100)).toBe(true);
     expect(acceptsLimitedNumber('0.333', 100)).toBe(false);
