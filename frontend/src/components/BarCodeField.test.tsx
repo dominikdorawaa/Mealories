@@ -5,9 +5,9 @@ import type { Product } from '../lib/apiTypes';
 import { BarCodeField } from './BarCodeField';
 
 vi.mock('./LazyBarcodeScanner', () => ({
-  LazyBarcodeScanner: ({ onDetected, onClose }: { onDetected: (code: string) => void; onClose: () => void }) => (
+  LazyBarcodeScanner: ({ onDetected, onClose }: { onDetected: (code: string) => { open: () => void }; onClose: () => void }) => (
     <div role="dialog">
-      <button type="button" onClick={() => onDetected('5900820000318')}>detect</button>
+      <button type="button" onClick={() => onDetected('5900820000318').open()}>detect</button>
       <button type="button" onClick={onClose}>close</button>
     </div>
   ),

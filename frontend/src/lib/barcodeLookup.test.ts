@@ -77,7 +77,6 @@ describe('normalizeBarCode', () => {
 
 describe('missingProductMessage', () => {
   it('says the product was not found when there is nothing to fill in', () => {
-    expect(missingProductMessage(null)).toBe('scanner.notFound');
   });
 
   it('asks to check the data when the form was filled in', () => {

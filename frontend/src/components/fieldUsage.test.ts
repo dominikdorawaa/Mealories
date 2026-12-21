@@ -9,8 +9,7 @@ const TYPES_WITHOUT_KEYBOARD = new Set(['button', 'checkbox', 'color', 'file', '
 
 const SHARED_FIELD = 'src/components/TextField.tsx';
 const SIGN_IN_FIELDS = 'src/components/auth/AuthControls.tsx';
-const WAITING_FOR_SCANNER_REDESIGN = ['src/components/BarCodeField.tsx', 'src/components/BarcodeScanner.tsx'];
-const ALLOWED = [SHARED_FIELD, SIGN_IN_FIELDS, ...WAITING_FOR_SCANNER_REDESIGN];
+const ALLOWED = [SHARED_FIELD, SIGN_IN_FIELDS];
 
 function rawTextInputs(path: string, source: string): string[] {
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

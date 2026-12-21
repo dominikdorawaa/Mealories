@@ -54,8 +54,16 @@ vi.mock('../lib/useExistingBarCodeProduct', () => ({
 }));
 
 vi.mock('../components/LazyBarcodeScanner', () => ({
-  LazyBarcodeScanner: ({ onDetected }: { onDetected: (code: string) => void }) => (
-    <button onClick={() => onDetected('5900820000318')}>detect code</button>
+  LazyBarcodeScanner: ({ onDetected, onAddProduct }: { onDetected: (code: string) => Promise<{ open: () => void } | 'unknown'>; onAddProduct: (code: string) => void }) => (
+    <button
+      onClick={async () => {
+        const outcome = await onDetected('5900820000318');
+        if (outcome === 'unknown') onAddProduct('5900820000318');
+        else outcome.open();
+      }}
+    >
+      detect code
+    </button>
   ),
 }));
 

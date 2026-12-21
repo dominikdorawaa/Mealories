@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createFrameGrabber, outputSize, regionRect } from './barcodeFrames';
+import { bandInFrame, createFrameGrabber, previewPointToFrame } from './barcodeFrames';
 
 function fakeCanvas(context: unknown = { drawImage: vi.fn() }) {
   return { width: 0, height: 0, getContext: vi.fn(() => context) } as unknown as HTMLCanvasElement & {
@@ -11,58 +11,75 @@ function fakeVideo(videoWidth: number, videoHeight: number) {
   return { videoWidth, videoHeight } as HTMLVideoElement;
 }
 
-describe('regionRect', () => {
-  it('keeps only the centred square the preview shows', () => {
-    expect(regionRect(1080, 1920, 'view')).toEqual({ x: 0, y: 420, width: 1080, height: 1080 });
-    expect(regionRect(1920, 1080, 'view')).toEqual({ x: 420, y: 0, width: 1080, height: 1080 });
-  });
+const band = { x: 72, y: 853, width: 1296, height: 648 };
 
-  it('cuts a band around the aim frame', () => {
-    expect(regionRect(1000, 1000, 'aim')).toEqual({ x: 50, y: 250, width: 900, height: 500 });
+describe('previewPointToFrame', () => {
+  it('maps a tap on the cropped preview to a point on the camera frame', () => {
+    const view = { width: 300, height: 300 };
+    const frame = { width: 2560, height: 1440 };
+
+    expect(previewPointToFrame({ x: 150, y: 150 }, view, frame)).toEqual({ x: 0.5, y: 0.5 });
+    const corner = previewPointToFrame({ x: 0, y: 0 }, view, frame);
+    expect(corner.x).toBeCloseTo(0.21875);
+    expect(corner.y).toBe(0);
+    expect(previewPointToFrame({ x: 300, y: 400 }, view, frame).y).toBe(1);
+    expect(previewPointToFrame({ x: -1000, y: 0 }, { width: 100, height: 300 }, { width: 300, height: 300 }).x).toBe(0);
+    expect(previewPointToFrame({ x: 10, y: 10 }, view, { width: 0, height: 0 })).toEqual({ x: 0.5, y: 0.5 });
   });
 });
 
-describe('outputSize', () => {
-  it('shrinks a large view so each read stays quick and never enlarges a small one', () => {
-    expect(outputSize({ x: 0, y: 0, width: 2160, height: 2160 }, 'view')).toEqual({ width: 1280, height: 1280 });
-    expect(outputSize({ x: 0, y: 0, width: 720, height: 720 }, 'view')).toEqual({ width: 720, height: 720 });
+describe('bandInFrame', () => {
+  it('finds the part of a portrait camera frame behind the band on a full screen preview', () => {
+    const rect = bandInFrame({ left: 24, top: 262, width: 312, height: 156 }, { width: 360, height: 760 }, { width: 1440, height: 2560 });
+
+    expect(rect?.x).toBeCloseTo(194.5, 0);
+    expect(rect?.y).toBeCloseTo(882.5, 0);
+    expect(rect?.width).toBeCloseTo(1050.9, 0);
+    expect(rect?.height).toBeCloseTo(525.5, 0);
   });
 
-  it('keeps every pixel of the aim band so small codes keep their detail', () => {
-    expect(outputSize({ x: 0, y: 0, width: 1944, height: 1080 }, 'aim')).toEqual({ width: 1944, height: 1080 });
-    expect(outputSize({ x: 0, y: 0, width: 971.6, height: 540.4 }, 'aim')).toEqual({ width: 972, height: 540 });
+  it('keeps the band inside the frame when it reaches past the visible picture', () => {
+    expect(bandInFrame({ left: -50, top: 0, width: 500, height: 100 }, { width: 400, height: 400 }, { width: 400, height: 400 })).toEqual({
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 100,
+    });
+  });
+
+  it('gives nothing before the preview or the camera has a size', () => {
+    const box = { left: 0, top: 0, width: 100, height: 50 };
+    expect(bandInFrame(box, { width: 0, height: 0 }, { width: 640, height: 480 })).toBeNull();
+    expect(bandInFrame(box, { width: 360, height: 760 }, { width: 0, height: 0 })).toBeNull();
+    expect(bandInFrame({ ...box, width: 0 }, { width: 360, height: 760 }, { width: 640, height: 480 })).toBeNull();
   });
 });
 
 describe('createFrameGrabber', () => {
-  it('draws the chosen region and reuses one canvas per region', () => {
+  it('draws every pixel of the band and reuses one canvas', () => {
     const context = { drawImage: vi.fn() };
     const createCanvas = vi.fn(() => fakeCanvas(context));
     const grab = createFrameGrabber(createCanvas);
-    const video = fakeVideo(1080, 1920);
+    const video = fakeVideo(1440, 2560);
 
-    const aim = grab(fakeVideo(2160, 3840), 'aim');
-    expect(aim).toMatchObject({ width: 1944, height: 1080 });
-    grab(video, 'aim');
-    expect(grab(video, 'aim')).toBe(aim);
-    const view = grab(video, 'view');
+    const first = grab(video, band);
+    const second = grab(video, { ...band, width: 1295.6, height: 648.4 });
 
-    expect(view).not.toBe(aim);
-    expect(createCanvas).toHaveBeenCalledTimes(2);
-    expect(aim).toMatchObject({ width: 972, height: 540 });
-    expect(context.drawImage).toHaveBeenCalledWith(video, 54, 690, 972, 540, 0, 0, 972, 540);
-    expect(context.drawImage).toHaveBeenLastCalledWith(video, 0, 420, 1080, 1080, 0, 0, 1080, 1080);
+    expect(second).toBe(first);
+    expect(createCanvas).toHaveBeenCalledTimes(1);
+    expect(second).toMatchObject({ width: 1296, height: 648 });
+    expect(context.drawImage).toHaveBeenCalledWith(video, 72, 853, 1296, 648, 0, 0, 1296, 648);
   });
 
   it('gives nothing before the video has a frame or when drawing is unavailable', () => {
-    expect(createFrameGrabber(() => fakeCanvas())(fakeVideo(0, 0), 'view')).toBeNull();
-    expect(createFrameGrabber(() => fakeCanvas(null))(fakeVideo(640, 480), 'view')).toBeNull();
+    expect(createFrameGrabber(() => fakeCanvas())(fakeVideo(0, 0), band)).toBeNull();
+    expect(createFrameGrabber(() => fakeCanvas(null))(fakeVideo(640, 480), band)).toBeNull();
   });
 
   it('creates real canvases by default', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
-    expect(createFrameGrabber()(fakeVideo(640, 480), 'view')).toBeNull();
+    expect(createFrameGrabber()(fakeVideo(640, 480), band)).toBeNull();
     expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
   });
 });

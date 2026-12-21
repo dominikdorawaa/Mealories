@@ -47,10 +47,9 @@ export async function findExistingProduct(barCode: string): Promise<Product | nu
   }
 }
 
-export type MissingProductMessage = 'scanner.notFound' | 'scanner.foundToReview' | 'scanner.foundToReviewWithoutName';
+export type MissingProductMessage = 'scanner.foundToReview' | 'scanner.foundToReviewWithoutName';
 
-export function missingProductMessage(prefill: ProductPrefill | null): MissingProductMessage {
-  if (!prefill) return 'scanner.notFound';
+export function missingProductMessage(prefill: ProductPrefill): MissingProductMessage {
   return prefill.name?.trim() ? 'scanner.foundToReview' : 'scanner.foundToReviewWithoutName';
 }
 

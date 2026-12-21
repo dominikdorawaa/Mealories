@@ -15,10 +15,7 @@ import { ProductRow, RecipeRow } from '../components/FoodRows';
 import { BottomPanel } from '../components/BottomPanel';
 import { PlanTargetMeta, PlanTargetPicker } from '../components/PlanTargetPicker';
 import type { MessageKey } from '../i18n';
-import { LazyBarcodeScanner } from '../components/LazyBarcodeScanner';
-import { useBarcodeLookup } from '../lib/useBarcodeLookup';
-import { missingProductMessage } from '../lib/barcodeLookup';
-import { BarcodeLookupPending } from '../components/BarcodeLookupPending';
+import { ProductBarcodeScanner } from '../components/ProductBarcodeScanner';
 import { NewProductSheet, type NewProductDraft } from '../components/NewProductSheet';
 import { t } from '../i18n';
 import { profileMealTypes } from '../lib/mealTypes';
@@ -262,17 +259,6 @@ export function AddFood() {
   const [newProduct, setNewProduct] = useState<NewProductDraft | null>(null);
 
   const [showScanner, setShowScanner] = useState(false);
-
-  const barcodeLookup = useBarcodeLookup();
-
-  const handleBarCode = (barCode: string) => {
-    setShowScanner(false);
-    barcodeLookup.lookUp(barCode, {
-      onFound: product => handleSelectProduct(product),
-      onMissing: prefill => setNewProduct({ barCode, prefill, message: t(missingProductMessage(prefill), { code: barCode }) }),
-      onError: () => alert(t('scanner.lookupFailed')),
-    });
-  };
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -695,8 +681,7 @@ export function AddFood() {
         <AddSelectedBar count={selection.items.length} adding={isAdding} onAdd={handleAddSelected} />
       )}
 
-      {showScanner && <LazyBarcodeScanner onDetected={handleBarCode} onClose={() => setShowScanner(false)} />}
-      {barcodeLookup.pending && <BarcodeLookupPending onCancel={barcodeLookup.cancel} />}
+      {showScanner && <ProductBarcodeScanner onFound={handleSelectProduct} onCreate={setNewProduct} onClose={() => setShowScanner(false)} />}
     </div>
   );
 }

@@ -4,8 +4,6 @@ import { useAppData } from '../lib/AppDataContext';
 import { useSavedFood } from '../lib/savedFood';
 import { api, ApiError } from '../lib/apiClient';
 import type { Product, RecipeSummary } from '../lib/apiTypes';
-import { useBarcodeLookup } from '../lib/useBarcodeLookup';
-import { missingProductMessage } from '../lib/barcodeLookup';
 import {
   defaultIngredientAmount,
   ingredientsWithoutProduct,
@@ -16,8 +14,7 @@ import {
   type IngredientQuantity,
   type IngredientVariant,
 } from '../lib/recipeIngredient';
-import { BarcodeLookupPending } from '../components/BarcodeLookupPending';
-import { LazyBarcodeScanner } from '../components/LazyBarcodeScanner';
+import { ProductBarcodeScanner } from '../components/ProductBarcodeScanner';
 import { IngredientSearch } from '../components/IngredientSearch';
 import { IngredientAmountScreen } from '../components/IngredientAmountScreen';
 import { NewProductSheet, type NewProductDraft } from '../components/NewProductSheet';
@@ -305,17 +302,6 @@ function RecipeForm() {
     }
     setAmountTarget(null);
     closeIngredientSearch();
-  };
-
-  const barcodeLookup = useBarcodeLookup();
-
-  const handleBarCode = (barCode: string) => {
-    setShowScanner(false);
-    barcodeLookup.lookUp(barCode, {
-      onFound: openAmount,
-      onMissing: prefill => setNewProduct({ barCode, prefill, message: t(missingProductMessage(prefill), { code: barCode }) }),
-      onError: () => alert(t('scanner.lookupFailed')),
-    });
   };
 
   const handlePhotosPicked = async (files: File[]) => {
@@ -882,8 +868,7 @@ function RecipeForm() {
         />
       )}
 
-      {showScanner && <LazyBarcodeScanner onDetected={handleBarCode} onClose={() => setShowScanner(false)} />}
-      {barcodeLookup.pending && <BarcodeLookupPending onCancel={barcodeLookup.cancel} />}
+      {showScanner && <ProductBarcodeScanner onFound={openAmount} onCreate={setNewProduct} onClose={() => setShowScanner(false)} />}
     </div>
   );
 }
