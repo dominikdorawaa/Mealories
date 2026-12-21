@@ -70,6 +70,7 @@ import {
 import { useImportReview, useImportReviewKey } from '../lib/useImportReview';
 import { RecipeFormSkeleton } from '../components/LoadingSkeletons';
 import { rememberSavedImport } from '../lib/recipeShareTip';
+import { TextField } from '../components/TextField';
 
 interface AmountTarget {
   product: Product;
@@ -608,10 +609,8 @@ function RecipeForm() {
 
         <div>
           <label htmlFor="recipe-name" className={LABEL_CLASS}>{t('recipeForm.name')}</label>
-          <input
-            autoComplete="off"
+          <TextField
             id="recipe-name"
-            type="text"
             value={name}
             onChange={e => setName(e.target.value)}
             className={FIELD_CLASS}
@@ -723,11 +722,11 @@ function RecipeForm() {
 
         <div>
           <label htmlFor="recipe-source" className={LABEL_CLASS}>{t('recipeForm.source')}</label>
-          <input
-            autoComplete="off"
+          <TextField
             id="recipe-source"
-            type="url"
             inputMode="url"
+            autoCapitalize="none"
+            spellCheck={false}
             value={sourceUrl}
             maxLength={RECIPE_SOURCE_MAX_LENGTH}
             onChange={e => setSourceUrl(e.target.value)}

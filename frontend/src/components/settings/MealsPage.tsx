@@ -4,6 +4,7 @@ import type { MealSetting } from '../../lib/mealSettings';
 import { mealColor } from '../../lib/mealTypes';
 import { MealSettingsList } from '../MealSettingsList';
 import { PrimaryButton, SettingsPage } from './SettingsUi';
+import { TextField } from '../TextField';
 
 type MealsPageProps = {
   meals: MealSetting[];
@@ -72,9 +73,8 @@ export function MealsPage({ meals, depth, onBack, onSave }: MealsPageProps) {
                 </span>
               )}
               {renamingId === meal.id && !reordering ? (
-                <input
+                <TextField
                   autoFocus
-                  autoComplete="off"
                   aria-label={t('settings.meals.rename', { name: meal.name })}
                   value={name}
                   maxLength={40}

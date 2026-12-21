@@ -134,11 +134,13 @@ describe('NewProductSheet', () => {
     renderSheet({});
     fireEvent.click(await screen.findByRole('button', { name: /Dodaj miarę/ }));
 
-    const kcal = screen.getAllByPlaceholderText('0')[0];
-    expect(fireEvent.keyDown(kcal, { key: 'e' })).toBe(false);
-    expect(fireEvent.keyDown(kcal, { key: '5' })).toBe(true);
-    expect(fireEvent.keyDown(screen.getAllByPlaceholderText('0')[1], { key: '-' })).toBe(false);
-    expect(fireEvent.keyDown(screen.getByLabelText(t('productForm.measureAmount', { name: 'sztuka', unit: 'g' })), { key: '+' })).toBe(false);
+    const [kcal, protein] = screen.getAllByPlaceholderText('0') as HTMLInputElement[];
+    const measure = screen.getByLabelText(t('productForm.measureAmount', { name: 'sztuka', unit: 'g' })) as HTMLInputElement;
+    for (const [field, rejected] of [[kcal, '5e'], [protein, '-5'], [measure, '+5']] as const) {
+      fireEvent.change(field, { target: { value: '5' } });
+      fireEvent.change(field, { target: { value: rejected } });
+      expect(field.value).toBe('5');
+    }
   });
 });
 

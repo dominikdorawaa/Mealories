@@ -1,34 +1,25 @@
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId } from 'react';
 import { t } from '../i18n';
-import { acceptsLimitedNumber, numberFieldProps } from '../lib/inputLimits';
 import { macroTextClass, type MacroKey } from '../lib/macroColors';
-import { blockNumberSigns } from '../lib/formStyles';
+import { NumberField, type NumberFieldProps } from './NumberField';
 
 const NUMBER_INPUT_CLASS =
-  'flex-1 min-w-0 w-full bg-transparent outline-hidden text-on-surface tabular-nums caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
+  'flex-1 min-w-0 w-full bg-transparent outline-hidden text-on-surface tabular-nums caret-primary';
 
-interface UnitInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'size'> {
+interface UnitInputProps extends Omit<NumberFieldProps, 'size'> {
   unit: string;
-  value: string;
-  max: number;
-  decimals?: number;
   size?: 'regular' | 'large' | 'compact';
   tone?: 'default' | 'raised';
-  onValueChange: (value: string) => void;
 }
 
 const UNIT_INPUT_SIZE = { regular: 'h-12 px-4', large: 'h-14 px-4', compact: 'h-12 px-3' };
 
-export function UnitInput({ unit, value, max, decimals, size = 'regular', tone = 'default', onValueChange, className = '', ...input }: UnitInputProps) {
+export function UnitInput({ unit, size = 'regular', tone = 'default', className = '', ...input }: UnitInputProps) {
   const large = size === 'large';
   return (
     <div className={`flex items-center gap-2 rounded-2xl border-[1.5px] border-transparent focus-within:border-primary transition-colors ${tone === 'raised' ? 'bg-surface-container-high' : 'bg-surface-container'} ${UNIT_INPUT_SIZE[size]} ${className}`}>
-      <input
-        {...numberFieldProps(max, decimals)}
+      <NumberField
         {...input}
-        value={value}
-        onKeyDown={blockNumberSigns}
-        onChange={event => acceptsLimitedNumber(event.target.value, max, decimals) && onValueChange(event.target.value)}
         className={`${NUMBER_INPUT_CLASS} ${large ? 'font-headline font-extrabold text-xl' : 'font-semibold text-base'}`}
       />
       <span aria-hidden="true" className="shrink-0 text-[13px] font-semibold text-on-surface-variant">{unit}</span>

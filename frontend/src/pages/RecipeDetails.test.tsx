@@ -457,7 +457,7 @@ describe('RecipeDetails loading', () => {
     fireEvent.click(half);
 
     expect(half.getAttribute('aria-pressed')).toBe('true');
-    expect(amountInput('recipeDetails.portionsInput').value).toBe('0.5');
+    expect(amountInput('recipeDetails.portionsInput').value).toBe('0,5');
     expect(screen.getByText('0.5 porcji · 50 g')).toBeTruthy();
     expect(screen.getByText('400 g')).toBeTruthy();
 
@@ -474,7 +474,7 @@ describe('RecipeDetails loading', () => {
     expect(amountInput('recipeDetails.gramsInput').value).toBe('150');
     chooseUnit('portion');
 
-    expect(amountInput('recipeDetails.portionsInput').value).toBe('1.5');
+    expect(amountInput('recipeDetails.portionsInput').value).toBe('1,5');
     expect(screen.getByRole('button', { name: '134 kcal, 150 g' }).getAttribute('aria-pressed')).toBe('false');
   });
 
@@ -486,7 +486,7 @@ describe('RecipeDetails loading', () => {
     fireEvent.change(amountInput('recipeDetails.gramsInput'), { target: { value: '3' } });
     chooseUnit('portion');
 
-    expect(amountInput('recipeDetails.portionsInput').value).toBe('0.03');
+    expect(amountInput('recipeDetails.portionsInput').value).toBe('0,03');
     expect(screen.getByTestId('amount-kcal').textContent).toBe('3');
   });
 
@@ -609,7 +609,7 @@ describe('RecipeDetails plan entries', () => {
     renderDetails(EDIT_PATH);
 
     await waitFor(() => expect(screen.getByRole('button', { name: '45 kcal, 50 g' }).getAttribute('aria-pressed')).toBe('true'));
-    expect(amountInput('recipeDetails.portionsInput').value).toBe('0.5');
+    expect(amountInput('recipeDetails.portionsInput').value).toBe('0,5');
     expect(updateButton().disabled).toBe(true);
   });
 

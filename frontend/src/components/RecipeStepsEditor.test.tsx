@@ -54,6 +54,7 @@ describe('RecipeStepsEditor', () => {
 
     expect(screen.queryByRole('status')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
   it('changes the name and text of a step', () => {
