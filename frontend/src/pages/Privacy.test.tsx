@@ -30,7 +30,7 @@ describe('Privacy', () => {
 
     expect(heading()).toBe('Polityka prywatności Mealories');
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(privacyPolicy('pl').sections.length);
-    expect(screen.getByText(/Administratorem danych jest Dominik Dorawa/)).toBeTruthy();
+    expect(screen.getByText(/Administratorem danych jest Mealories\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: CONTACT_EMAIL }).getAttribute('href')).toBe(`mailto:${CONTACT_EMAIL}`);
   });
 
