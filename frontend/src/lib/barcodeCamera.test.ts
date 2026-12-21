@@ -48,6 +48,11 @@ function mockDevices(getUserMedia: ReturnType<typeof vi.fn>, enumerateDevices = 
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia, enumerateDevices } });
 }
 
+function mockSupportedConstraints(supported: object | undefined) {
+  const getSupportedConstraints = supported ? () => supported : undefined;
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getSupportedConstraints } });
+}
+
 describe('barcodeCamera', () => {
   it('opens the back camera in high resolution', async () => {
     const stream = fakeStream('main');
@@ -113,19 +118,36 @@ describe('barcodeCamera', () => {
     expect(previewPointToFrame({ x: 10, y: 10 }, view, { width: 0, height: 0 })).toEqual({ x: 0.5, y: 0.5 });
   });
 
-  it('focuses once on the tapped point and reports failures', async () => {
+  it('offers tap to focus only when the browser takes focus points and the lens can focus', async () => {
+    const autofocus = { focusMode: ['continuous', 'single-shot'] };
+
+    mockSupportedConstraints({ pointsOfInterest: true });
+    expect((await tuneBarcodeCamera(fakeTrack(autofocus))).tapToFocus).toBe(true);
+    expect((await tuneBarcodeCamera(fakeTrack({ focusMode: ['single-shot'] }))).tapToFocus).toBe(true);
+    expect((await tuneBarcodeCamera(fakeTrack({ focusMode: ['fixed'] }))).tapToFocus).toBe(false);
+
+    mockSupportedConstraints({ focusMode: true });
+    expect((await tuneBarcodeCamera(fakeTrack(autofocus))).tapToFocus).toBe(false);
+
+    mockSupportedConstraints(undefined);
+    expect((await tuneBarcodeCamera(fakeTrack(autofocus))).tapToFocus).toBe(false);
+  });
+
+  it('sets the focus point and the focus mode separately so one missing setting does not drop the other', async () => {
     const track = fakeTrack({ focusMode: ['continuous', 'single-shot'] });
     await expect(focusAt(track, { x: 0.3, y: 0.6 })).resolves.toBe(true);
-    expect(track.applyConstraints).toHaveBeenCalledWith({
-      advanced: [{ pointsOfInterest: [{ x: 0.3, y: 0.6 }], focusMode: 'single-shot' }],
-    });
+    expect(track.applyConstraints.mock.calls).toEqual([
+      [{ advanced: [{ pointsOfInterest: [{ x: 0.3, y: 0.6 }] }] }],
+      [{ advanced: [{ focusMode: 'single-shot' }] }],
+    ]);
 
     const continuousOnly = fakeTrack({ focusMode: ['continuous'] });
     await focusAt(continuousOnly, { x: 0.5, y: 0.5 });
-    expect(continuousOnly.applyConstraints).toHaveBeenCalledWith({ advanced: [{ pointsOfInterest: [{ x: 0.5, y: 0.5 }] }] });
+    expect(continuousOnly.applyConstraints.mock.calls).toEqual([[{ advanced: [{ pointsOfInterest: [{ x: 0.5, y: 0.5 }] }] }]]);
 
-    const failing = fakeTrack({}, vi.fn().mockRejectedValue(new Error('no focus')));
+    const failing = fakeTrack({ focusMode: ['single-shot'] }, vi.fn().mockRejectedValue(new Error('no focus')));
     await expect(focusAt(failing, { x: 0.5, y: 0.5 })).resolves.toBe(false);
+    expect(failing.applyConstraints).toHaveBeenCalledTimes(1);
   });
 
   it('goes back to continuous focus only when the camera supports it', async () => {
@@ -148,7 +170,7 @@ describe('barcodeCamera', () => {
   it('turns on continuous focus and starts without zoom when the camera can zoom', async () => {
     const track = fakeTrack({ focusMode: ['manual', 'continuous'], zoom: { min: 1, max: 8 }, torch: true });
 
-    await expect(tuneBarcodeCamera(track)).resolves.toEqual({ torchSupported: true, zoom: { min: 1, max: 8 } });
+    await expect(tuneBarcodeCamera(track)).resolves.toEqual({ torchSupported: true, zoom: { min: 1, max: 8 }, tapToFocus: false });
 
     expect(track.applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: 'continuous' }] });
     expect(track.applyConstraints).toHaveBeenCalledWith({ advanced: [{ zoom: 1 }] });
@@ -175,7 +197,7 @@ describe('barcodeCamera', () => {
 
   it('skips settings the camera does not support or rejects', async () => {
     const rejecting = fakeTrack({ focusMode: ['continuous'], zoom: { min: 1, max: 4 } }, vi.fn().mockRejectedValue(new Error('no')));
-    await expect(tuneBarcodeCamera(rejecting)).resolves.toEqual({ torchSupported: false, zoom: { min: 1, max: 4 } });
+    await expect(tuneBarcodeCamera(rejecting)).resolves.toEqual({ torchSupported: false, zoom: { min: 1, max: 4 }, tapToFocus: false });
     expect(rejecting.applyConstraints).toHaveBeenCalledTimes(2);
 
     const plain = fakeTrack({ focusMode: ['manual'], zoom: { min: 1, max: 1 } });
@@ -183,7 +205,7 @@ describe('barcodeCamera', () => {
     expect(plain.applyConstraints).not.toHaveBeenCalled();
 
     const old = fakeTrack();
-    await expect(tuneBarcodeCamera(old)).resolves.toEqual({ torchSupported: false, zoom: null });
+    await expect(tuneBarcodeCamera(old)).resolves.toEqual({ torchSupported: false, zoom: null, tapToFocus: false });
   });
 
   it('switches the flashlight and reports failures', async () => {

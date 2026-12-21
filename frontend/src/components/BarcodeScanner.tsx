@@ -15,7 +15,7 @@ import {
   setZoom,
   stopCamera,
   tuneBarcodeCamera,
-  type FramePoint,
+  type PreviewPoint,
   type ZoomRange,
 } from '../lib/barcodeCamera';
 import { createBarcodeReader, createReadConfirmer } from '../lib/barcodeDetection';
@@ -55,8 +55,10 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
   const [closeUp, setCloseUp] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [manualError, setManualError] = useState(false);
-  const [focusRing, setFocusRing] = useState<FramePoint | null>(null);
+  const [tapToFocus, setTapToFocus] = useState(false);
+  const [focusRing, setFocusRing] = useState<PreviewPoint | null>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusRequest = useRef(0);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -98,6 +100,7 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
         if (!finished) {
           setTorchSupported(tuning.torchSupported);
           setZoomRange(tuning.zoom);
+          setTapToFocus(tuning.tapToFocus);
         }
       }
 
@@ -146,11 +149,12 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
   const focusOnTap = async (event: MouseEvent<HTMLVideoElement>) => {
     const track = trackRef.current;
     const video = event.currentTarget;
-    if (!track || cameraState !== 'scanning') return;
+    if (!track || !tapToFocus || cameraState !== 'scanning') return;
+    const request = ++focusRequest.current;
     const box = video.getBoundingClientRect();
     const tap = { x: event.clientX - box.left, y: event.clientY - box.top };
     const point = previewPointToFrame(tap, { width: box.width, height: box.height }, { width: video.videoWidth, height: video.videoHeight });
-    if (!(await focusAt(track, point)) || trackRef.current !== track) return;
+    if (!(await focusAt(track, point)) || trackRef.current !== track || request !== focusRequest.current) return;
     setFocusRing(tap);
     if (focusTimer.current) clearTimeout(focusTimer.current);
     focusTimer.current = setTimeout(() => {
@@ -226,7 +230,7 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
                 />
               )}
               <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs font-medium text-white/90 px-4">
-                {t('scanner.aimHint')}
+                {t(tapToFocus ? 'scanner.aimHintTapToFocus' : 'scanner.aimHint')}
               </p>
               {zoomRange && (
                 <button

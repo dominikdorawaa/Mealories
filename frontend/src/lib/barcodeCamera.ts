@@ -16,6 +16,11 @@ interface CameraCapabilities {
   torch?: boolean;
 }
 
+export interface PreviewPoint {
+  x: number;
+  y: number;
+}
+
 export interface FramePoint {
   x: number;
   y: number;
@@ -41,6 +46,7 @@ export interface ZoomRange {
 export interface CameraTuning {
   torchSupported: boolean;
   zoom: ZoomRange | null;
+  tapToFocus: boolean;
 }
 
 export function isCameraSupported(): boolean {
@@ -82,23 +88,34 @@ function capabilitiesOf(track: MediaStreamTrack): CameraCapabilities {
   return typeof track.getCapabilities === 'function' ? (track.getCapabilities() as CameraCapabilities) : {};
 }
 
-export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<CameraTuning> {
-  const capabilities = capabilitiesOf(track);
-  const advanced: AdvancedConstraint[] = [];
-  if (capabilities.focusMode?.includes('continuous')) advanced.push({ focusMode: 'continuous' });
-  const zoom = capabilities.zoom && capabilities.zoom.max > capabilities.zoom.min ? capabilities.zoom : null;
-  if (zoom) advanced.push({ zoom: clampZoom(zoom, DEFAULT_ZOOM) });
-  for (const constraint of advanced) {
-    try {
-      await track.applyConstraints({ advanced: [constraint] });
-    } catch {
-      continue;
-    }
+async function applyAdvanced(track: MediaStreamTrack, constraint: AdvancedConstraint): Promise<boolean> {
+  try {
+    await track.applyConstraints({ advanced: [constraint] });
+    return true;
+  } catch {
+    return false;
   }
-  return { torchSupported: capabilities.torch === true, zoom };
 }
 
-export function previewPointToFrame(tap: FramePoint, view: Size, frame: Size): FramePoint {
+function hasFocusMode(track: MediaStreamTrack, mode: string): boolean {
+  return capabilitiesOf(track).focusMode?.includes(mode) === true;
+}
+
+function browserSupportsPointsOfInterest(): boolean {
+  const supported = navigator.mediaDevices?.getSupportedConstraints?.() as Record<string, boolean> | undefined;
+  return supported?.pointsOfInterest === true;
+}
+
+export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<CameraTuning> {
+  const capabilities = capabilitiesOf(track);
+  if (hasFocusMode(track, 'continuous')) await applyAdvanced(track, { focusMode: 'continuous' });
+  const zoom = capabilities.zoom && capabilities.zoom.max > capabilities.zoom.min ? capabilities.zoom : null;
+  if (zoom) await applyAdvanced(track, { zoom: clampZoom(zoom, DEFAULT_ZOOM) });
+  const tapToFocus = browserSupportsPointsOfInterest() && (hasFocusMode(track, 'single-shot') || hasFocusMode(track, 'continuous'));
+  return { torchSupported: capabilities.torch === true, zoom, tapToFocus };
+}
+
+export function previewPointToFrame(tap: PreviewPoint, view: Size, frame: Size): FramePoint {
   if (!frame.width || !frame.height) return { x: 0.5, y: 0.5 };
   const scale = Math.max(view.width / frame.width, view.height / frame.height);
   const shown = { width: frame.width * scale, height: frame.height * scale };
@@ -110,45 +127,25 @@ export function previewPointToFrame(tap: FramePoint, view: Size, frame: Size): F
 }
 
 export async function focusAt(track: MediaStreamTrack, point: FramePoint): Promise<boolean> {
-  const constraint: AdvancedConstraint = { pointsOfInterest: [point] };
-  if (capabilitiesOf(track).focusMode?.includes('single-shot')) constraint.focusMode = 'single-shot';
-  try {
-    await track.applyConstraints({ advanced: [constraint] });
-    return true;
-  } catch {
-    return false;
-  }
+  if (!(await applyAdvanced(track, { pointsOfInterest: [point] }))) return false;
+  if (hasFocusMode(track, 'single-shot')) await applyAdvanced(track, { focusMode: 'single-shot' });
+  return true;
 }
 
 export async function resumeContinuousFocus(track: MediaStreamTrack): Promise<void> {
-  if (!capabilitiesOf(track).focusMode?.includes('continuous')) return;
-  try {
-    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as AdvancedConstraint] });
-  } catch {
-    return;
-  }
+  if (hasFocusMode(track, 'continuous')) await applyAdvanced(track, { focusMode: 'continuous' });
 }
 
 export function clampZoom(range: ZoomRange, value: number): number {
   return Math.max(range.min, Math.min(range.max, value));
 }
 
-export async function setZoom(track: MediaStreamTrack, value: number): Promise<boolean> {
-  try {
-    await track.applyConstraints({ advanced: [{ zoom: value } as AdvancedConstraint] });
-    return true;
-  } catch {
-    return false;
-  }
+export function setZoom(track: MediaStreamTrack, value: number): Promise<boolean> {
+  return applyAdvanced(track, { zoom: value });
 }
 
-export async function setTorch(track: MediaStreamTrack, enabled: boolean): Promise<boolean> {
-  try {
-    await track.applyConstraints({ advanced: [{ torch: enabled } as AdvancedConstraint] });
-    return true;
-  } catch {
-    return false;
-  }
+export function setTorch(track: MediaStreamTrack, enabled: boolean): Promise<boolean> {
+  return applyAdvanced(track, { torch: enabled });
 }
 
 export function stopCamera(stream: MediaStream | null) {
