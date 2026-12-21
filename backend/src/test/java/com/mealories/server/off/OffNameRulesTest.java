@@ -71,11 +71,24 @@ class OffNameRulesTest {
     @Test
     void addsFatPercentForDairyCategories() {
         assertThat(OffNameRules.withFatPercent("Mleko", 3.2, List.of("en:dairies", "en:milks"))).isEqualTo("Mleko 3,2%");
-        assertThat(OffNameRules.withFatPercent("Jogurt naturalny", 3.0, List.of("en:yogurts")))
-                .isEqualTo("Jogurt naturalny 3%");
         assertThat(OffNameRules.withFatPercent("Śmietanka", 17.96, List.of("en:creams"))).isEqualTo("Śmietanka 18%");
         assertThat(OffNameRules.withFatPercent("Kefir Robcio", 1.5, List.of("en:dairies", "en:kefir")))
                 .isEqualTo("Kefir Robcio 1,5%");
+    }
+
+    @Test
+    void keepsNamesOfYogurtsAndSkyrsWithoutFatPercent() {
+        assertThat(OffNameRules.withFatPercent("Jogurt naturalny", 3.0, List.of("en:yogurts")))
+                .isEqualTo("Jogurt naturalny");
+        assertThat(OffNameRules.withFatPercent("Skyr Wanilia & Stracciatella", 2.4,
+                List.of("en:dairies", "en:fermented-milk-products", "en:yogurts")))
+                .isEqualTo("Skyr Wanilia & Stracciatella");
+        assertThat(OffNameRules.withFatPercent("Skyr naturalny", 0.2, List.of("en:dairies", "en:quarks")))
+                .isEqualTo("Skyr naturalny");
+        assertThat(OffNameRules.withFatPercent("Jogurt grecki", 10.0, List.of())).isEqualTo("Jogurt grecki");
+        assertThat(OffNameRules.withFatPercent("Kefir", 2.0, List.of("en:kefirs", "en:yogurts"))).isEqualTo("Kefir 2%");
+        assertThat(OffNameRules.withFatPercent("Maślanka z jogurtem", 1.5, List.of("en:buttermilks", "en:yogurts")))
+                .isEqualTo("Maślanka z jogurtem 1,5%");
     }
 
     @Test

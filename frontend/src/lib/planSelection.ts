@@ -1,11 +1,13 @@
 import { api } from './apiClient';
 import { t } from '../i18n';
+import type { MealAmount } from './mealAmount';
 
 export type PlanSelectionKind = 'recipe' | 'product';
 
 export interface PlanSelectionItem {
   kind: PlanSelectionKind;
   id: string;
+  amount?: MealAmount;
 }
 
 export interface PlanSelection {
@@ -14,7 +16,7 @@ export interface PlanSelection {
 }
 
 export const DEFAULT_RECIPE_PORTIONS = 1;
-export const DEFAULT_PRODUCT_GRAMS = 100;
+const DEFAULT_PRODUCT_GRAMS = 100;
 
 const STATE_KEY = 'planSelection';
 const FINISHED_KEY = 'mp_finished_plan_selections';
@@ -82,17 +84,17 @@ export function isSelected(items: PlanSelectionItem[], kind: PlanSelectionKind, 
   return items.some(item => item.kind === kind && item.id === String(id));
 }
 
-export function toggleSelection(items: PlanSelectionItem[], kind: PlanSelectionKind, id: string | number) {
+export function toggleSelection(items: PlanSelectionItem[], kind: PlanSelectionKind, id: string | number, amount?: MealAmount) {
   const key = String(id);
   return isSelected(items, kind, key)
     ? items.filter(item => !(item.kind === kind && item.id === key))
-    : [...items, { kind, id: key }];
+    : [...items, { kind, id: key, amount }];
 }
 
 export function selectionMealPayload(item: PlanSelectionItem, mealDate: string, mealType: string) {
   return item.kind === 'recipe'
     ? { recipe: { id: item.id }, meal_date: mealDate, meal_type: mealType, portions_consumed: DEFAULT_RECIPE_PORTIONS }
-    : { product: { id: item.id }, meal_date: mealDate, meal_type: mealType, portions_consumed: DEFAULT_PRODUCT_GRAMS };
+    : { product: { id: item.id }, meal_date: mealDate, meal_type: mealType, ...(item.amount ?? { portions_consumed: DEFAULT_PRODUCT_GRAMS }) };
 }
 
 export class PlanSelectionSaveError extends Error {

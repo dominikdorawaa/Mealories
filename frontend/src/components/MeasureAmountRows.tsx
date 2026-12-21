@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { Product } from '../lib/apiTypes';
 import {
+  amountRows,
   genericMeasures,
   measureLabel,
   measureRowLabel,
   measureRowUnit,
-  productMeasures,
   type MeasureValues,
   type ProductMeasure,
 } from '../lib/measures';
@@ -37,12 +37,6 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
   const value = values[measure.code] ?? '';
   const amount = Number(value) || 0;
 
-  const choose = (code: string) => {
-    const next = measures.find(item => item.code === code) ?? measure;
-    setChosenCode(next.code);
-    onChange(next.code, value === '' ? '' : Math.min(Number(value), next.max_amount));
-    onActivate(next.code);
-  };
 
   return (
     <AmountRow
@@ -53,7 +47,7 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
           aria-label={t('amount.kitchenMeasure')}
           value={measure.code}
           onFocus={() => onActivate(measure.code)}
-          onChange={event => choose(event.target.value)}
+          onChange={event => onActivate(event.target.value)}
           className="min-w-0 bg-surface-container-lowest border border-outline-variant/20 rounded-xl py-2 px-1.5 text-base font-bold text-on-surface outline-hidden focus:ring-2 focus:ring-primary/20"
         >
           {measures.map(item => (
@@ -73,26 +67,29 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
 export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   const { product, values, activeCode, onActivate, onChange } = props;
   const generic = genericMeasures(product);
+  const { measureRows, baseRows } = amountRows(product);
+  const renderRow = (measure: ProductMeasure) => {
+    const value = values[measure.code] ?? '';
+    const amount = Number(value) || 0;
+    return (
+      <AmountRow
+        key={measure.code}
+        label={measureRowLabel(product, measure)}
+        max={measure.max_amount}
+        unit={measureRowUnit(product, measure, amount)}
+        value={value}
+        kcal={rowKcal(product, measure.code, amount)}
+        active={activeCode === measure.code}
+        onActivate={() => onActivate(measure.code)}
+        onChange={next => onChange(measure.code, next)}
+      />
+    );
+  };
   return (
     <>
-      {productMeasures(product).map(measure => {
-        const value = values[measure.code] ?? '';
-        const amount = Number(value) || 0;
-        return (
-          <AmountRow
-            key={measure.code}
-            label={measureRowLabel(product, measure)}
-            max={measure.max_amount}
-            unit={measureRowUnit(product, measure, amount)}
-            value={value}
-            kcal={rowKcal(product, measure.code, amount)}
-            active={activeCode === measure.code}
-            onActivate={() => onActivate(measure.code)}
-            onChange={next => onChange(measure.code, next)}
-          />
-        );
-      })}
+      {measureRows.map(renderRow)}
       {generic.length > 0 && <GenericMeasureRow {...props} measures={generic} />}
+      {baseRows.map(renderRow)}
     </>
   );
 }

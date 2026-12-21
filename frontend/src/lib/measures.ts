@@ -1,5 +1,6 @@
 import { getLanguage, t, type Language, type MessageKey } from '../i18n';
 import { formatCompactNumber } from './compactNumber';
+import type { ProductSource } from './apiTypes';
 import { AMOUNT_LIMITS } from './inputLimits';
 
 export type MeasureNames = Partial<Record<string, Partial<Record<string, string>>>>;
@@ -22,6 +23,7 @@ export interface MeasureKind {
 
 export interface MeasuredProduct {
   unit?: string | null;
+  source?: ProductSource | null;
   measures?: ProductMeasure[] | null;
   generic_measures?: ProductMeasure[] | null;
 }
@@ -34,6 +36,8 @@ const MAX_PIECES = AMOUNT_LIMITS.szt;
 const PER_PIECE_UNIT = 'pc';
 const PER_100_ML_UNIT = '100ml';
 const DEFAULT_BASE_AMOUNT = 100;
+const SLICE_CODE = 'slice';
+const PORTION_ORDER = [PIECE_CODE, 'bar', SLICE_CODE, 'bread_slice', PACKAGE_CODE];
 
 export function isPerPiece(product: MeasuredProduct): boolean {
   return product.unit === PER_PIECE_UNIT;
@@ -86,6 +90,25 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
   return measures.find(measure => measure.default) ?? measures[0];
 }
 
+export function portionMeasure(product: MeasuredProduct): ProductMeasure {
+  const preferred = defaultMeasure(product);
+  if (product.source === 'USER') return preferred;
+  const measures = productMeasures(product);
+  for (const code of PORTION_ORDER) {
+    const found = measures.find(measure => measure.code === code && !isBaseMeasure(product, code));
+    if (found) return found;
+  }
+  return preferred;
+}
+
+export function amountRows(product: MeasuredProduct): { measureRows: ProductMeasure[]; baseRows: ProductMeasure[] } {
+  const all = productMeasures(product);
+  const base = all.filter(measure => isBaseMeasure(product, measure.code));
+  const packages = all.filter(measure => measure.code === PACKAGE_CODE);
+  const others = all.filter(measure => !packages.includes(measure) && !base.includes(measure));
+  return { measureRows: [...packages, ...others], baseRows: base };
+}
+
 export function defaultMeasureAmount(product: MeasuredProduct, code: string): number {
   return isBaseMeasure(product, code) && !isPerPiece(product) ? DEFAULT_BASE_AMOUNT : 1;
 }
@@ -106,7 +129,7 @@ export function measureListName(names: MeasureNames | null | undefined, language
   return forms ? forms.few ?? forms.other ?? forms.one ?? null : null;
 }
 
-const NAMED_UNITS = new Set(['tbsp', 'tsp', 'cup', 'pinch', 'clove', 'slice']);
+const NAMED_UNITS = new Set(['tbsp', 'tsp', 'cup', 'pinch', 'clove', SLICE_CODE]);
 
 function fallbackLabel(code: string, amount = 1): string {
   if (code === PIECE_CODE || code === 'szt') return t('units.szt');
@@ -145,7 +168,7 @@ export function measureRowLabel(product: MeasuredProduct, measure: ProductMeasur
 export function measureRowUnit(product: MeasuredProduct, measure: ProductMeasure, amount: number): string {
   if (isBaseMeasure(product, measure.code)) return isPerPiece(product) ? t('units.szt') : measure.code;
   const total = amount > 0 ? amount * measure.base_amount : measure.base_amount;
-  const base = `${formatCompactNumber(total, 1)} ${baseMeasureCode(product)}`;
+  const base = `${formatCompactNumber(total, 1)}\u00a0${baseMeasureCode(product)}`;
   return t('amount.measureOf', { name: measureLabel(measure, amount), amount: base });
 }
 

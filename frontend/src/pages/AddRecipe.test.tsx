@@ -214,13 +214,18 @@ describe('AddRecipe ingredient search', () => {
     expect(screen.queryByText(t('recipeIngredients.perAmount', { amount: '100 g' }))).toBeNull();
   });
 
-  it('adds 100 g by default', async () => {
+  it('adds one whole package by default and 100 g after choosing the grams row', async () => {
     renderAddRecipe();
     await pickSkyr();
 
+    expect((screen.getByLabelText(PACKAGES) as HTMLInputElement).value).toBe('1');
     expect((screen.getByLabelText(t('amount.grams')) as HTMLInputElement).value).toBe('100');
     fireEvent.click(screen.getByRole('button', { name: t('recipeIngredients.add') }));
+    expect(within(ingredientRow('Skyr')).getByText('1 opakowanie (450 g)')).toBeTruthy();
 
+    fireEvent.click(ingredientRow('Skyr'));
+    fireEvent.click(screen.getByRole('button', { name: t('amount.chooseRow', { label: t('amount.grams') }) }));
+    fireEvent.click(screen.getByRole('button', { name: t('recipeIngredients.save') }));
     expect(within(ingredientRow('Skyr')).getByText('100 g')).toBeTruthy();
   });
 
@@ -463,6 +468,7 @@ describe('AddRecipe saving', () => {
     expect(within(await screen.findByRole('button', { name: new RegExp(t('recipeIngredients.edit', { name: 'Płatki owsiane' })) }))
       .getByText('185 kcal')).toBeTruthy();
     await pickSkyr();
+    fireEvent.click(screen.getByRole('button', { name: t('amount.chooseRow', { label: t('amount.grams') }) }));
     fireEvent.click(screen.getByRole('button', { name: t('recipeIngredients.add') }));
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
 
@@ -1627,7 +1633,7 @@ describe('AddRecipe ingredient sections', () => {
 
     await screen.findByText('recipes screen');
     expect(mocks.createRecipe.mock.calls[0][0].ingredients).toEqual([
-      { name: 'Skyr', amount: 100, unit: 'g', section: t('recipeForm.firstSection'), product: { id: 'p1' } },
+      { name: 'Skyr', amount: 1, unit: 'package', section: t('recipeForm.firstSection'), product: { id: 'p1' } },
       { name: 'Płatki owsiane', amount: 100, unit: 'g', section: 'Sos', product: { id: 'p2' } },
     ]);
   });

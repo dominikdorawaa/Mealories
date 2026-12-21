@@ -137,7 +137,7 @@ class OffImportIntegrationTest {
         assertThat(report.tableRows()).isEqualTo(3);
         assertThat(report.tableBytes()).isPositive();
 
-        assertThat(searchNames("jogurt")).containsExactly("Jogurt naturalny 3%");
+        assertThat(searchNames("jogurt")).containsExactly("Jogurt naturalny");
         assertThat(searchNames("mleko")).containsExactly("Mleko 2%");
         assertThat(searchNames("piatnica")).containsExactly("Skyr naturalny");
     }

@@ -30,6 +30,7 @@ public final class OffNameRules {
     static final Set<String> JUNK_NAMES = words("junk-names.txt");
     static final Set<String> FAT_PERCENT_CATEGORIES = words("fat-percent-categories.txt");
     static final Set<String> FAT_PERCENT_NAME_WORDS = words("fat-percent-name-words.txt");
+    static final Set<String> NO_FAT_PERCENT_NAME_WORDS = words("no-fat-percent-name-words.txt");
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern DECIMAL_PERCENT = Pattern.compile("(\\d+)[.,](\\d+)\\s*%");
@@ -71,12 +72,15 @@ public final class OffNameRules {
         if (fat == null || name.contains("%") || isJunkName(name)) {
             return name;
         }
-        boolean dairyName = Arrays.stream(NOT_LETTER.split(name.toLowerCase(Locale.ROOT)))
+        List<String> words = Arrays.stream(NOT_LETTER.split(name.toLowerCase(Locale.ROOT)))
                 .filter(word -> !word.isEmpty())
-                .findFirst().filter(FAT_PERCENT_NAME_WORDS::contains).isPresent();
+                .toList();
+        String firstWord = words.isEmpty() ? "" : words.getFirst();
+        boolean dairyName = FAT_PERCENT_NAME_WORDS.contains(firstWord);
+        boolean excluded = NO_FAT_PERCENT_NAME_WORDS.contains(firstWord);
         boolean fatDefinesProduct = categories.stream().anyMatch(FAT_PERCENT_CATEGORIES::contains)
                 || dairyName && (categories.isEmpty() || categories.contains(DAIRIES_CATEGORY));
-        return fatDefinesProduct ? name + " " + percent(fat) : name;
+        return fatDefinesProduct && !excluded ? name + " " + percent(fat) : name;
     }
 
     private static boolean hasForeignLetter(String word) {

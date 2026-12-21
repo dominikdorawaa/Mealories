@@ -19,17 +19,11 @@ import { measureUnit } from '../lib/nutrients';
 import { ingredientAmountLabel, ingredientFactor } from '../lib/recipeIngredient';
 import {
   baseMeasureCode,
-  defaultMeasure,
   findMeasure,
-  genericMeasures,
   initialMeasureValues,
-  isBaseMeasure,
   isPerPiece,
   measureBaseAmount,
-  measureLabel,
-  measureRowLabel,
-  measureRowUnit,
-  productMeasures,
+  portionMeasure,
   type MeasureValues,
 } from '../lib/measures';
 import { t } from '../i18n';
@@ -38,8 +32,8 @@ import { addSelectionAfterItem, markSelectionItemDeleted, readPlanSelection } fr
 import { scaleMacros } from '../lib/macros';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { formatCompactNumber } from '../lib/compactNumber';
-import { roundedAmount } from '../lib/inputLimits';
-import { AmountField } from '../components/AmountField';
+import { MeasureAmountRows } from '../components/MeasureAmountRows';
+import { mealAmount } from '../lib/mealAmount';
 import { DayBalanceCard } from '../components/DayBalanceCard';
 import { DetailsTopBar } from '../components/DetailsTopBar';
 import { PlanTargetSheet } from '../components/PlanTargetSheet';
@@ -105,7 +99,7 @@ export function ProductDetails() {
         showPlannedAmount(data, meal);
       } else {
         setValues(initialMeasureValues(data));
-        setActiveCode(defaultMeasure(data).code);
+        setActiveCode(portionMeasure(data).code);
         setSavedAmount(null);
       }
     }
@@ -152,12 +146,7 @@ export function ProductDetails() {
     if (!user || !product || !targetDate || !targetType) return;
     setIsAdding(true);
 
-    const baseChosen = isBaseMeasure(product, activeCode);
-    const chosenAmount = {
-      portions_consumed: currentWeight,
-      measure_code: baseChosen ? null : activeCode,
-      measure_amount: baseChosen ? null : activeAmount,
-    };
+    const chosenAmount = mealAmount(product, activeCode, activeAmount);
 
     try {
       if (mealId) {
@@ -231,23 +220,11 @@ export function ProductDetails() {
   const own = isOwnItem(product, user);
   const editable = canEditProduct(product, user);
   const planMode = Boolean(selectDate && selectType);
-  const measures = [...productMeasures(product), ...genericMeasures(product)];
-  const measure = activeMeasure ?? measures[0];
   const mealIndex = mealTypes.findIndex(meal => meal.id === activeMealType);
   const per100 = isPerPiece(product)
     ? t('product.kcalPerPiece', { kcal: formatCompactNumber(product.kcal) })
     : t('product.kcalPer100', { kcal: formatCompactNumber(product.kcal), unit: measureUnit(product.unit) });
   const menuItemClass = 'w-full h-12 flex items-center gap-3.5 px-4 text-left text-[15px] font-medium text-on-surface hover:bg-surface-container-highest transition-colors';
-
-  const changeUnit = (code: string) => {
-    const next = findMeasure(product, code);
-    if (!next) return;
-    if (currentWeight > 0) {
-      const carried = Math.min(next.max_amount, roundedAmount(currentWeight / next.base_amount));
-      setValues(previous => ({ ...previous, [next.code]: carried }));
-    }
-    setActiveCode(next.code);
-  };
 
   return (
     <div className="bg-surface font-body text-on-surface min-h-dvh pb-32 flex flex-col animate-fade-in relative">
@@ -322,21 +299,13 @@ export function ProductDetails() {
           </div>
         </div>
 
-        <div className="px-4 mt-5">
-          <AmountField
-            label={measureRowLabel(product, measure)}
-            value={values[measure.code] ?? ''}
-            max={measure.max_amount}
-            unit={measure.code}
-            unitLabel={isBaseMeasure(product, measure.code) ? measureRowUnit(product, measure, activeAmount) : measureLabel(measure, activeAmount)}
-            units={measures.map(option => ({
-              value: option.code,
-              label: measureRowUnit(product, option, 1),
-            }))}
-            note={isBaseMeasure(product, measure.code) ? undefined : `${formatCompactNumber(currentWeight, 1)} ${baseMeasureCode(product)}`}
-            kcal={currentMacros.kcal}
-            onChange={next => setValues(previous => ({ ...previous, [measure.code]: next }))}
-            onUnitChange={changeUnit}
+        <div className="px-4 mt-5 flex flex-col gap-2">
+          <MeasureAmountRows
+            product={product}
+            values={values}
+            activeCode={activeCode}
+            onActivate={setActiveCode}
+            onChange={(code, next) => setValues(previous => ({ ...previous, [code]: next }))}
           />
         </div>
 
