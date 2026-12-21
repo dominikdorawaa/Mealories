@@ -1,50 +1,31 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { useCloseOnBack } from '../lib/backNavigation';
 import { isValidBarCode } from '../lib/nutritionCheck';
 import { normalizeBarCode } from '../lib/barcodeLookup';
-import {
-  CLOSE_UP_ZOOM,
-  DEFAULT_ZOOM,
-  clampZoom,
-  focusAt,
-  isCameraSupported,
-  openBarcodeCamera,
-  previewPointToFrame,
-  resumeContinuousFocus,
-  setTorch,
-  setZoom,
-  stopCamera,
-  tuneBarcodeCamera,
-  type PreviewPoint,
-  type ZoomRange,
-} from '../lib/barcodeCamera';
-import { createBarcodeReader, createReadConfirmer } from '../lib/barcodeDetection';
-import { bandInFrame } from '../lib/barcodeFrames';
+import { CLOSE_UP_ZOOM, DEFAULT_ZOOM, clampZoom, setTorch, setZoom } from '../lib/barcodeCamera';
+import { useBarcodeCamera, type CameraFailure, type CameraStatus } from '../lib/useBarcodeCamera';
+import { useTapToFocus } from '../lib/useTapToFocus';
 import { TextField } from './TextField';
 
 export type ScanOutcome = { open: () => void } | 'unknown';
 
 interface BarcodeScannerProps {
-  onDetected: (barCode: string) => void | Promise<ScanOutcome>;
+  onDetected: (barCode: string) => ScanOutcome | Promise<ScanOutcome>;
   onAddProduct?: (barCode: string) => void;
   onClose: () => void;
 }
 
-type CameraState = 'starting' | 'scanning' | 'denied' | 'unavailable' | 'engineFailed';
-type FailedCamera = Exclude<CameraState, 'starting' | 'scanning'>;
+type Lookup = { kind: 'lookingUp' | 'unknown' | 'failed'; code: string };
 
-type Phase =
-  | { kind: 'scanning' }
-  | { kind: 'lookingUp'; code: string }
-  | { kind: 'unknown'; code: string }
-  | { kind: 'failed'; code: string };
+type Screen =
+  | { kind: 'starting' | 'searching' | 'manual' }
+  | { kind: 'cameraFailed'; failure: CameraFailure }
+  | Lookup;
 
-export const SCAN_INTERVAL_MS = 30;
-export const FOCUS_RESUME_MS = 3000;
 export const MANUAL_ENTRY_DELAY_MS = 8000;
 
-const CAMERA_FAILURES: Record<FailedCamera, { title: MessageKey; body: MessageKey }> = {
+const CAMERA_FAILURES: Record<CameraFailure, { title: MessageKey; body: MessageKey }> = {
   denied: { title: 'scanner.permissionDeniedTitle', body: 'scanner.permissionDenied' },
   unavailable: { title: 'scanner.noCameraTitle', body: 'scanner.noCamera' },
   engineFailed: { title: 'scanner.engineFailedTitle', body: 'scanner.engineFailed' },
@@ -56,13 +37,12 @@ const SHEET_BUTTON = 'h-12 w-full rounded-full font-bold text-[15px] flex items-
 const PRIMARY_BUTTON = `${SHEET_BUTTON} bg-primary text-on-primary`;
 const TONAL_BUTTON = `${SHEET_BUTTON} bg-surface-container-high text-on-surface`;
 
-function cameraErrorState(error: unknown): CameraState {
-  const name = error instanceof Error ? error.name : '';
-  return name === 'NotAllowedError' || name === 'SecurityError' ? 'denied' : 'unavailable';
-}
-
-function isFailedCamera(state: CameraState): state is FailedCamera {
-  return state in CAMERA_FAILURES;
+function screenOf(status: CameraStatus, lookup: Lookup | null, manualOpen: boolean): Screen {
+  if (manualOpen) return { kind: 'manual' };
+  if (lookup) return lookup;
+  if (status === 'starting') return { kind: 'starting' };
+  if (status === 'scanning') return { kind: 'searching' };
+  return { kind: 'cameraFailed', failure: status };
 }
 
 function Icon({ name }: { name: string }) {
@@ -85,6 +65,30 @@ function Sheet({ children }: { children: ReactNode }) {
   );
 }
 
+interface ResultSheetProps {
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+  onScanAgain: () => void;
+}
+
+function ResultSheet({ title, body, action, onScanAgain }: ResultSheetProps) {
+  return (
+    <Sheet>
+      <h2 className="m-0 font-headline font-bold text-xl text-on-surface">{title}</h2>
+      <p className="m-0 text-sm leading-5 text-on-surface-variant">{body}</p>
+      {action && (
+        <button type="button" onClick={action.onClick} className={PRIMARY_BUTTON}>
+          {action.label}
+        </button>
+      )}
+      <button type="button" onClick={onScanAgain} className={TONAL_BUTTON}>
+        {t('scanner.scanAgain')}
+      </button>
+    </Sheet>
+  );
+}
+
 function ZoomButton({ label, zoom, pressed, onSelect }: { label: MessageKey; zoom: number; pressed: boolean; onSelect: () => void }) {
   return (
     <button
@@ -102,212 +106,66 @@ function ZoomButton({ label, zoom, pressed, onSelect }: { label: MessageKey; zoo
 export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const bandRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<MediaStreamTrack | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const onDetectedRef = useRef(onDetected);
-  const handleCodeRef = useRef<(code: string) => void>(() => undefined);
-  const pausedRef = useRef(false);
-  const confirmRef = useRef(createReadConfirmer());
   const lookupRequest = useRef(0);
-  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const focusRequest = useRef(0);
-  const [attempt, setAttempt] = useState(0);
-  const [cameraState, setCameraState] = useState<CameraState>('starting');
-  const [phase, setPhase] = useState<Phase>({ kind: 'scanning' });
-  const [torchSupported, setTorchSupported] = useState(false);
-  const [torchOn, setTorchOn] = useState(false);
-  const [zoomRange, setZoomRange] = useState<ZoomRange | null>(null);
-  const [closeUp, setCloseUp] = useState(false);
-  const [tapToFocus, setTapToFocus] = useState(false);
-  const [focusRing, setFocusRing] = useState<PreviewPoint | null>(null);
-  const [stuck, setStuck] = useState(false);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [closeUp, setCloseUp] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [manualError, setManualError] = useState(false);
   useCloseOnBack(manualOpen, () => setManualOpen(false));
 
-  useEffect(() => {
-    onDetectedRef.current = onDetected;
-  }, [onDetected]);
-
-  useEffect(() => {
-    let finished = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const video = videoRef.current;
-
-    if (!video || !isCameraSupported()) {
-      setCameraState('unavailable');
+  const lookUp = (code: string) => {
+    navigator.vibrate?.(40);
+    const request = ++lookupRequest.current;
+    const settle = (outcome: ScanOutcome) => {
+      if (request !== lookupRequest.current) return;
+      if (outcome === 'unknown') setLookup({ kind: 'unknown', code });
+      else outcome.open();
+    };
+    const result = onDetected(code);
+    if (!(result instanceof Promise)) {
+      settle(result);
       return;
     }
+    setLookup({ kind: 'lookingUp', code });
+    result.then(settle, () => {
+      if (request === lookupRequest.current) setLookup({ kind: 'failed', code });
+    });
+  };
 
-    const bandRegion = () => {
-      const band = bandRef.current?.getBoundingClientRect();
-      if (!band) return null;
-      const view = video.getBoundingClientRect();
-      return bandInFrame(
-        { left: band.left - view.left, top: band.top - view.top, width: band.width, height: band.height },
-        { width: view.width, height: view.height },
-        { width: video.videoWidth, height: video.videoHeight },
-      );
-    };
-
-    const start = async () => {
-      let stream: MediaStream;
-      try {
-        stream = await openBarcodeCamera();
-      } catch (error) {
-        if (!finished) setCameraState(cameraErrorState(error));
-        return;
-      }
-      if (finished) {
-        stopCamera(stream);
-        return;
-      }
-      streamRef.current = stream;
-      const track = stream.getVideoTracks()[0];
-      trackRef.current = track ?? null;
-      video.srcObject = stream;
-      try {
-        await video.play();
-      } catch {
-        if (!finished) setCameraState('unavailable');
-        return;
-      }
-      if (track) {
-        const tuning = await tuneBarcodeCamera(track);
-        if (!finished) {
-          setTorchSupported(tuning.torchSupported);
-          setZoomRange(tuning.zoom);
-          setTapToFocus(tuning.tapToFocus);
-        }
-      }
-
-      let reader;
-      try {
-        reader = await createBarcodeReader();
-      } catch {
-        if (!finished) setCameraState('engineFailed');
-        return;
-      }
-      if (finished) return;
-      setCameraState('scanning');
-
-      const scan = async () => {
-        if (finished) return;
-        const band = pausedRef.current ? null : bandRegion();
-        if (band) {
-          try {
-            for (const barcode of await reader.detect(video, band)) {
-              const code = confirmRef.current(barcode.rawValue);
-              if (code && !finished && !pausedRef.current) {
-                handleCodeRef.current(code);
-                break;
-              }
-            }
-          } catch {
-            if (finished) return;
-          }
-        }
-        if (!finished) timer = setTimeout(scan, SCAN_INTERVAL_MS);
-      };
-      scan();
-    };
-
-    start();
-
-    return () => {
-      finished = true;
-      if (timer) clearTimeout(timer);
-      stopCamera(streamRef.current);
-      streamRef.current = null;
-      trackRef.current = null;
-    };
-  }, [attempt]);
+  const camera = useBarcodeCamera(videoRef, bandRef, lookUp);
+  const { tuning, track } = camera;
+  const screen = screenOf(camera.status, lookup, manualOpen);
+  const focus = useTapToFocus(track, tuning.tapToFocus && screen.kind === 'searching');
 
   useEffect(
     () => () => {
       lookupRequest.current += 1;
-      if (focusTimer.current) clearTimeout(focusTimer.current);
     },
     [],
   );
 
-  const searching = cameraState === 'scanning' && phase.kind === 'scanning';
-
   useEffect(() => {
-    if (!searching || stuck) return;
+    if (screen.kind !== 'searching' || stuck) return;
     const timer = setTimeout(() => setStuck(true), MANUAL_ENTRY_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [searching, stuck]);
-
-  const handleCode = (code: string) => {
-    pausedRef.current = true;
-    navigator.vibrate?.(40);
-    const result = onDetectedRef.current(code);
-    if (!result) {
-      stopCamera(streamRef.current);
-      return;
-    }
-    const request = ++lookupRequest.current;
-    setPhase({ kind: 'lookingUp', code });
-    result.then(
-      outcome => {
-        if (request !== lookupRequest.current) return;
-        if (outcome === 'unknown') setPhase({ kind: 'unknown', code });
-        else outcome.open();
-      },
-      () => {
-        if (request === lookupRequest.current) setPhase({ kind: 'failed', code });
-      },
-    );
-  };
-  useEffect(() => {
-    handleCodeRef.current = handleCode;
-  });
+  }, [screen.kind, stuck]);
 
   const scanAgain = () => {
     lookupRequest.current += 1;
-    confirmRef.current = createReadConfirmer();
-    pausedRef.current = false;
-    setPhase({ kind: 'scanning' });
-  };
-
-  const retryCamera = () => {
-    setCameraState('starting');
-    setAttempt(value => value + 1);
+    setLookup(null);
+    camera.resume();
   };
 
   const toggleTorch = async () => {
-    const track = trackRef.current;
-    if (!track) return;
-    if (await setTorch(track, !torchOn)) setTorchOn(!torchOn);
+    if (track && (await setTorch(track, !torchOn))) setTorchOn(!torchOn);
   };
 
   const chooseZoom = async (wantCloseUp: boolean) => {
-    const track = trackRef.current;
-    if (!track || !zoomRange || wantCloseUp === closeUp) return;
-    if (await setZoom(track, clampZoom(zoomRange, wantCloseUp ? CLOSE_UP_ZOOM : DEFAULT_ZOOM))) setCloseUp(wantCloseUp);
-  };
-
-  const chooseNormalZoom = () => chooseZoom(false);
-  const chooseCloseUpZoom = () => chooseZoom(true);
-
-  const focusOnTap = async (event: MouseEvent<HTMLVideoElement>) => {
-    const track = trackRef.current;
-    const video = event.currentTarget;
-    if (!track || !tapToFocus || !searching) return;
-    const request = ++focusRequest.current;
-    const box = video.getBoundingClientRect();
-    const tap = { x: event.clientX - box.left, y: event.clientY - box.top };
-    const point = previewPointToFrame(tap, { width: box.width, height: box.height }, { width: video.videoWidth, height: video.videoHeight });
-    if (!(await focusAt(track, point)) || trackRef.current !== track || request !== focusRequest.current) return;
-    setFocusRing(tap);
-    if (focusTimer.current) clearTimeout(focusTimer.current);
-    focusTimer.current = setTimeout(() => {
-      focusTimer.current = null;
-      setFocusRing(null);
-      resumeContinuousFocus(track);
-    }, FOCUS_RESUME_MS);
+    if (!track || !tuning.zoom || wantCloseUp === closeUp) return;
+    if (await setZoom(track, clampZoom(tuning.zoom, wantCloseUp ? CLOSE_UP_ZOOM : DEFAULT_ZOOM))) setCloseUp(wantCloseUp);
   };
 
   const submitManualCode = (event: FormEvent) => {
@@ -318,13 +176,18 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
       return;
     }
     setManualOpen(false);
-    handleCode(code);
+    camera.pause();
+    lookUp(code);
   };
 
-  const failure = isFailedCamera(cameraState) ? CAMERA_FAILURES[cameraState] : null;
-  const showTypeCode = stuck && searching;
-  const lineColor = phase.kind === 'lookingUp' ? 'bg-emerald-300 shadow-[0_0_6px_rgb(110_231_183)]' : phase.kind === 'scanning' ? 'bg-white shadow-[0_0_6px_white]' : 'bg-white/40';
-  const hint = stuck ? (tapToFocus ? 'scanner.stuckHintTapToFocus' : 'scanner.stuckHint') : tapToFocus ? 'scanner.aimHintTapToFocus' : 'scanner.aimHint';
+  const cameraFailure = camera.status === 'starting' || camera.status === 'scanning' ? null : CAMERA_FAILURES[camera.status];
+  const lineColor =
+    screen.kind === 'lookingUp'
+      ? 'bg-emerald-300 shadow-[0_0_6px_rgb(110_231_183)]'
+      : screen.kind === 'searching'
+        ? 'bg-white shadow-[0_0_6px_white] animate-scan-blink'
+        : 'bg-white/40';
+  const hint = stuck ? (tuning.tapToFocus ? 'scanner.stuckHintTapToFocus' : 'scanner.stuckHint') : tuning.tapToFocus ? 'scanner.aimHintTapToFocus' : 'scanner.aimHint';
 
   return (
     <div
@@ -337,50 +200,40 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
       <video
         ref={videoRef}
         data-testid="scanner-preview"
-        onClick={focusOnTap}
+        onClick={focus.focusOnTap}
         className="absolute inset-0 w-full h-full object-cover"
         muted
         playsInline
         autoPlay
       />
 
-      {(cameraState === 'scanning' || cameraState === 'starting') && (
-        <>
-          <div
-            ref={bandRef}
-            data-testid="scanner-band"
-            className="pointer-events-none absolute inset-x-6 top-[45%] -translate-y-1/2 h-39 rounded-[20px] shadow-[0_0_0_100vmax_rgba(0,0,0,0.82)]"
-          >
-            <div className={`absolute inset-x-5 top-1/2 h-[1.5px] rounded-full ${lineColor} ${phase.kind === 'scanning' ? 'animate-scan-blink' : ''}`} />
-          </div>
-          {searching && (
-            <div className="pointer-events-none absolute inset-x-0 top-[calc(45%+5.75rem)] flex justify-center px-10">
-              <p className={`px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium ${GLASS}`}>{t(hint)}</p>
-            </div>
-          )}
-          {focusRing && (
-            <div
-              key={`${focusRing.x}:${focusRing.y}`}
-              data-testid="scanner-focus-ring"
-              aria-hidden="true"
-              style={{ left: `${focusRing.x}px`, top: `${focusRing.y}px` }}
-              className="pointer-events-none absolute w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white animate-fade-in"
-            />
-          )}
-        </>
+      {!cameraFailure && (
+        <div
+          ref={bandRef}
+          data-testid="scanner-band"
+          className="pointer-events-none absolute inset-x-6 top-[45%] -translate-y-1/2 h-39 rounded-[20px] shadow-[0_0_0_100vmax_rgba(0,0,0,0.82)]"
+        >
+          <div className={`absolute inset-x-5 top-1/2 h-[1.5px] rounded-full ${lineColor}`} />
+        </div>
       )}
 
-      {cameraState === 'starting' && (
-        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-medium text-white/80">{t('scanner.starting')}</p>
+      {focus.ring && (
+        <div
+          key={`${focus.ring.x}:${focus.ring.y}`}
+          data-testid="scanner-focus-ring"
+          aria-hidden="true"
+          style={{ left: `${focus.ring.x}px`, top: `${focus.ring.y}px` }}
+          className="pointer-events-none absolute w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white animate-fade-in"
+        />
       )}
 
-      {failure && (
+      {cameraFailure && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 px-8 pb-24 text-center">
           <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center">
             <span aria-hidden="true" className="material-symbols-outlined text-[40px]">no_photography</span>
           </div>
-          <h2 className="m-0 font-headline font-bold text-xl text-white">{t(failure.title)}</h2>
-          <p className="m-0 text-sm leading-5 text-white/75">{t(failure.body)}</p>
+          <h2 className="m-0 font-headline font-bold text-xl text-white">{t(cameraFailure.title)}</h2>
+          <p className="m-0 text-sm leading-5 text-white/75">{t(cameraFailure.body)}</p>
         </div>
       )}
 
@@ -389,7 +242,7 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
           <Icon name="close" />
         </button>
         <span className="font-bold text-[15px]">{t('scanner.shortTitle')}</span>
-        {torchSupported && cameraState === 'scanning' ? (
+        {tuning.torchSupported && camera.status === 'scanning' ? (
           <button type="button" onClick={toggleTorch} aria-pressed={torchOn} aria-label={t('scanner.torch')} className={ROUND_BUTTON}>
             <Icon name={torchOn ? 'flashlight_off' : 'flashlight_on'} />
           </button>
@@ -398,37 +251,48 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
         )}
       </div>
 
-      {searching && !manualOpen && (zoomRange || showTypeCode) && (
-        <div className="absolute inset-x-0 bottom-[max(2.5rem,env(safe-area-inset-bottom))] flex justify-center animate-fade-in">
-          <div className={`flex items-center gap-1.5 p-1.5 rounded-full ${GLASS}`}>
-            {zoomRange && (
-              <>
-                <ZoomButton label="scanner.zoomOut" zoom={clampZoom(zoomRange, DEFAULT_ZOOM)} pressed={!closeUp} onSelect={chooseNormalZoom} />
-                <ZoomButton label="scanner.zoomIn" zoom={clampZoom(zoomRange, CLOSE_UP_ZOOM)} pressed={closeUp} onSelect={chooseCloseUpZoom} />
-              </>
-            )}
-            {showTypeCode && (
-              <button type="button" onClick={() => setManualOpen(true)} className="h-11 px-3.5 rounded-full flex items-center gap-2 text-[15px] font-bold text-white">
-                <Icon name="keyboard" />
-                {t('scanner.typeCode')}
-              </button>
-            )}
-          </div>
-        </div>
+      {screen.kind === 'starting' && (
+        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-medium text-white/80">{t('scanner.starting')}</p>
       )}
 
-      {failure && phase.kind === 'scanning' && !manualOpen && (
+      {screen.kind === 'searching' && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(45%+5.75rem)] flex justify-center px-10">
+            <p className={`px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium ${GLASS}`}>{t(hint)}</p>
+          </div>
+          {(tuning.zoom || stuck) && (
+            <div className="absolute inset-x-0 bottom-[max(2.5rem,env(safe-area-inset-bottom))] flex justify-center animate-fade-in">
+              <div className={`flex items-center gap-1.5 p-1.5 rounded-full ${GLASS}`}>
+                {tuning.zoom && (
+                  <>
+                    <ZoomButton label="scanner.zoomOut" zoom={clampZoom(tuning.zoom, DEFAULT_ZOOM)} pressed={!closeUp} onSelect={() => chooseZoom(false)} />
+                    <ZoomButton label="scanner.zoomIn" zoom={clampZoom(tuning.zoom, CLOSE_UP_ZOOM)} pressed={closeUp} onSelect={() => chooseZoom(true)} />
+                  </>
+                )}
+                {stuck && (
+                  <button type="button" onClick={() => setManualOpen(true)} className="h-11 px-3.5 rounded-full flex items-center gap-2 text-[15px] font-bold text-white">
+                    <Icon name="keyboard" />
+                    {t('scanner.typeCode')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {screen.kind === 'cameraFailed' && (
         <div className="absolute inset-x-0 bottom-0 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] flex flex-col gap-3.5">
           <button type="button" onClick={() => setManualOpen(true)} className={`${SHEET_BUTTON} bg-white text-black`}>
             {t('scanner.typeCode')}
           </button>
-          <button type="button" onClick={retryCamera} className={`${SHEET_BUTTON} bg-white/15 text-white`}>
+          <button type="button" onClick={camera.retry} className={`${SHEET_BUTTON} bg-white/15 text-white`}>
             {t('scanner.retry')}
           </button>
         </div>
       )}
 
-      {manualOpen && (
+      {screen.kind === 'manual' && (
         <Sheet>
           <form onSubmit={submitManualCode} className="flex flex-col gap-3.5">
             <label htmlFor="manual-bar-code" className="text-xs font-bold text-on-surface-variant pl-1 uppercase tracking-widest">
@@ -458,13 +322,13 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
         </Sheet>
       )}
 
-      {phase.kind === 'lookingUp' && (
+      {screen.kind === 'lookingUp' && (
         <Sheet>
           <div role="status" className="flex items-center gap-3">
             <span aria-hidden="true" className="w-6 h-6 rounded-full border-[3px] border-surface-container-highest border-t-primary animate-spin" />
             <div>
               <p className="m-0 font-headline font-bold text-[17px]">{t('scanner.lookingUp')}</p>
-              <p className="m-0 text-[13px] font-semibold tabular-nums text-on-surface-variant">{phase.code}</p>
+              <p className="m-0 text-[13px] font-semibold tabular-nums text-on-surface-variant">{screen.code}</p>
             </div>
           </div>
           <button type="button" onClick={scanAgain} className={TONAL_BUTTON}>
@@ -473,32 +337,22 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
         </Sheet>
       )}
 
-      {phase.kind === 'unknown' && (
-        <Sheet>
-          <h2 className="m-0 font-headline font-bold text-xl text-on-surface">{t('scanner.unknownTitle')}</h2>
-          <p className="m-0 text-sm leading-5 text-on-surface-variant">{t('scanner.unknownBody', { code: phase.code })}</p>
-          {onAddProduct && (
-            <button type="button" onClick={() => onAddProduct(phase.code)} className={PRIMARY_BUTTON}>
-              {t('scanner.addProduct')}
-            </button>
-          )}
-          <button type="button" onClick={scanAgain} className={TONAL_BUTTON}>
-            {t('scanner.scanAgain')}
-          </button>
-        </Sheet>
+      {screen.kind === 'unknown' && (
+        <ResultSheet
+          title={t('scanner.unknownTitle')}
+          body={t('scanner.unknownBody', { code: screen.code })}
+          action={onAddProduct && { label: t('scanner.addProduct'), onClick: () => onAddProduct(screen.code) }}
+          onScanAgain={scanAgain}
+        />
       )}
 
-      {phase.kind === 'failed' && (
-        <Sheet>
-          <h2 className="m-0 font-headline font-bold text-xl text-on-surface">{t('scanner.lookupFailedTitle')}</h2>
-          <p className="m-0 text-sm leading-5 text-on-surface-variant">{t('scanner.lookupFailed')}</p>
-          <button type="button" onClick={() => handleCode(phase.code)} className={PRIMARY_BUTTON}>
-            {t('scanner.retry')}
-          </button>
-          <button type="button" onClick={scanAgain} className={TONAL_BUTTON}>
-            {t('scanner.scanAgain')}
-          </button>
-        </Sheet>
+      {screen.kind === 'failed' && (
+        <ResultSheet
+          title={t('scanner.lookupFailedTitle')}
+          body={t('scanner.lookupFailed')}
+          action={{ label: t('scanner.retry'), onClick: () => lookUp(screen.code) }}
+          onScanAgain={scanAgain}
+        />
       )}
     </div>
   );

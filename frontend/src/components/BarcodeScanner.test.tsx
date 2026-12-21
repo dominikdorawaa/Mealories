@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../i18n';
-import { BarcodeScanner, FOCUS_RESUME_MS, MANUAL_ENTRY_DELAY_MS, SCAN_INTERVAL_MS, type ScanOutcome } from './BarcodeScanner';
+import { BarcodeScanner, MANUAL_ENTRY_DELAY_MS, type ScanOutcome } from './BarcodeScanner';
+import { SCAN_INTERVAL_MS } from '../lib/useBarcodeCamera';
+import { FOCUS_RESUME_MS } from '../lib/useTapToFocus';
 
 const mocks = vi.hoisted(() => ({
   supported: vi.fn(),
@@ -27,13 +29,12 @@ vi.mock('../lib/barcodeCamera', () => ({
   stopCamera: mocks.stop,
   focusAt: mocks.focus,
   resumeContinuousFocus: mocks.resumeFocus,
-  previewPointToFrame: mocks.toFrame,
   DEFAULT_ZOOM: 1,
   CLOSE_UP_ZOOM: 2,
   clampZoom: (range: { min: number; max: number }, value: number) => Math.max(range.min, Math.min(range.max, value)),
 }));
 
-vi.mock('../lib/barcodeFrames', () => ({ bandInFrame: mocks.band }));
+vi.mock('../lib/barcodeFrames', () => ({ bandInFrame: mocks.band, previewPointToFrame: mocks.toFrame }));
 
 vi.mock('../lib/barcodeDetection', async importOriginal => {
   const original = await importOriginal<typeof import('../lib/barcodeDetection')>();
@@ -60,7 +61,7 @@ async function flush(ms = 0) {
   });
 }
 
-function renderScanner(onDetected: (code: string) => void | Promise<ScanOutcome> = vi.fn(), onAddProduct: ((code: string) => void) | undefined = vi.fn()) {
+function renderScanner(onDetected: (code: string) => ScanOutcome | Promise<ScanOutcome> = vi.fn(() => ({ open: vi.fn() })), onAddProduct: ((code: string) => void) | undefined = vi.fn()) {
   const onClose = vi.fn();
   const view = render(<BarcodeScanner onDetected={onDetected} onAddProduct={onAddProduct} onClose={onClose} />);
   return { ...view, onDetected, onAddProduct, onClose };
@@ -130,7 +131,17 @@ describe('BarcodeScanner reading', () => {
     expect(onDetected).toHaveBeenCalledTimes(1);
     expect(onDetected).toHaveBeenCalledWith(CODE);
     expect(navigator.vibrate).toHaveBeenCalledWith(40);
-    expect(mocks.stop).toHaveBeenCalledWith(stream);
+    expect(screen.queryByText(t('scanner.lookingUp'))).toBeNull();
+  });
+
+  it('opens a result that is known at once without showing the search', async () => {
+    const open = vi.fn();
+    readCode();
+    renderScanner(() => ({ open }));
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(t('scanner.lookingUp'))).toBeNull();
   });
 
   it('waits until the band can be measured', async () => {

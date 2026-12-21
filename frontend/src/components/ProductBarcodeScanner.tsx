@@ -12,20 +12,22 @@ interface ProductBarcodeScannerProps {
 }
 
 export function ProductBarcodeScanner({ onFound, onCreate, onClose }: ProductBarcodeScannerProps) {
+  const closeThen = (action: () => void) => () => {
+    onClose();
+    action();
+  };
+
   const detect = async (barCode: string): Promise<ScanOutcome> => {
     const { product, prefill } = await findProductByBarCode(barCode);
-    if (product) return { open: () => { onClose(); onFound(product); } };
-    if (prefill) return { open: () => { onClose(); onCreate({ barCode, prefill, message: t(missingProductMessage(prefill), { code: barCode }) }); } };
+    if (product) return { open: closeThen(() => onFound(product)) };
+    if (prefill) return { open: closeThen(() => onCreate({ barCode, prefill, message: t(missingProductMessage(prefill), { code: barCode }) })) };
     return 'unknown';
   };
 
   return (
     <LazyBarcodeScanner
       onDetected={detect}
-      onAddProduct={barCode => {
-        onClose();
-        onCreate({ barCode, prefill: null });
-      }}
+      onAddProduct={barCode => closeThen(() => onCreate({ barCode, prefill: null }))()}
       onClose={onClose}
     />
   );

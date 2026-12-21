@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bandInFrame, createFrameGrabber } from './barcodeFrames';
+import { bandInFrame, createFrameGrabber, previewPointToFrame } from './barcodeFrames';
 
 function fakeCanvas(context: unknown = { drawImage: vi.fn() }) {
   return { width: 0, height: 0, getContext: vi.fn(() => context) } as unknown as HTMLCanvasElement & {
@@ -12,6 +12,21 @@ function fakeVideo(videoWidth: number, videoHeight: number) {
 }
 
 const band = { x: 72, y: 853, width: 1296, height: 648 };
+
+describe('previewPointToFrame', () => {
+  it('maps a tap on the cropped preview to a point on the camera frame', () => {
+    const view = { width: 300, height: 300 };
+    const frame = { width: 2560, height: 1440 };
+
+    expect(previewPointToFrame({ x: 150, y: 150 }, view, frame)).toEqual({ x: 0.5, y: 0.5 });
+    const corner = previewPointToFrame({ x: 0, y: 0 }, view, frame);
+    expect(corner.x).toBeCloseTo(0.21875);
+    expect(corner.y).toBe(0);
+    expect(previewPointToFrame({ x: 300, y: 400 }, view, frame).y).toBe(1);
+    expect(previewPointToFrame({ x: -1000, y: 0 }, { width: 100, height: 300 }, { width: 300, height: 300 }).x).toBe(0);
+    expect(previewPointToFrame({ x: 10, y: 10 }, view, { width: 0, height: 0 })).toEqual({ x: 0.5, y: 0.5 });
+  });
+});
 
 describe('bandInFrame', () => {
   it('finds the part of a portrait camera frame behind the band on a full screen preview', () => {

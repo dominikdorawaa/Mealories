@@ -1,5 +1,3 @@
-import { previewPointToFrame } from './barcodeCamera';
-
 export interface FrameRect {
   x: number;
   y: number;
@@ -14,9 +12,30 @@ export interface PreviewBox {
   height: number;
 }
 
+export interface PreviewPoint {
+  x: number;
+  y: number;
+}
+
+export interface FramePoint {
+  x: number;
+  y: number;
+}
+
 interface Size {
   width: number;
   height: number;
+}
+
+export function previewPointToFrame(tap: PreviewPoint, view: Size, frame: Size): FramePoint {
+  if (!frame.width || !frame.height) return { x: 0.5, y: 0.5 };
+  const scale = Math.max(view.width / frame.width, view.height / frame.height);
+  const shown = { width: frame.width * scale, height: frame.height * scale };
+  const toUnit = (value: number) => Math.max(0, Math.min(1, value));
+  return {
+    x: toUnit((tap.x - (view.width - shown.width) / 2) / shown.width),
+    y: toUnit((tap.y - (view.height - shown.height) / 2) / shown.height),
+  };
 }
 
 export function bandInFrame(band: PreviewBox, view: Size, frame: Size): FrameRect | null {

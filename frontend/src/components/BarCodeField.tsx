@@ -61,10 +61,12 @@ export function BarCodeField({ value, onChange, existingProduct, existingProduct
       )}
       {scanning && (
         <LazyBarcodeScanner
-          onDetected={barCode => {
-            setScanning(false);
-            onChange(barCode);
-          }}
+          onDetected={barCode => ({
+            open: () => {
+              setScanning(false);
+              onChange(barCode);
+            },
+          })}
           onClose={() => setScanning(false)}
         />
       )}

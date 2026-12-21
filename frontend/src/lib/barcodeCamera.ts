@@ -1,3 +1,5 @@
+import type { FramePoint } from './barcodeFrames';
+
 export const DEFAULT_ZOOM = 1;
 export const CLOSE_UP_ZOOM = 2;
 
@@ -14,21 +16,6 @@ interface CameraCapabilities {
   focusMode?: string[];
   zoom?: { min: number; max: number };
   torch?: boolean;
-}
-
-export interface PreviewPoint {
-  x: number;
-  y: number;
-}
-
-export interface FramePoint {
-  x: number;
-  y: number;
-}
-
-interface Size {
-  width: number;
-  height: number;
 }
 
 type AdvancedConstraint = MediaTrackConstraintSet & {
@@ -113,17 +100,6 @@ export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<Camera
   if (zoom) await applyAdvanced(track, { zoom: clampZoom(zoom, DEFAULT_ZOOM) });
   const tapToFocus = browserSupportsPointsOfInterest() && (hasFocusMode(track, 'single-shot') || hasFocusMode(track, 'continuous'));
   return { torchSupported: capabilities.torch === true, zoom, tapToFocus };
-}
-
-export function previewPointToFrame(tap: PreviewPoint, view: Size, frame: Size): FramePoint {
-  if (!frame.width || !frame.height) return { x: 0.5, y: 0.5 };
-  const scale = Math.max(view.width / frame.width, view.height / frame.height);
-  const shown = { width: frame.width * scale, height: frame.height * scale };
-  const toUnit = (value: number) => Math.max(0, Math.min(1, value));
-  return {
-    x: toUnit((tap.x - (view.width - shown.width) / 2) / shown.width),
-    y: toUnit((tap.y - (view.height - shown.height) / 2) / shown.height),
-  };
 }
 
 export async function focusAt(track: MediaStreamTrack, point: FramePoint): Promise<boolean> {
