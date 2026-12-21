@@ -2,16 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAMERA_CONSTRAINTS,
   clampZoom,
+  focusAt,
   isCameraSupported,
+  mainBackCameraId,
   openBarcodeCamera,
+  previewPointToFrame,
+  resumeContinuousFocus,
   setTorch,
   setZoom,
   stopCamera,
   tuneBarcodeCamera,
 } from './barcodeCamera';
 
-function fakeTrack(capabilities?: object, applyConstraints = vi.fn().mockResolvedValue(undefined)) {
+function fakeTrack(capabilities?: object, applyConstraints = vi.fn().mockResolvedValue(undefined), deviceId = 'default') {
   return {
+    getSettings: () => ({ deviceId }),
     getCapabilities: capabilities ? () => capabilities : undefined,
     applyConstraints,
     stop: vi.fn(),
@@ -22,14 +27,118 @@ afterEach(() => {
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
 });
 
+function fakeStream(deviceId: string) {
+  const track = fakeTrack({}, undefined, deviceId);
+  return { getVideoTracks: () => [track], getTracks: () => [track], track };
+}
+
+function camera(label: string, deviceId = label) {
+  return { kind: 'videoinput', label, deviceId } as MediaDeviceInfo;
+}
+
+const S23_CAMERAS = [
+  camera('camera2 1, facing front', 'front'),
+  camera('camera2 3, facing front', 'front-wide'),
+  camera('camera2 2, facing back', 'ultra-wide'),
+  camera('camera2 0, facing back', 'main'),
+  { kind: 'audioinput', label: 'camera2 9, facing back', deviceId: 'mic' } as MediaDeviceInfo,
+];
+
+function mockDevices(getUserMedia: ReturnType<typeof vi.fn>, enumerateDevices = vi.fn().mockResolvedValue(S23_CAMERAS)) {
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia, enumerateDevices } });
+}
+
 describe('barcodeCamera', () => {
   it('opens the back camera in high resolution', async () => {
-    const getUserMedia = vi.fn().mockResolvedValue('stream');
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    const stream = fakeStream('main');
+    const getUserMedia = vi.fn().mockResolvedValue(stream);
+    mockDevices(getUserMedia);
 
     expect(isCameraSupported()).toBe(true);
-    await expect(openBarcodeCamera()).resolves.toBe('stream');
+    await expect(openBarcodeCamera()).resolves.toBe(stream);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(getUserMedia).toHaveBeenCalledWith(CAMERA_CONSTRAINTS);
+  });
+
+  it('switches to the main back lens when the browser picks another one', async () => {
+    const wide = fakeStream('ultra-wide');
+    const main = fakeStream('main');
+    const getUserMedia = vi.fn().mockResolvedValueOnce(wide).mockResolvedValueOnce(main);
+    mockDevices(getUserMedia);
+
+    await expect(openBarcodeCamera()).resolves.toBe(main);
+
+    expect(wide.track.stop).toHaveBeenCalled();
+    expect(getUserMedia).toHaveBeenLastCalledWith({
+      audio: false,
+      video: { deviceId: { exact: 'main' }, width: { ideal: 2560 }, height: { ideal: 1440 } },
+    });
+  });
+
+  it('falls back to any back camera when the main lens cannot open', async () => {
+    const wide = fakeStream('ultra-wide');
+    const again = fakeStream('ultra-wide');
+    const getUserMedia = vi.fn().mockResolvedValueOnce(wide).mockRejectedValueOnce(new Error('busy')).mockResolvedValueOnce(again);
+    mockDevices(getUserMedia);
+
+    await expect(openBarcodeCamera()).resolves.toBe(again);
+    expect(getUserMedia).toHaveBeenLastCalledWith(CAMERA_CONSTRAINTS);
+  });
+
+  it('keeps the first camera when the lenses cannot be listed', async () => {
+    const stream = fakeStream('ultra-wide');
+    const getUserMedia = vi.fn().mockResolvedValue(stream);
+    mockDevices(getUserMedia, vi.fn().mockRejectedValue(new Error('no list')));
+
+    await expect(openBarcodeCamera()).resolves.toBe(stream);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds the main back lens by the lowest Android camera number', () => {
+    expect(mainBackCameraId(S23_CAMERAS)).toBe('main');
+    expect(mainBackCameraId([camera('Back Camera'), camera('camera2 1, facing front')])).toBeNull();
+    expect(mainBackCameraId([])).toBeNull();
+  });
+
+  it('maps a tap on the cropped preview to a point on the camera frame', () => {
+    const view = { width: 300, height: 300 };
+    const frame = { width: 2560, height: 1440 };
+
+    expect(previewPointToFrame({ x: 150, y: 150 }, view, frame)).toEqual({ x: 0.5, y: 0.5 });
+    const corner = previewPointToFrame({ x: 0, y: 0 }, view, frame);
+    expect(corner.x).toBeCloseTo(0.21875);
+    expect(corner.y).toBe(0);
+    expect(previewPointToFrame({ x: 300, y: 400 }, view, frame).y).toBe(1);
+    expect(previewPointToFrame({ x: -1000, y: 0 }, { width: 100, height: 300 }, { width: 300, height: 300 }).x).toBe(0);
+    expect(previewPointToFrame({ x: 10, y: 10 }, view, { width: 0, height: 0 })).toEqual({ x: 0.5, y: 0.5 });
+  });
+
+  it('focuses once on the tapped point and reports failures', async () => {
+    const track = fakeTrack({ focusMode: ['continuous', 'single-shot'] });
+    await expect(focusAt(track, { x: 0.3, y: 0.6 })).resolves.toBe(true);
+    expect(track.applyConstraints).toHaveBeenCalledWith({
+      advanced: [{ pointsOfInterest: [{ x: 0.3, y: 0.6 }], focusMode: 'single-shot' }],
+    });
+
+    const continuousOnly = fakeTrack({ focusMode: ['continuous'] });
+    await focusAt(continuousOnly, { x: 0.5, y: 0.5 });
+    expect(continuousOnly.applyConstraints).toHaveBeenCalledWith({ advanced: [{ pointsOfInterest: [{ x: 0.5, y: 0.5 }] }] });
+
+    const failing = fakeTrack({}, vi.fn().mockRejectedValue(new Error('no focus')));
+    await expect(focusAt(failing, { x: 0.5, y: 0.5 })).resolves.toBe(false);
+  });
+
+  it('goes back to continuous focus only when the camera supports it', async () => {
+    const track = fakeTrack({ focusMode: ['continuous', 'single-shot'] });
+    await resumeContinuousFocus(track);
+    expect(track.applyConstraints).toHaveBeenCalledWith({ advanced: [{ focusMode: 'continuous' }] });
+
+    const fixed = fakeTrack({ focusMode: ['single-shot'] });
+    await resumeContinuousFocus(fixed);
+    expect(fixed.applyConstraints).not.toHaveBeenCalled();
+
+    const failing = fakeTrack({ focusMode: ['continuous'] }, vi.fn().mockRejectedValue(new Error('no')));
+    await expect(resumeContinuousFocus(failing)).resolves.toBeUndefined();
   });
 
   it('reports a browser without camera access', () => {
