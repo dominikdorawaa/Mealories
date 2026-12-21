@@ -36,7 +36,8 @@ const MAX_PIECES = AMOUNT_LIMITS.szt;
 const PER_PIECE_UNIT = 'pc';
 const PER_100_ML_UNIT = '100ml';
 const DEFAULT_BASE_AMOUNT = 100;
-const PORTION_ORDER = [PIECE_CODE, 'bar', 'slice', 'bread_slice', PACKAGE_CODE];
+const SLICE_CODE = 'slice';
+const PORTION_ORDER = [PIECE_CODE, 'bar', SLICE_CODE, 'bread_slice', PACKAGE_CODE];
 
 export function isPerPiece(product: MeasuredProduct): boolean {
   return product.unit === PER_PIECE_UNIT;
@@ -128,7 +129,7 @@ export function measureListName(names: MeasureNames | null | undefined, language
   return forms ? forms.few ?? forms.other ?? forms.one ?? null : null;
 }
 
-const NAMED_UNITS = new Set(['tbsp', 'tsp', 'cup', 'pinch', 'clove', 'slice']);
+const NAMED_UNITS = new Set(['tbsp', 'tsp', 'cup', 'pinch', 'clove', SLICE_CODE]);
 
 function fallbackLabel(code: string, amount = 1): string {
   if (code === PIECE_CODE || code === 'szt') return t('units.szt');
@@ -184,19 +185,4 @@ export function initialMeasureValues(product: MeasuredProduct, saved?: { amount:
 export function measureBaseAmount(product: MeasuredProduct, code: string, amount: number): number | null {
   const measure = findMeasure(product, code);
   return measure ? amount * measure.base_amount : null;
-}
-
-export interface MealAmount {
-  portions_consumed: number;
-  measure_code: string | null;
-  measure_amount: number | null;
-}
-
-export function mealAmount(product: MeasuredProduct, code: string, amount: number): MealAmount {
-  const base = isBaseMeasure(product, code);
-  return {
-    portions_consumed: measureBaseAmount(product, code, amount) ?? 0,
-    measure_code: base ? null : code,
-    measure_amount: base ? null : amount,
-  };
 }

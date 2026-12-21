@@ -46,7 +46,7 @@ import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit } from '../lib
 import { tipTarget } from '../lib/featureTips';
 import { TextField } from '../components/TextField';
 import { NumberField } from '../components/NumberField';
-import { mealAmount, type MealAmount } from '../lib/measures';
+import { mealAmount, type MealAmount } from '../lib/mealAmount';
 import { defaultIngredientAmount, ingredientAmountLabel, ingredientMacros } from '../lib/recipeIngredient';
 
 type FoodTab = 'recent' | 'saved' | 'own';
@@ -346,13 +346,13 @@ export function AddFood() {
   const renderProduct = (product: Product, index: number) => {
     const own = isOwnItem(product, user);
     const name = productDisplayName(product);
-    const portion = defaultIngredientAmount(product);
+    const portion = { ...defaultIngredientAmount(product), product };
     return (
       <ProductRow
         key={`product-${product.id}`}
         name={name}
-        kcal={formatCompactNumber(ingredientMacros({ ...portion, product }).kcal)}
-        amount={ingredientAmountLabel({ ...portion, product })}
+        kcal={formatCompactNumber(ingredientMacros(portion).kcal)}
+        amount={ingredientAmountLabel(portion)}
         own={own}
         unverified={isUnverified(product)}
         baseProduct={isBaseProduct(product)}

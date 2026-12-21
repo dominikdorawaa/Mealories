@@ -37,10 +37,6 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
   const value = values[measure.code] ?? '';
   const amount = Number(value) || 0;
 
-  const choose = (code: string) => {
-    setChosenCode(code);
-    onActivate(code);
-  };
 
   return (
     <AmountRow
@@ -51,7 +47,7 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
           aria-label={t('amount.kitchenMeasure')}
           value={measure.code}
           onFocus={() => onActivate(measure.code)}
-          onChange={event => choose(event.target.value)}
+          onChange={event => onActivate(event.target.value)}
           className="min-w-0 bg-surface-container-lowest border border-outline-variant/20 rounded-xl py-2 px-1.5 text-base font-bold text-on-surface outline-hidden focus:ring-2 focus:ring-primary/20"
         >
           {measures.map(item => (

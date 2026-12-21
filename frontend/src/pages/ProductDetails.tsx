@@ -22,7 +22,6 @@ import {
   findMeasure,
   initialMeasureValues,
   isPerPiece,
-  mealAmount,
   measureBaseAmount,
   portionMeasure,
   type MeasureValues,
@@ -34,6 +33,7 @@ import { scaleMacros } from '../lib/macros';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
 import { formatCompactNumber } from '../lib/compactNumber';
 import { MeasureAmountRows } from '../components/MeasureAmountRows';
+import { mealAmount } from '../lib/mealAmount';
 import { DayBalanceCard } from '../components/DayBalanceCard';
 import { DetailsTopBar } from '../components/DetailsTopBar';
 import { PlanTargetSheet } from '../components/PlanTargetSheet';

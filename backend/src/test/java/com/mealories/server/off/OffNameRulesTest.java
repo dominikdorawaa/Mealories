@@ -86,7 +86,9 @@ class OffNameRulesTest {
         assertThat(OffNameRules.withFatPercent("Skyr naturalny", 0.2, List.of("en:dairies", "en:quarks")))
                 .isEqualTo("Skyr naturalny");
         assertThat(OffNameRules.withFatPercent("Jogurt grecki", 10.0, List.of())).isEqualTo("Jogurt grecki");
-        assertThat(OffNameRules.withFatPercent("Kefir", 2.0, List.of("en:kefirs", "en:skyrs"))).isEqualTo("Kefir");
+        assertThat(OffNameRules.withFatPercent("Kefir", 2.0, List.of("en:kefirs", "en:yogurts"))).isEqualTo("Kefir 2%");
+        assertThat(OffNameRules.withFatPercent("Maślanka z jogurtem", 1.5, List.of("en:buttermilks", "en:yogurts")))
+                .isEqualTo("Maślanka z jogurtem 1,5%");
     }
 
     @Test

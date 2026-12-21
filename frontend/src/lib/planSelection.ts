@@ -1,6 +1,6 @@
 import { api } from './apiClient';
 import { t } from '../i18n';
-import type { MealAmount } from './measures';
+import type { MealAmount } from './mealAmount';
 
 export type PlanSelectionKind = 'recipe' | 'product';
 
@@ -16,7 +16,7 @@ export interface PlanSelection {
 }
 
 export const DEFAULT_RECIPE_PORTIONS = 1;
-export const DEFAULT_PRODUCT_GRAMS = 100;
+const DEFAULT_PRODUCT_GRAMS = 100;
 
 const STATE_KEY = 'planSelection';
 const FINISHED_KEY = 'mp_finished_plan_selections';
@@ -88,7 +88,7 @@ export function toggleSelection(items: PlanSelectionItem[], kind: PlanSelectionK
   const key = String(id);
   return isSelected(items, kind, key)
     ? items.filter(item => !(item.kind === kind && item.id === key))
-    : [...items, amount ? { kind, id: key, amount } : { kind, id: key }];
+    : [...items, { kind, id: key, amount }];
 }
 
 export function selectionMealPayload(item: PlanSelectionItem, mealDate: string, mealType: string) {
