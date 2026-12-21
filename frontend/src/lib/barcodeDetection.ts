@@ -1,6 +1,6 @@
 import type { Binarizer, ReaderOptions } from 'zxing-wasm/reader';
 import { isValidBarCode } from './nutritionCheck';
-import { createFrameGrabber, type FrameGrabber, type FrameRegion } from './barcodeFrames';
+import { createFrameGrabber, type FrameGrabber, type FrameRect } from './barcodeFrames';
 
 export const SCAN_FORMATS = ['ean_13', 'ean_8', 'upc_a'];
 export const ZXING_FORMATS: ReaderOptions['formats'] = ['EAN13', 'EAN8', 'UPCA'];
@@ -12,16 +12,11 @@ export interface DetectedBarcode {
 }
 
 export interface BarcodeReader {
-  detect(source: HTMLVideoElement): Promise<DetectedBarcode[]>;
+  detect(source: HTMLVideoElement, band: FrameRect): Promise<DetectedBarcode[]>;
 }
 
 export interface FrameDecoder {
   decode(frame: HTMLCanvasElement): Promise<DetectedBarcode[]>;
-}
-
-export interface ScanPass {
-  region: FrameRegion;
-  decoder: FrameDecoder;
 }
 
 interface NativeDetector {
@@ -33,7 +28,7 @@ interface NativeDetectorConstructor {
   getSupportedFormats(): Promise<string[]>;
 }
 
-type ZxingDecoderFactory = (options: { tryRotate: boolean }) => FrameDecoder;
+type ZxingDecoderFactory = () => FrameDecoder;
 
 function nativeDetector(): NativeDetectorConstructor | null {
   const candidate = (globalThis as { BarcodeDetector?: NativeDetectorConstructor }).BarcodeDetector;
@@ -64,7 +59,7 @@ async function loadZxing(): Promise<ZxingDecoderFactory> {
     },
     fireImmediately: true,
   });
-  return ({ tryRotate }) => {
+  return () => {
     let attempt = 0;
     return {
       async decode(frame) {
@@ -74,7 +69,7 @@ async function loadZxing(): Promise<ZxingDecoderFactory> {
         const results = await readBarcodes(context.getImageData(0, 0, frame.width, frame.height), {
           formats: ZXING_FORMATS,
           tryHarder: true,
-          tryRotate,
+          tryRotate: false,
           tryInvert: false,
           tryDownscale: true,
           binarizer,
@@ -86,18 +81,18 @@ async function loadZxing(): Promise<ZxingDecoderFactory> {
   };
 }
 
-export function createRoundRobinReader(passes: ScanPass[], grab: FrameGrabber = createFrameGrabber()) {
-  const queue = [...passes];
+export function createRoundRobinReader(decoders: FrameDecoder[], grab: FrameGrabber = createFrameGrabber()) {
+  const queue = [...decoders];
   let next = 0;
   return {
-    add(pass: ScanPass) {
-      queue.push(pass);
+    add(decoder: FrameDecoder) {
+      queue.push(decoder);
     },
-    async detect(video: HTMLVideoElement): Promise<DetectedBarcode[]> {
-      const pass = queue[next % queue.length];
+    async detect(video: HTMLVideoElement, band: FrameRect): Promise<DetectedBarcode[]> {
+      const decoder = queue[next % queue.length];
       next = (next + 1) % queue.length;
-      const frame = grab(video, pass.region);
-      return frame ? pass.decoder.decode(frame) : [];
+      const frame = grab(video, band);
+      return frame ? decoder.decode(frame) : [];
     },
   };
 }
@@ -105,27 +100,15 @@ export function createRoundRobinReader(passes: ScanPass[], grab: FrameGrabber = 
 export async function createBarcodeReader(grab?: FrameGrabber): Promise<BarcodeReader> {
   const native = await createNativeDecoder();
   if (native) {
-    const reader = createRoundRobinReader(
-      [
-        { region: 'view', decoder: native },
-        { region: 'aim', decoder: native },
-      ],
-      grab,
-    );
+    const reader = createRoundRobinReader([native], grab);
     loadZxing().then(
-      zxing => reader.add({ region: 'aim', decoder: zxing({ tryRotate: false }) }),
+      zxing => reader.add(zxing()),
       () => undefined,
     );
     return reader;
   }
   const zxing = await loadZxing();
-  return createRoundRobinReader(
-    [
-      { region: 'aim', decoder: zxing({ tryRotate: false }) },
-      { region: 'view', decoder: zxing({ tryRotate: true }) },
-    ],
-    grab,
-  );
+  return createRoundRobinReader([zxing()], grab);
 }
 
 export function createReadConfirmer(requiredReads = REQUIRED_MATCHING_READS) {

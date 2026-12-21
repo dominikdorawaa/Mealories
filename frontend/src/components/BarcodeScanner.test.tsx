@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BarcodeScanner, FOCUS_RESUME_MS, SCAN_INTERVAL_MS } from './BarcodeScanner';
+import { t } from '../i18n';
+import { BarcodeScanner, FOCUS_RESUME_MS, MANUAL_ENTRY_DELAY_MS, SCAN_INTERVAL_MS, type ScanOutcome } from './BarcodeScanner';
 
 const mocks = vi.hoisted(() => ({
   supported: vi.fn(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   focus: vi.fn(),
   resumeFocus: vi.fn(),
   toFrame: vi.fn(),
+  band: vi.fn(),
 }));
 
 vi.mock('../lib/barcodeCamera', () => ({
@@ -31,11 +33,18 @@ vi.mock('../lib/barcodeCamera', () => ({
   clampZoom: (range: { min: number; max: number }, value: number) => Math.max(range.min, Math.min(range.max, value)),
 }));
 
+vi.mock('../lib/barcodeFrames', () => ({ bandInFrame: mocks.band }));
+
 vi.mock('../lib/barcodeDetection', async importOriginal => {
   const original = await importOriginal<typeof import('../lib/barcodeDetection')>();
   return { ...original, createBarcodeReader: mocks.createReader };
 });
 
+const CODE = '5900820000318';
+const OTHER_CODE = '5900820000325';
+const WRONG_CHECK_DIGIT = '5900820000319';
+const BAND = { x: 10, y: 20, width: 300, height: 150 };
+const TAP_TO_FOCUS = { torchSupported: false, zoom: null, tapToFocus: true };
 const track = { kind: 'video' };
 const stream = { getVideoTracks: () => [track] };
 
@@ -51,17 +60,43 @@ async function flush(ms = 0) {
   });
 }
 
-function renderScanner(onDetected = vi.fn(), onClose = vi.fn()) {
-  const view = render(<BarcodeScanner onDetected={onDetected} onClose={onClose} />);
-  return { ...view, onDetected, onClose };
+function renderScanner(onDetected: (code: string) => void | Promise<ScanOutcome> = vi.fn(), onAddProduct: ((code: string) => void) | undefined = vi.fn()) {
+  const onClose = vi.fn();
+  const view = render(<BarcodeScanner onDetected={onDetected} onAddProduct={onAddProduct} onClose={onClose} />);
+  return { ...view, onDetected, onAddProduct, onClose };
 }
+
+function readCode(code = CODE) {
+  mocks.detect.mockResolvedValueOnce([{ rawValue: code }]).mockResolvedValueOnce([{ rawValue: code }]);
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+function tapPreview(x: number, y: number) {
+  const video = screen.getByTestId('scanner-preview');
+  vi.spyOn(video, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 300, height: 300 } as DOMRect);
+  Object.defineProperty(video, 'videoWidth', { configurable: true, value: 2560 });
+  Object.defineProperty(video, 'videoHeight', { configurable: true, value: 1440 });
+  fireEvent.click(video, { clientX: x, clientY: y });
+}
+
+const button = (name: string) => screen.getByRole('button', { name });
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'vibrate', { configurable: true, value: vi.fn() });
   mocks.supported.mockReturnValue(true);
   mocks.open.mockResolvedValue(stream);
-  mocks.tune.mockResolvedValue({ torchSupported: false, zoom: null });
+  mocks.tune.mockResolvedValue({ torchSupported: false, zoom: null, tapToFocus: false });
   mocks.torch.mockResolvedValue(true);
   mocks.zoom.mockResolvedValue(true);
   mocks.createReader.mockResolvedValue({ detect: mocks.detect });
@@ -69,17 +104,8 @@ beforeEach(() => {
   mocks.focus.mockResolvedValue(true);
   mocks.resumeFocus.mockResolvedValue(undefined);
   mocks.toFrame.mockReturnValue({ x: 0.25, y: 0.75 });
+  mocks.band.mockReturnValue(BAND);
 });
-
-const TAP_TO_FOCUS = { torchSupported: false, zoom: null, tapToFocus: true };
-
-function tapPreview(x: number, y: number) {
-  const video = screen.getByTestId('scanner-preview').querySelector('video')!;
-  vi.spyOn(video, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 300, height: 300 } as DOMRect);
-  Object.defineProperty(video, 'videoWidth', { configurable: true, value: 2560 });
-  Object.defineProperty(video, 'videoHeight', { configurable: true, value: 1440 });
-  fireEvent.click(video, { clientX: x, clientY: y });
-}
 
 afterEach(() => {
   cleanup();
@@ -88,208 +114,331 @@ afterEach(() => {
   Object.values(mocks).forEach(mock => mock.mockReset());
 });
 
-describe('BarcodeScanner', () => {
-  it('reports a code after two matching reads and stops the camera', async () => {
+describe('BarcodeScanner reading', () => {
+  it('reads only the band and reports a code after two matching reads', async () => {
     mocks.detect
-      .mockResolvedValueOnce([{ rawValue: '5900820000319' }])
-      .mockResolvedValueOnce([{ rawValue: '5900820000318' }])
-      .mockResolvedValueOnce([{ rawValue: '5900820000318' }]);
+      .mockResolvedValueOnce([{ rawValue: WRONG_CHECK_DIGIT }])
+      .mockResolvedValueOnce([{ rawValue: CODE }])
+      .mockResolvedValueOnce([{ rawValue: CODE }]);
     const { onDetected } = renderScanner();
 
     await flush();
-    expect(screen.getByText(/Ustaw kod w ramce/)).toBeTruthy();
+    expect(screen.getByText(t('scanner.aimHint'))).toBeTruthy();
     await flush(SCAN_INTERVAL_MS * 3);
 
+    expect(mocks.detect).toHaveBeenCalledWith(expect.any(HTMLVideoElement), BAND);
     expect(onDetected).toHaveBeenCalledTimes(1);
-    expect(onDetected).toHaveBeenCalledWith('5900820000318');
+    expect(onDetected).toHaveBeenCalledWith(CODE);
+    expect(navigator.vibrate).toHaveBeenCalledWith(40);
     expect(mocks.stop).toHaveBeenCalledWith(stream);
   });
 
-  it('keeps scanning when a frame cannot be read', async () => {
-    mocks.detect
-      .mockRejectedValueOnce(new Error('frame not ready'))
-      .mockResolvedValue([{ rawValue: '96385074' }]);
-    const { onDetected } = renderScanner();
-
+  it('waits until the band can be measured', async () => {
+    mocks.band.mockReturnValue(null);
+    renderScanner();
     await flush(SCAN_INTERVAL_MS * 3);
 
-    expect(onDetected).toHaveBeenCalledWith('96385074');
+    expect(mocks.detect).not.toHaveBeenCalled();
+    expect(mocks.band).toHaveBeenCalled();
+  });
+
+  it('keeps scanning when a frame cannot be read', async () => {
+    mocks.detect.mockRejectedValueOnce(new Error('frame')).mockResolvedValueOnce([{ rawValue: CODE }]).mockResolvedValueOnce([{ rawValue: CODE }]);
+    const { onDetected } = renderScanner();
+
+    await flush(SCAN_INTERVAL_MS * 4);
+
+    expect(onDetected).toHaveBeenCalledWith(CODE);
   });
 
   it('stops the camera and the scanning when closed', async () => {
     const { unmount } = renderScanner();
-    await flush(SCAN_INTERVAL_MS);
-    const calls = mocks.detect.mock.calls.length;
-
+    await flush();
     unmount();
-    await flush(SCAN_INTERVAL_MS * 3);
+    const calls = mocks.detect.mock.calls.length;
+    await flush(SCAN_INTERVAL_MS * 5);
 
     expect(mocks.stop).toHaveBeenCalledWith(stream);
     expect(mocks.detect.mock.calls.length).toBe(calls);
   });
 
   it('releases a camera that opens after the scanner was closed', async () => {
-    let finishOpening: (value: unknown) => void = () => {};
-    mocks.open.mockReturnValue(new Promise(resolve => { finishOpening = resolve; }));
+    let openCamera: (value: typeof stream) => void = () => undefined;
+    mocks.open.mockReturnValue(new Promise(resolve => (openCamera = resolve)));
     const { unmount } = renderScanner();
-
     unmount();
-    await act(async () => finishOpening(stream));
+    openCamera(stream);
+    await flush();
 
     expect(mocks.stop).toHaveBeenCalledWith(stream);
-    expect(mocks.createReader).not.toHaveBeenCalled();
+    expect(mocks.tune).not.toHaveBeenCalled();
   });
 
   it('does not start scanning when closed while the reader loads', async () => {
-    let finishLoading: (value: unknown) => void = () => {};
-    mocks.createReader.mockReturnValue(new Promise(resolve => { finishLoading = resolve; }));
+    let loadReader: (value: unknown) => void = () => undefined;
+    mocks.createReader.mockReturnValue(new Promise(resolve => (loadReader = resolve)));
     const { unmount } = renderScanner();
     await flush();
-
     unmount();
-    await act(async () => finishLoading({ detect: mocks.detect }));
-    await flush(SCAN_INTERVAL_MS);
+    loadReader({ detect: mocks.detect });
+    await flush(SCAN_INTERVAL_MS * 2);
 
     expect(mocks.detect).not.toHaveBeenCalled();
   });
+});
 
+describe('BarcodeScanner camera problems', () => {
   it.each([
-    ['NotAllowedError', /Brak dostępu do kamery/],
-    ['NotFoundError', /Nie znaleziono kamery/],
-  ])('explains a %s', async (name, message) => {
+    ['NotAllowedError', 'scanner.permissionDeniedTitle', 'scanner.permissionDenied'],
+    ['SecurityError', 'scanner.permissionDeniedTitle', 'scanner.permissionDenied'],
+    ['NotFoundError', 'scanner.noCameraTitle', 'scanner.noCamera'],
+  ] as const)('explains a %s', async (name, title, body) => {
     mocks.open.mockRejectedValue(namedError(name));
     renderScanner();
     await flush();
 
-    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: t(title) })).toBeTruthy();
+    expect(screen.getByText(t(body))).toBeTruthy();
   });
 
-  it('explains when the video cannot start', async () => {
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('blocked'));
+  it('explains when the video cannot start or the browser has no camera', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('play'));
     renderScanner();
     await flush();
+    expect(screen.getByRole('heading', { name: t('scanner.noCameraTitle') })).toBeTruthy();
+    cleanup();
 
-    expect(screen.getByText(/Nie znaleziono kamery/)).toBeTruthy();
+    mocks.supported.mockReturnValue(false);
+    mocks.open.mockClear();
+    renderScanner();
+    await flush();
+    expect(mocks.open).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: t('scanner.noCameraTitle') })).toBeTruthy();
   });
 
   it('explains when the barcode reader cannot load', async () => {
-    mocks.createReader.mockRejectedValue(new Error('wasm failed'));
+    mocks.createReader.mockRejectedValue(new Error('wasm'));
     renderScanner();
     await flush();
 
-    expect(screen.getByText(/Nie udało się uruchomić skanera/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: t('scanner.engineFailedTitle') })).toBeTruthy();
   });
 
-  it('does not touch the camera when the browser has no camera support', () => {
-    mocks.supported.mockReturnValue(false);
-    renderScanner();
-
-    expect(screen.getByText(/Nie znaleziono kamery/)).toBeTruthy();
-    expect(mocks.open).not.toHaveBeenCalled();
-  });
-
-  it('switches the flashlight when the camera has one', async () => {
-    mocks.tune.mockResolvedValue({ torchSupported: true, zoom: null });
-    mocks.torch.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    renderScanner();
-    await flush();
-    const button = screen.getByRole('button', { name: 'Latarka' });
-
-    await act(async () => fireEvent.click(button));
-    expect(mocks.torch).toHaveBeenLastCalledWith(track, true);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-
-    await act(async () => fireEvent.click(button));
-    expect(mocks.torch).toHaveBeenLastCalledWith(track, false);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('starts at 1x and one button switches between 2x and 1x', async () => {
-    mocks.tune.mockResolvedValue({ torchSupported: false, zoom: { min: 1, max: 8 } });
-    renderScanner();
-    await flush();
-    const button = screen.getByRole('button', { name: 'Przybliż obraz' });
-    expect(button.textContent).toBe('1x');
-    expect(button.getAttribute('aria-pressed')).toBe('false');
-
-    await act(async () => fireEvent.click(button));
-    expect(mocks.zoom).toHaveBeenLastCalledWith(track, 2);
-    expect(button.textContent).toBe('2x');
-    expect(button.getAttribute('aria-label')).toBe('Oddal obraz');
-
-    await act(async () => fireEvent.click(button));
-    expect(mocks.zoom).toHaveBeenLastCalledWith(track, 1);
-    expect(button.textContent).toBe('1x');
-  });
-
-  it('limits the close up to what the camera can do and keeps the state when zoom fails', async () => {
-    mocks.tune.mockResolvedValue({ torchSupported: false, zoom: { min: 1, max: 1.5 } });
-    mocks.zoom.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    renderScanner();
-    await flush();
-    const button = screen.getByRole('button', { name: 'Przybliż obraz' });
-
-    await act(async () => fireEvent.click(button));
-    expect(button.textContent).toBe('1x');
-
-    await act(async () => fireEvent.click(button));
-    expect(mocks.zoom).toHaveBeenLastCalledWith(track, 1.5);
-    expect(button.textContent).toBe('1.5x');
-  });
-
-  it('hides the zoom button when the camera cannot zoom', async () => {
+  it('opens the camera again on request', async () => {
+    mocks.open.mockRejectedValueOnce(namedError('NotAllowedError'));
     renderScanner();
     await flush();
 
-    expect(screen.queryByRole('button', { name: 'Przybliż obraz' })).toBeNull();
-  });
-
-  it('hides the flashlight button when the camera has none', async () => {
-    renderScanner();
+    fireEvent.click(button(t('scanner.retry')));
+    expect(screen.getByText(t('scanner.starting'))).toBeTruthy();
     await flush();
 
-    expect(screen.queryByRole('button', { name: 'Latarka' })).toBeNull();
+    expect(mocks.open).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('heading', { name: t('scanner.permissionDeniedTitle') })).toBeNull();
+    expect(screen.getByTestId('scanner-band')).toBeTruthy();
   });
 
-  it('accepts a valid code typed by hand and rejects an invalid one', () => {
-    mocks.supported.mockReturnValue(false);
+  it('lets the user type the code at once when the camera fails', async () => {
+    mocks.open.mockRejectedValue(namedError('NotAllowedError'));
     const { onDetected } = renderScanner();
-    const input = screen.getByLabelText('Albo wpisz kod');
+    await flush();
 
-    fireEvent.change(input, { target: { value: '5900820000319' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Szukaj' }));
-    expect(screen.getByText('Kod kreskowy jest nieprawidłowy.')).toBeTruthy();
+    fireEvent.click(button(t('scanner.typeCode')));
+    fireEvent.change(screen.getByLabelText(t('scanner.manualLabel')), { target: { value: CODE } });
+    fireEvent.click(button(t('scanner.search')));
 
-    fireEvent.change(input, { target: { value: '590 0820 000318' } });
-    expect(screen.queryByText('Kod kreskowy jest nieprawidłowy.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Szukaj' }));
-    expect(onDetected).toHaveBeenCalledWith('5900820000318');
+    expect(onDetected).toHaveBeenCalledWith(CODE);
+  });
+});
+
+describe('BarcodeScanner typing the code', () => {
+  it('offers typing the code only after a while without a read', async () => {
+    renderScanner();
+    await flush();
+    expect(screen.queryByRole('button', { name: t('scanner.typeCode') })).toBeNull();
+
+    await flush(MANUAL_ENTRY_DELAY_MS);
+
+    expect(button(t('scanner.typeCode'))).toBeTruthy();
+    expect(screen.getByText(t('scanner.stuckHint'))).toBeTruthy();
   });
 
-  it('closes with the close button or a click outside but not inside', () => {
-    mocks.supported.mockReturnValue(false);
+  it('accepts a valid code typed by hand, rejects an invalid one and can be cancelled', async () => {
+    const { onDetected } = renderScanner();
+    await flush();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+    fireEvent.click(button(t('scanner.typeCode')));
+    const input = screen.getByLabelText(t('scanner.manualLabel'));
+    expect(input.getAttribute('type')).toBe('search');
+
+    fireEvent.click(button(t('scanner.cancel')));
+    expect(screen.queryByLabelText(t('scanner.manualLabel'))).toBeNull();
+    fireEvent.click(button(t('scanner.typeCode')));
+
+    fireEvent.change(screen.getByLabelText(t('scanner.manualLabel')), { target: { value: '123' } });
+    fireEvent.click(button(t('scanner.search')));
+    expect(screen.getByText(t('nutrition.invalid-bar-code'))).toBeTruthy();
+    expect(onDetected).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(t('scanner.manualLabel')), { target: { value: '5900 8200 0031 8' } });
+    expect(screen.queryByText(t('nutrition.invalid-bar-code'))).toBeNull();
+    fireEvent.click(button(t('scanner.search')));
+
+    expect(onDetected).toHaveBeenCalledWith(CODE);
+  });
+});
+
+describe('BarcodeScanner finding the product', () => {
+  it('shows the search for the product and opens it when found', async () => {
+    const lookup = deferred<ScanOutcome>();
+    const open = vi.fn();
+    readCode();
+    renderScanner(() => lookup.promise);
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    expect(screen.getByText(t('scanner.lookingUp'))).toBeTruthy();
+    expect(screen.getByText(CODE)).toBeTruthy();
+    expect(mocks.stop).not.toHaveBeenCalled();
+    lookup.resolve({ open });
+    await flush();
+
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers adding an unknown code or scanning again', async () => {
+    readCode();
+    const { onAddProduct } = renderScanner(() => Promise.resolve<ScanOutcome>('unknown'));
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    expect(screen.getByRole('heading', { name: t('scanner.unknownTitle') })).toBeTruthy();
+    expect(screen.getByText(t('scanner.unknownBody', { code: CODE }))).toBeTruthy();
+    fireEvent.click(button(t('scanner.addProduct')));
+    expect(onAddProduct).toHaveBeenCalledWith(CODE);
+
+    readCode(OTHER_CODE);
+    fireEvent.click(button(t('scanner.scanAgain')));
+    expect(screen.getByText(t('scanner.aimHint'))).toBeTruthy();
+    await flush(SCAN_INTERVAL_MS * 3);
+
+    expect(screen.getByText(t('scanner.unknownBody', { code: OTHER_CODE }))).toBeTruthy();
+  });
+
+  it('only offers scanning again when unknown codes cannot be added', async () => {
+    readCode();
+    render(<BarcodeScanner onDetected={() => Promise.resolve<ScanOutcome>('unknown')} onClose={vi.fn()} />);
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    expect(screen.queryByRole('button', { name: t('scanner.addProduct') })).toBeNull();
+    expect(button(t('scanner.scanAgain'))).toBeTruthy();
+  });
+
+  it('tells when the code could not be checked and checks it again', async () => {
+    const onDetected = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce('unknown');
+    readCode();
+    renderScanner(onDetected);
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    expect(screen.getByRole('heading', { name: t('scanner.lookupFailedTitle') })).toBeTruthy();
+    fireEvent.click(button(t('scanner.retry')));
+    await flush();
+
+    expect(onDetected).toHaveBeenNthCalledWith(2, CODE);
+    expect(screen.getByRole('heading', { name: t('scanner.unknownTitle') })).toBeTruthy();
+  });
+
+  it('ignores a search the user cancelled or left', async () => {
+    const first = deferred<ScanOutcome>();
+    const second = deferred<ScanOutcome>();
+    const open = vi.fn();
+    const onDetected = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    readCode();
+    const { unmount } = renderScanner(onDetected);
+    await flush(SCAN_INTERVAL_MS * 2);
+
+    fireEvent.click(button(t('scanner.cancel')));
+    first.resolve({ open });
+    await flush();
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.getByText(t('scanner.aimHint'))).toBeTruthy();
+
+    readCode();
+    await flush(SCAN_INTERVAL_MS * 2);
+    unmount();
+    second.reject(new Error('late'));
+    await flush();
+
+    expect(onDetected).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('BarcodeScanner controls', () => {
+  it('closes with the close button', async () => {
     const { onClose } = renderScanner();
+    await flush();
 
-    fireEvent.click(screen.getByLabelText('Albo wpisz kod'));
-    expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Zamknij skaner' }));
-    fireEvent.click(screen.getByRole('dialog'));
-    expect(onClose).toHaveBeenCalledTimes(2);
+    fireEvent.click(button(t('scanner.close')));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a square camera preview with an aiming frame', async () => {
+  it('switches the flashlight when the camera has one and hides it otherwise', async () => {
+    mocks.tune.mockResolvedValue({ torchSupported: true, zoom: null, tapToFocus: false });
     renderScanner();
     await flush();
 
-    expect(screen.getByTestId('scanner-preview').className).toContain('aspect-square');
-    expect(screen.getByTestId('scanner-aim-frame')).toBeTruthy();
+    fireEvent.click(button(t('scanner.torch')));
+    await flush();
+    expect(mocks.torch).toHaveBeenCalledWith(track, true);
+    expect(button(t('scanner.torch')).getAttribute('aria-pressed')).toBe('true');
+
+    mocks.torch.mockResolvedValue(false);
+    fireEvent.click(button(t('scanner.torch')));
+    await flush();
+    expect(button(t('scanner.torch')).getAttribute('aria-pressed')).toBe('true');
+    cleanup();
+
+    mocks.tune.mockResolvedValue({ torchSupported: false, zoom: null, tapToFocus: false });
+    renderScanner();
+    await flush();
+    expect(screen.queryByRole('button', { name: t('scanner.torch') })).toBeNull();
   });
 
+  it('switches between 1x and 2x within the camera range', async () => {
+    mocks.tune.mockResolvedValue({ torchSupported: false, zoom: { min: 1, max: 1.5 }, tapToFocus: false });
+    renderScanner();
+    await flush();
+    const closeUp = button(t('scanner.zoomIn'));
+    const normal = button(t('scanner.zoomOut'));
+    expect(closeUp.textContent).toBe('1.5x');
+    expect(normal.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(normal);
+    fireEvent.click(closeUp);
+    await flush();
+    expect(mocks.zoom).toHaveBeenCalledTimes(1);
+    expect(mocks.zoom).toHaveBeenCalledWith(track, 1.5);
+    expect(closeUp.getAttribute('aria-pressed')).toBe('true');
+
+    mocks.zoom.mockResolvedValue(false);
+    fireEvent.click(normal);
+    await flush();
+    expect(closeUp.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('hides the zoom when the camera cannot zoom', async () => {
+    renderScanner();
+    await flush();
+
+    expect(screen.queryByRole('button', { name: t('scanner.zoomIn') })).toBeNull();
+  });
+});
+
+describe('BarcodeScanner tap to focus', () => {
   it('focuses on the tapped spot and goes back to continuous focus later', async () => {
     mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
     renderScanner();
     await flush();
-    expect(screen.getByText(/Dotknij obrazu, aby wyostrzyć/)).toBeTruthy();
+    expect(screen.getByText(t('scanner.aimHintTapToFocus'))).toBeTruthy();
 
     tapPreview(160, 60);
     await flush();
@@ -306,9 +455,17 @@ describe('BarcodeScanner', () => {
     expect(screen.getByTestId('scanner-focus-ring').style.left).toBe('50px');
     await flush(1);
 
-    expect(mocks.resumeFocus).toHaveBeenCalledTimes(1);
     expect(mocks.resumeFocus).toHaveBeenCalledWith(track);
     expect(screen.queryByTestId('scanner-focus-ring')).toBeNull();
+  });
+
+  it('mentions tapping in the hint for a stuck scan when focus works', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    renderScanner();
+    await flush();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+
+    expect(screen.getByText(t('scanner.stuckHintTapToFocus'))).toBeTruthy();
   });
 
   it('shows no focus ring when the camera cannot focus on a spot', async () => {
@@ -332,7 +489,6 @@ describe('BarcodeScanner', () => {
     await flush();
 
     expect(mocks.focus).not.toHaveBeenCalled();
-    expect(screen.getByText(/Ustaw kod w ramce/).textContent).not.toMatch(/Dotknij/);
   });
 
   it('ignores taps before the camera is ready', async () => {
@@ -362,15 +518,15 @@ describe('BarcodeScanner', () => {
 
   it('keeps the ring on the latest tap when an earlier focus finishes later', async () => {
     mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
-    let finishFirst: (done: boolean) => void = () => undefined;
-    mocks.focus.mockReturnValueOnce(new Promise(resolve => (finishFirst = resolve))).mockResolvedValueOnce(true);
+    const first = deferred<boolean>();
+    mocks.focus.mockReturnValueOnce(first.promise).mockResolvedValueOnce(true);
     renderScanner();
     await flush();
 
     tapPreview(160, 60);
     tapPreview(60, 160);
     await flush();
-    finishFirst(true);
+    first.resolve(true);
     await flush();
 
     expect(screen.getByTestId('scanner-focus-ring').style.left).toBe('50px');

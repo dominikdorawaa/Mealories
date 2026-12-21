@@ -5,6 +5,7 @@ import type { Product } from '../lib/apiTypes';
 import { normalizeBarCode } from '../lib/barcodeLookup';
 import { productDisplayName } from '../lib/productName';
 import { LazyBarcodeScanner } from './LazyBarcodeScanner';
+import { TextField } from './TextField';
 import { ERROR_NOTE_CLASS, LABEL_CLASS } from '../lib/formStyles';
 
 export type ExistingProductAction =
@@ -27,10 +28,9 @@ export function BarCodeField({ value, onChange, existingProduct, existingProduct
         {t('product.barCode')}
       </label>
       <div className="relative">
-        <input
+        <TextField
           id="product-bar-code"
           inputMode="numeric"
-          autoComplete="off"
           value={value}
           onChange={event => onChange(normalizeBarCode(event.target.value))}
           className="w-full h-12 bg-surface-container rounded-2xl pl-4 pr-14 text-on-surface font-medium text-base tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary"

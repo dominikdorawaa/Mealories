@@ -1,13 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IngredientPicker } from './IngredientPicker';
 
-type Handlers = { onFound: (product: unknown) => void; onMissing: (prefill: null) => void; onError: () => void };
-
-const mocks = vi.hoisted(() => ({ lookUp: vi.fn(), cancel: vi.fn() }));
 const HAM = { id: 'ham', name: 'Ham' };
 
-vi.mock('../lib/useBarcodeLookup', () => ({ useBarcodeLookup: () => ({ lookUp: mocks.lookUp, cancel: mocks.cancel, pending: false }) }));
 vi.mock('./IngredientSearch', () => ({
   IngredientSearch: ({ onSelect, onAddProduct, onScan, onClose }: { onSelect: (product: unknown) => void; onAddProduct: (name: string) => void; onScan: () => void; onClose: () => void }) => (
     <>
@@ -36,10 +32,11 @@ vi.mock('./NewProductSheet', () => ({
     </>
   ),
 }));
-vi.mock('./LazyBarcodeScanner', () => ({
-  LazyBarcodeScanner: ({ onDetected, onClose }: { onDetected: (code: string) => void; onClose: () => void }) => (
+vi.mock('./ProductBarcodeScanner', () => ({
+  ProductBarcodeScanner: ({ onFound, onCreate, onClose }: { onFound: (product: unknown) => void; onCreate: (draft: { barCode: string }) => void; onClose: () => void }) => (
     <>
-      <button onClick={() => onDetected('590')}>detect</button>
+      <button onClick={() => onFound(HAM)}>found</button>
+      <button onClick={() => onCreate({ barCode: '590' })}>unknown</button>
       <button onClick={onClose}>close scanner</button>
     </>
   ),
@@ -52,12 +49,6 @@ function renderPicker() {
   const onClose = vi.fn();
   render(<IngredientPicker onPick={onPick} onClose={onClose} />);
   return { onPick, onClose };
-}
-
-async function scan(): Promise<Handlers> {
-  click('scan');
-  click('detect');
-  return mocks.lookUp.mock.calls[0][1];
 }
 
 afterEach(() => {
@@ -91,24 +82,22 @@ describe('IngredientPicker', () => {
     expect(screen.getByText('amount of Ham')).toBeTruthy();
   });
 
-  it('continues with a scanned product', async () => {
+  it('continues with a scanned product', () => {
     renderPicker();
     click('scan');
     click('close scanner');
-    const { onFound } = await scan();
-    act(() => onFound(HAM));
+    expect(screen.queryByText('found')).toBeNull();
+    click('scan');
+    click('found');
 
     expect(screen.getByText('amount of Ham')).toBeTruthy();
   });
 
-  it('lets the user add an unknown code and reports a failed lookup', async () => {
-    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+  it('lets the user add an unknown code', () => {
     renderPicker();
-    const { onMissing, onError } = await scan();
-    act(() => onMissing(null));
-    expect(screen.getByText('new 590')).toBeTruthy();
-    act(() => onError());
+    click('scan');
+    click('unknown');
 
-    expect(alert).toHaveBeenCalled();
+    expect(screen.getByText('new 590')).toBeTruthy();
   });
 });

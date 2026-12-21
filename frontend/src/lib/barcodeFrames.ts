@@ -1,4 +1,4 @@
-export type FrameRegion = 'view' | 'aim';
+import { previewPointToFrame } from './barcodeCamera';
 
 export interface FrameRect {
   x: number;
@@ -7,48 +7,45 @@ export interface FrameRect {
   height: number;
 }
 
-export interface FrameSize {
+export interface PreviewBox {
+  left: number;
+  top: number;
   width: number;
   height: number;
 }
 
-export const AIM_INSET_X = 0.05;
-export const AIM_INSET_Y = 0.25;
-export const MAX_FRAME_SIDE = 1280;
+interface Size {
+  width: number;
+  height: number;
+}
 
-export function regionRect(videoWidth: number, videoHeight: number, region: FrameRegion): FrameRect {
-  const side = Math.min(videoWidth, videoHeight);
-  const x = (videoWidth - side) / 2;
-  const y = (videoHeight - side) / 2;
-  if (region === 'view') return { x, y, width: side, height: side };
-  return {
-    x: x + side * AIM_INSET_X,
-    y: y + side * AIM_INSET_Y,
-    width: side * (1 - 2 * AIM_INSET_X),
-    height: side * (1 - 2 * AIM_INSET_Y),
+export function bandInFrame(band: PreviewBox, view: Size, frame: Size): FrameRect | null {
+  if (!view.width || !view.height || !frame.width || !frame.height) return null;
+  const start = previewPointToFrame({ x: band.left, y: band.top }, view, frame);
+  const end = previewPointToFrame({ x: band.left + band.width, y: band.top + band.height }, view, frame);
+  const rect = {
+    x: start.x * frame.width,
+    y: start.y * frame.height,
+    width: (end.x - start.x) * frame.width,
+    height: (end.y - start.y) * frame.height,
   };
+  return rect.width >= 1 && rect.height >= 1 ? rect : null;
 }
 
-export function outputSize(rect: FrameRect, region: FrameRegion): FrameSize {
-  const scale = region === 'aim' ? 1 : Math.min(1, MAX_FRAME_SIDE / Math.max(rect.width, rect.height));
-  return { width: Math.round(rect.width * scale), height: Math.round(rect.height * scale) };
-}
-
-export type FrameGrabber = (video: HTMLVideoElement, region: FrameRegion) => HTMLCanvasElement | null;
+export type FrameGrabber = (video: HTMLVideoElement, band: FrameRect) => HTMLCanvasElement | null;
 
 export function createFrameGrabber(createCanvas = () => document.createElement('canvas')): FrameGrabber {
-  const canvases = new Map<FrameRegion, HTMLCanvasElement>();
-  return (video, region) => {
+  let canvas: HTMLCanvasElement | null = null;
+  return (video, band) => {
     if (!video.videoWidth || !video.videoHeight) return null;
-    const rect = regionRect(video.videoWidth, video.videoHeight, region);
-    const size = outputSize(rect, region);
-    const canvas = canvases.get(region) ?? createCanvas();
-    canvases.set(region, canvas);
-    if (canvas.width !== size.width) canvas.width = size.width;
-    if (canvas.height !== size.height) canvas.height = size.height;
+    canvas ??= createCanvas();
+    const width = Math.round(band.width);
+    const height = Math.round(band.height);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
-    context.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, size.width, size.height);
+    context.drawImage(video, band.x, band.y, band.width, band.height, 0, 0, width, height);
     return canvas;
   };
 }

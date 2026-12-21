@@ -6,7 +6,7 @@ import {
   createReadConfirmer,
   createRoundRobinReader,
 } from './barcodeDetection';
-import type { FrameRegion } from './barcodeFrames';
+import type { FrameGrabber, FrameRect } from './barcodeFrames';
 
 const mocks = vi.hoisted(() => ({
   prepare: vi.fn().mockResolvedValue(undefined),
@@ -21,14 +21,15 @@ vi.mock('zxing-wasm/reader', () => ({
 vi.mock('zxing-wasm/reader/zxing_reader.wasm?url', () => ({ default: '/assets/zxing_reader.wasm' }));
 
 const video = {} as HTMLVideoElement;
+const band: FrameRect = { x: 10, y: 20, width: 300, height: 150 };
 const pixels = { width: 4, height: 2 };
 
-function fakeFrame(region: FrameRegion, context: unknown = { getImageData: () => pixels }) {
-  return { region, width: 4, height: 2, getContext: () => context } as unknown as HTMLCanvasElement;
+function fakeFrame(context: unknown = { getImageData: () => pixels }) {
+  return { width: 4, height: 2, getContext: () => context } as unknown as HTMLCanvasElement;
 }
 
 function fakeGrabber() {
-  return vi.fn((_: HTMLVideoElement, region: FrameRegion) => fakeFrame(region));
+  return vi.fn<FrameGrabber>(() => fakeFrame());
 }
 
 function stubNativeDetector(supported: string[] | Error, detect = vi.fn().mockResolvedValue([])) {
@@ -44,12 +45,6 @@ function stubNativeDetector(supported: string[] | Error, detect = vi.fn().mockRe
   return { created, detect };
 }
 
-async function regionsOf(reader: { detect(video: HTMLVideoElement): Promise<unknown> }, grab: ReturnType<typeof fakeGrabber>, times: number) {
-  grab.mockClear();
-  for (let i = 0; i < times; i++) await reader.detect(video);
-  return grab.mock.calls.map(call => call[1]);
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
   mocks.prepare.mockReset().mockResolvedValue(undefined);
@@ -57,7 +52,7 @@ afterEach(() => {
 });
 
 describe('createBarcodeReader', () => {
-  it('reads the whole view and the zoomed aim area with the built in detector', async () => {
+  it('reads only the band with the built in detector', async () => {
     const { created, detect } = stubNativeDetector(['qr_code', ...SCAN_FORMATS], vi.fn().mockResolvedValue([{ rawValue: '96385074' }]));
     mocks.prepare.mockReturnValue(new Promise(() => {}));
     const grab = fakeGrabber();
@@ -65,76 +60,81 @@ describe('createBarcodeReader', () => {
     const reader = await createBarcodeReader(grab);
 
     expect(created).toEqual([{ formats: SCAN_FORMATS }]);
-    expect(await reader.detect(video)).toEqual([{ rawValue: '96385074' }]);
-    expect(await regionsOf(reader, grab, 3)).toEqual(['aim', 'view', 'aim']);
-    expect(detect).toHaveBeenCalledWith(expect.objectContaining({ region: 'aim' }));
+    expect(await reader.detect(video, band)).toEqual([{ rawValue: '96385074' }]);
+    expect(grab).toHaveBeenCalledWith(video, band);
+    expect(detect).toHaveBeenCalledTimes(1);
   });
 
-  it('adds a second opinion from the bundled reader once it loads next to the built in detector', async () => {
-    stubNativeDetector(SCAN_FORMATS);
+  it('takes turns with the bundled reader once it loads next to the built in detector', async () => {
+    const { detect } = stubNativeDetector(SCAN_FORMATS);
     mocks.read.mockResolvedValue([{ isValid: true, text: '5900820000318' }]);
-    const grab = fakeGrabber();
 
-    const reader = await createBarcodeReader(grab);
+    const reader = await createBarcodeReader(fakeGrabber());
     await vi.waitFor(async () => {
-      await reader.detect(video);
+      await reader.detect(video, band);
       expect(mocks.read).toHaveBeenCalled();
     });
+    detect.mockClear();
     mocks.read.mockClear();
 
-    expect(await regionsOf(reader, grab, 3)).toEqual(['view', 'aim', 'aim']);
-    expect(mocks.read).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 4; i++) await reader.detect(video, band);
+
+    expect(detect).toHaveBeenCalledTimes(2);
+    expect(mocks.read).toHaveBeenCalledTimes(2);
     expect(mocks.read.mock.calls[0][1]).toMatchObject({ formats: ZXING_FORMATS, tryHarder: true, tryRotate: false });
   });
 
   it('keeps the built in detector working when the bundled reader fails to load', async () => {
-    stubNativeDetector(SCAN_FORMATS);
+    const { detect } = stubNativeDetector(SCAN_FORMATS);
     mocks.prepare.mockRejectedValue(new Error('offline'));
-    const grab = fakeGrabber();
 
-    const reader = await createBarcodeReader(grab);
+    const reader = await createBarcodeReader(fakeGrabber());
     await new Promise(resolve => setTimeout(resolve, 0));
+    for (let i = 0; i < 3; i++) await reader.detect(video, band);
 
-    expect(await regionsOf(reader, grab, 3)).toEqual(['view', 'aim', 'view']);
+    expect(detect).toHaveBeenCalledTimes(3);
+    expect(mocks.read).not.toHaveBeenCalled();
   });
 
   it('uses only the bundled reader when the built in one is missing or incomplete', async () => {
     mocks.read.mockResolvedValue([]);
     for (const setup of [() => undefined, () => stubNativeDetector(['qr_code']), () => stubNativeDetector(new Error('not supported'))]) {
       setup();
-      const grab = fakeGrabber();
-      const reader = await createBarcodeReader(grab);
+      mocks.read.mockClear();
+      const reader = await createBarcodeReader(fakeGrabber());
 
-      expect(await regionsOf(reader, grab, 2)).toEqual(['aim', 'view']);
+      await reader.detect(video, band);
+      await reader.detect(video, band);
+
+      expect(mocks.read).toHaveBeenCalledTimes(2);
       vi.unstubAllGlobals();
     }
   });
 
-  it('turns the frame for the whole view, switches thresholding methods and skips broken reads', async () => {
+  it('switches thresholding methods, never turns the band and skips broken reads', async () => {
     mocks.read
       .mockResolvedValueOnce([{ isValid: false, text: '123' }, { isValid: true, text: '96385074' }])
       .mockResolvedValue([]);
-    const grab = fakeGrabber();
-    const reader = await createBarcodeReader(grab);
+    const reader = await createBarcodeReader(fakeGrabber());
 
-    expect(await reader.detect(video)).toEqual([{ rawValue: '96385074' }]);
-    await reader.detect(video);
-    await reader.detect(video);
+    expect(await reader.detect(video, band)).toEqual([{ rawValue: '96385074' }]);
+    await reader.detect(video, band);
+    await reader.detect(video, band);
 
     const options = mocks.read.mock.calls.map(call => call[1]);
     expect(mocks.read.mock.calls[0][0]).toBe(pixels);
     expect(options.map(option => [option.tryRotate, option.binarizer])).toEqual([
       [false, 'LocalAverage'],
-      [true, 'LocalAverage'],
       [false, 'GlobalHistogram'],
+      [false, 'LocalAverage'],
     ]);
     expect(options[0]).toMatchObject({ tryInvert: false, tryDownscale: true, maxNumberOfSymbols: 1 });
   });
 
   it('finds nothing when a frame has no pixels to read', async () => {
-    const reader = await createBarcodeReader(() => fakeFrame('aim', null));
+    const reader = await createBarcodeReader(() => fakeFrame(null));
 
-    expect(await reader.detect(video)).toEqual([]);
+    expect(await reader.detect(video, band)).toEqual([]);
     expect(mocks.read).not.toHaveBeenCalled();
   });
 
@@ -150,9 +150,9 @@ describe('createBarcodeReader', () => {
 describe('createRoundRobinReader', () => {
   it('finds nothing while the video has no frame yet', async () => {
     const decode = vi.fn();
-    const reader = createRoundRobinReader([{ region: 'view', decoder: { decode } }], () => null);
+    const reader = createRoundRobinReader([{ decode }], () => null);
 
-    expect(await reader.detect(video)).toEqual([]);
+    expect(await reader.detect(video, band)).toEqual([]);
     expect(decode).not.toHaveBeenCalled();
   });
 });
