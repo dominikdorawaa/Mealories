@@ -25,7 +25,7 @@ const pl: PrivacyPolicy = {
     {
       title: '1. Administrator danych',
       paragraphs: [
-        `Administratorem danych jest Dominik Dorawa, który prowadzi Mealories. W sprawach danych osobowych pisz na ${CONTACT_EMAIL}. Odpowiadamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.`,
+        `Administratorem danych jest Mealories. W sprawach danych osobowych pisz na ${CONTACT_EMAIL}. Odpowiadamy bez zbędnej zwłoki, najpóźniej w ciągu miesiąca.`,
       ],
     },
     {
@@ -165,7 +165,7 @@ const en: PrivacyPolicy = {
     {
       title: '1. Data controller',
       paragraphs: [
-        `The data controller is Dominik Dorawa, who runs Mealories. For anything related to personal data, write to ${CONTACT_EMAIL}. We reply without undue delay and within one month at the latest.`,
+        `The data controller is Mealories. For anything related to personal data, write to ${CONTACT_EMAIL}. We reply without undue delay and within one month at the latest.`,
       ],
     },
     {
