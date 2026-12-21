@@ -397,7 +397,7 @@ export function RecipeDetails() {
             onUnitChange={onUnitChange}
           />
           <p className="mt-3.5 text-[13px] text-on-surface-variant">{t('recipeDetails.kcalPicks')}</p>
-          <div data-testid="recipe-kcal-picks" className="mt-2 -mx-4 px-4 flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div data-testid="recipe-kcal-picks" className="mt-2 -mx-4 px-4 flex gap-2 overflow-x-auto overflow-y-hidden">
             {QUICK_PICK_MULTIPLIERS.map(multiplier => {
               const selected = inputType === 'quick-pick' && quickPickPortions !== null && Math.abs(quickPickPortions - multiplier) < 0.01;
               return (
