@@ -1,14 +1,35 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { isCameraSupported, openBarcodeCamera, stopCamera, tuneBarcodeCamera, type CameraTuning } from './barcodeCamera';
-import { createBarcodeReader, createReadConfirmer } from './barcodeDetection';
+import {
+  CLOSE_UP_ZOOM,
+  DEFAULT_ZOOM,
+  clampZoom,
+  isCameraSupported,
+  openBarcodeCamera,
+  setTorch,
+  setZoom,
+  stopCamera,
+  tuneBarcodeCamera,
+  type CameraTuning,
+} from './barcodeCamera';
+import { createBarcodeReader, createReadConfirmer, type BarcodeReader } from './barcodeDetection';
 import { bandInFrame } from './barcodeFrames';
 
 export type CameraFailure = 'denied' | 'unavailable' | 'engineFailed';
-export type CameraStatus = 'starting' | 'scanning' | CameraFailure;
+export type CameraStatus = { kind: 'starting' } | { kind: 'scanning' } | { kind: 'failed'; failure: CameraFailure };
+
+export interface ZoomLevel {
+  value: number;
+  closeUp: boolean;
+}
 
 export const SCAN_INTERVAL_MS = 30;
 
+const STARTING: CameraStatus = { kind: 'starting' };
 const NO_TUNING: CameraTuning = { torchSupported: false, zoom: null, tapToFocus: false };
+
+function failed(failure: CameraFailure): CameraStatus {
+  return { kind: 'failed', failure };
+}
 
 function failureOf(error: unknown): CameraFailure {
   const name = error instanceof Error ? error.name : '';
@@ -32,9 +53,11 @@ export function useBarcodeCamera(
   onCode: (code: string) => void,
 ) {
   const [attempt, setAttempt] = useState(0);
-  const [status, setStatus] = useState<CameraStatus>('starting');
+  const [status, setStatus] = useState<CameraStatus>(STARTING);
   const [track, setTrack] = useState<MediaStreamTrack | null>(null);
   const [tuning, setTuning] = useState(NO_TUNING);
+  const [torchOn, setTorchOn] = useState(false);
+  const [closeUp, setCloseUp] = useState(false);
   const onCodeRef = useRef(onCode);
   const pausedRef = useRef(false);
   const confirmRef = useRef(createReadConfirmer());
@@ -50,26 +73,21 @@ export function useBarcodeCamera(
     const video = videoRef.current;
 
     if (!video || !isCameraSupported()) {
-      setStatus('unavailable');
+      setStatus(failed('unavailable'));
       return;
     }
 
-    const scanWith = (reader: Awaited<ReturnType<typeof createBarcodeReader>>) => {
+    const scanWith = (reader: BarcodeReader) => {
       const scan = async () => {
         if (finished) return;
         const band = pausedRef.current ? null : bandRegion(video, bandRef.current);
-        if (band) {
-          try {
-            for (const barcode of await reader.detect(video, band)) {
-              const code = confirmRef.current(barcode.rawValue);
-              if (code && !finished && !pausedRef.current) {
-                pausedRef.current = true;
-                onCodeRef.current(code);
-                break;
-              }
-            }
-          } catch {
-            if (finished) return;
+        const found = band ? await reader.detect(video, band).catch(() => []) : [];
+        for (const barcode of found) {
+          const code = confirmRef.current(barcode.rawValue);
+          if (code && !finished && !pausedRef.current) {
+            pausedRef.current = true;
+            onCodeRef.current(code);
+            break;
           }
         }
         if (!finished) timer = setTimeout(scan, SCAN_INTERVAL_MS);
@@ -81,7 +99,7 @@ export function useBarcodeCamera(
       try {
         stream = await openBarcodeCamera();
       } catch (error) {
-        if (!finished) setStatus(failureOf(error));
+        if (!finished) setStatus(failed(failureOf(error)));
         return;
       }
       if (finished) {
@@ -93,7 +111,7 @@ export function useBarcodeCamera(
       try {
         await video.play();
       } catch {
-        if (!finished) setStatus('unavailable');
+        if (!finished) setStatus(failed('unavailable'));
         return;
       }
       if (videoTrack) {
@@ -106,11 +124,11 @@ export function useBarcodeCamera(
       try {
         reader = await createBarcodeReader();
       } catch {
-        if (!finished) setStatus('engineFailed');
+        if (!finished) setStatus(failed('engineFailed'));
         return;
       }
       if (finished) return;
-      setStatus('scanning');
+      setStatus({ kind: 'scanning' });
       scanWith(reader);
     };
 
@@ -121,6 +139,9 @@ export function useBarcodeCamera(
       if (timer) clearTimeout(timer);
       stopCamera(stream);
       setTrack(null);
+      setTuning(NO_TUNING);
+      setTorchOn(false);
+      setCloseUp(false);
     };
   }, [attempt, videoRef, bandRef]);
 
@@ -134,9 +155,34 @@ export function useBarcodeCamera(
   }, []);
 
   const retry = useCallback(() => {
-    setStatus('starting');
+    resume();
+    setStatus(STARTING);
     setAttempt(value => value + 1);
-  }, []);
+  }, [resume]);
 
-  return { status, track, tuning, pause, resume, retry };
+  const toggleTorch = async () => {
+    if (track && (await setTorch(track, !torchOn))) setTorchOn(!torchOn);
+  };
+
+  const zoomLevels: ZoomLevel[] = tuning.zoom
+    ? [
+        { value: clampZoom(tuning.zoom, DEFAULT_ZOOM), closeUp: false },
+        { value: clampZoom(tuning.zoom, CLOSE_UP_ZOOM), closeUp: true },
+      ]
+    : [];
+
+  const chooseZoom = async (level: ZoomLevel) => {
+    if (track && level.closeUp !== closeUp && (await setZoom(track, level.value))) setCloseUp(level.closeUp);
+  };
+
+  return {
+    status,
+    track,
+    tapToFocus: tuning.tapToFocus,
+    torch: { supported: tuning.torchSupported, on: torchOn, toggle: toggleTorch },
+    zoom: { levels: zoomLevels, closeUp, choose: chooseZoom },
+    pause,
+    resume,
+    retry,
+  };
 }
