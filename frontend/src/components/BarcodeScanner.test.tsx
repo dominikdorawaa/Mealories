@@ -282,11 +282,15 @@ describe('BarcodeScanner typing the code', () => {
     const input = screen.getByLabelText(t('scanner.manualLabel'));
     expect(input.getAttribute('type')).toBe('search');
 
-    fireEvent.click(button(t('scanner.cancel')));
+    expect(screen.queryByRole('button', { name: t('scanner.cancel') })).toBeNull();
+    expect(button(t('scanner.search')).hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(screen.getByTestId('scanner-manual-backdrop'));
     expect(screen.queryByLabelText(t('scanner.manualLabel'))).toBeNull();
     fireEvent.click(button(t('scanner.typeCode')));
 
     fireEvent.change(screen.getByLabelText(t('scanner.manualLabel')), { target: { value: '123' } });
+    expect(button(t('scanner.search')).hasAttribute('disabled')).toBe(false);
     fireEvent.click(button(t('scanner.search')));
     expect(screen.getByText(t('nutrition.invalid-bar-code'))).toBeTruthy();
     expect(onDetected).not.toHaveBeenCalled();
@@ -410,7 +414,7 @@ describe('BarcodeScanner after a read', () => {
     await flush(SCAN_INTERVAL_MS * 3);
     expect(onDetected).not.toHaveBeenCalled();
 
-    fireEvent.click(button(t('scanner.cancel')));
+    fireEvent.click(screen.getByTestId('scanner-manual-backdrop'));
     await flush(SCAN_INTERVAL_MS * 3);
     expect(onDetected).toHaveBeenCalledWith(CODE);
   });

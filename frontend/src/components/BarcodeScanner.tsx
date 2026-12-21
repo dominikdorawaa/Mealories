@@ -4,7 +4,7 @@ import { useCloseOnBack } from '../lib/backNavigation';
 import { useBarcodeCamera, type CameraFailure, type CameraStatus } from '../lib/useBarcodeCamera';
 import { useScanLookup, type Lookup, type ScanOutcome } from '../lib/useScanLookup';
 import { useTapToFocus } from '../lib/useTapToFocus';
-import { LookingUpSheet, ManualCodeSheet, ResultSheet, SHEET_BUTTON } from './ScannerSheets';
+import { GLASS, LookingUpSheet, ManualCodeBar, ResultSheet, SHEET_BUTTON } from './ScannerSheets';
 
 export type { ScanOutcome } from '../lib/useScanLookup';
 
@@ -37,7 +37,6 @@ const SCAN_LINE: Partial<Record<Screen['kind'], string>> = {
   lookingUp: 'bg-primary shadow-[0_0_6px_var(--color-primary)]',
 };
 
-const GLASS = 'bg-black/55 backdrop-blur-md text-white';
 const ROUND_BUTTON = `w-11 h-11 rounded-full flex items-center justify-center active:scale-90 transition-transform ${GLASS}`;
 
 function screenOf(status: CameraStatus, lookup: Lookup | null, manualOpen: boolean): Screen {
@@ -115,45 +114,47 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
       onKeyDown={closeOnEscape}
       className="fixed inset-0 z-[250] overflow-hidden bg-black text-white select-none animate-fade-in"
     >
-      <video
-        ref={videoRef}
-        data-testid="scanner-preview"
-        onClick={focus.focusOnTap}
-        className="absolute inset-0 w-full h-full object-cover"
-        muted
-        playsInline
-        autoPlay
-      />
-
-      {!cameraFailure && (
-        <div
-          ref={bandRef}
-          data-testid="scanner-band"
-          className="dark pointer-events-none absolute inset-x-6 top-[45%] -translate-y-1/2 h-39 rounded-[20px] shadow-[0_0_0_100vmax_rgba(0,0,0,0.82)]"
-        >
-          <div className={`absolute inset-x-5 top-1/2 h-[1.5px] rounded-full ${SCAN_LINE[screen.kind] ?? 'bg-white/40'}`} />
-        </div>
-      )}
-
-      {focus.ring && (
-        <div
-          key={`${focus.ring.x}:${focus.ring.y}`}
-          data-testid="scanner-focus-ring"
-          aria-hidden="true"
-          style={{ left: `${focus.ring.x}px`, top: `${focus.ring.y}px` }}
-          className="pointer-events-none absolute w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white animate-fade-in"
+      <div className="absolute inset-x-0 top-0 h-lvh">
+        <video
+          ref={videoRef}
+          data-testid="scanner-preview"
+          onClick={focus.focusOnTap}
+          className="absolute inset-0 w-full h-full object-cover"
+          muted
+          playsInline
+          autoPlay
         />
-      )}
 
-      {cameraFailure && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 px-8 pb-24 text-center">
-          <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center">
-            <span aria-hidden="true" className="material-symbols-outlined text-[40px]">no_photography</span>
+        {!cameraFailure && (
+          <div
+            ref={bandRef}
+            data-testid="scanner-band"
+            className="dark pointer-events-none absolute inset-x-6 top-[45%] -translate-y-1/2 h-39 rounded-[20px] shadow-[0_0_0_100vmax_rgba(0,0,0,0.82)]"
+          >
+            <div className={`absolute inset-x-5 top-1/2 h-[1.5px] rounded-full ${SCAN_LINE[screen.kind] ?? 'bg-white/40'}`} />
           </div>
-          <h2 className="m-0 font-headline font-bold text-xl text-white">{t(cameraFailure.title)}</h2>
-          <p className="m-0 text-sm leading-5 text-white/75">{t(cameraFailure.body)}</p>
-        </div>
-      )}
+        )}
+
+        {focus.ring && (
+          <div
+            key={`${focus.ring.x}:${focus.ring.y}`}
+            data-testid="scanner-focus-ring"
+            aria-hidden="true"
+            style={{ left: `${focus.ring.x}px`, top: `${focus.ring.y}px` }}
+            className="pointer-events-none absolute w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white animate-fade-in"
+          />
+        )}
+
+        {cameraFailure && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 px-8 pb-24 text-center">
+            <div className="w-20 h-20 rounded-full bg-white/10 flex items-center justify-center">
+              <span aria-hidden="true" className="material-symbols-outlined text-[40px]">no_photography</span>
+            </div>
+            <h2 className="m-0 font-headline font-bold text-xl text-white">{t(cameraFailure.title)}</h2>
+            <p className="m-0 text-sm leading-5 text-white/75">{t(cameraFailure.body)}</p>
+          </div>
+        )}
+      </div>
 
       <div className="absolute inset-x-4 top-[max(1rem,env(safe-area-inset-top))] flex items-center justify-between">
         <button type="button" onClick={onClose} aria-label={t('scanner.close')} className={ROUND_BUTTON}>
@@ -219,7 +220,7 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
         </div>
       )}
 
-      {screen.kind === 'manual' && <ManualCodeSheet onSubmit={submitManual} onCancel={closeManual} />}
+      {screen.kind === 'manual' && <ManualCodeBar onSubmit={submitManual} onCancel={closeManual} />}
 
       <div aria-live="polite">
         {screen.kind === 'lookingUp' && <LookingUpSheet code={screen.code} onCancel={scanAgain} />}

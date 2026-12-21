@@ -194,6 +194,21 @@ describe('barcodeCamera', () => {
     await expect(tuneBarcodeCamera(old)).resolves.toEqual({ torchSupported: false, zoom: null, tapToFocus: false });
   });
 
+  it('finds the flashlight through the photo settings when the camera does not report it', async () => {
+    const getPhotoCapabilities = vi.fn().mockResolvedValue({ fillLightMode: ['auto', 'off', 'flash'] });
+    vi.stubGlobal('ImageCapture', vi.fn(function () {
+      return { getPhotoCapabilities };
+    }));
+    await expect(tuneBarcodeCamera(fakeTrack({}))).resolves.toMatchObject({ torchSupported: true });
+
+    getPhotoCapabilities.mockResolvedValue({ fillLightMode: ['off'] });
+    await expect(tuneBarcodeCamera(fakeTrack({}))).resolves.toMatchObject({ torchSupported: false });
+
+    getPhotoCapabilities.mockRejectedValue(new Error('busy'));
+    await expect(tuneBarcodeCamera(fakeTrack({}))).resolves.toMatchObject({ torchSupported: false });
+    vi.unstubAllGlobals();
+  });
+
   it('switches the flashlight and reports failures', async () => {
     const track = fakeTrack({});
     await expect(setTorch(track, true)).resolves.toBe(true);

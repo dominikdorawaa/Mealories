@@ -93,13 +93,31 @@ function browserSupportsPointsOfInterest(): boolean {
   return supported?.pointsOfInterest === true;
 }
 
+interface PhotoCapabilities {
+  fillLightMode?: string[];
+}
+
+type ImageCaptureConstructor = new (track: MediaStreamTrack) => { getPhotoCapabilities(): Promise<PhotoCapabilities> };
+
+async function hasFlash(track: MediaStreamTrack): Promise<boolean> {
+  const ImageCapture = (globalThis as { ImageCapture?: ImageCaptureConstructor }).ImageCapture;
+  if (!ImageCapture) return false;
+  try {
+    const photo = await new ImageCapture(track).getPhotoCapabilities();
+    return photo.fillLightMode?.includes('flash') === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<CameraTuning> {
   const capabilities = capabilitiesOf(track);
   if (hasFocusMode(track, 'continuous')) await applyAdvanced(track, { focusMode: 'continuous' });
   const zoom = capabilities.zoom && capabilities.zoom.max > capabilities.zoom.min ? capabilities.zoom : null;
   if (zoom) await applyAdvanced(track, { zoom: clampZoom(zoom, DEFAULT_ZOOM) });
   const tapToFocus = browserSupportsPointsOfInterest() && (hasFocusMode(track, 'single-shot') || hasFocusMode(track, 'continuous'));
-  return { torchSupported: capabilities.torch === true, zoom, tapToFocus };
+  const torchSupported = capabilities.torch === true || (await hasFlash(track));
+  return { torchSupported, zoom, tapToFocus };
 }
 
 export async function focusAt(track: MediaStreamTrack, point: FramePoint): Promise<boolean> {
