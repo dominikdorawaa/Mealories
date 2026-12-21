@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BarcodeScanner, SCAN_INTERVAL_MS } from './BarcodeScanner';
+import { BarcodeScanner, FOCUS_RESUME_MS, SCAN_INTERVAL_MS } from './BarcodeScanner';
 
 const mocks = vi.hoisted(() => ({
   supported: vi.fn(),
@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   stop: vi.fn(),
   createReader: vi.fn(),
   detect: vi.fn(),
+  focus: vi.fn(),
+  resumeFocus: vi.fn(),
+  toFrame: vi.fn(),
 }));
 
 vi.mock('../lib/barcodeCamera', () => ({
@@ -20,6 +23,9 @@ vi.mock('../lib/barcodeCamera', () => ({
   setTorch: mocks.torch,
   setZoom: mocks.zoom,
   stopCamera: mocks.stop,
+  focusAt: mocks.focus,
+  resumeContinuousFocus: mocks.resumeFocus,
+  previewPointToFrame: mocks.toFrame,
   DEFAULT_ZOOM: 1,
   CLOSE_UP_ZOOM: 2,
   clampZoom: (range: { min: number; max: number }, value: number) => Math.max(range.min, Math.min(range.max, value)),
@@ -60,7 +66,20 @@ beforeEach(() => {
   mocks.zoom.mockResolvedValue(true);
   mocks.createReader.mockResolvedValue({ detect: mocks.detect });
   mocks.detect.mockResolvedValue([]);
+  mocks.focus.mockResolvedValue(true);
+  mocks.resumeFocus.mockResolvedValue(undefined);
+  mocks.toFrame.mockReturnValue({ x: 0.25, y: 0.75 });
 });
+
+const TAP_TO_FOCUS = { torchSupported: false, zoom: null, tapToFocus: true };
+
+function tapPreview(x: number, y: number) {
+  const video = screen.getByTestId('scanner-preview').querySelector('video')!;
+  vi.spyOn(video, 'getBoundingClientRect').mockReturnValue({ left: 10, top: 20, width: 300, height: 300 } as DOMRect);
+  Object.defineProperty(video, 'videoWidth', { configurable: true, value: 2560 });
+  Object.defineProperty(video, 'videoHeight', { configurable: true, value: 1440 });
+  fireEvent.click(video, { clientX: x, clientY: y });
+}
 
 afterEach(() => {
   cleanup();
@@ -264,5 +283,96 @@ describe('BarcodeScanner', () => {
 
     expect(screen.getByTestId('scanner-preview').className).toContain('aspect-square');
     expect(screen.getByTestId('scanner-aim-frame')).toBeTruthy();
+  });
+
+  it('focuses on the tapped spot and goes back to continuous focus later', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    renderScanner();
+    await flush();
+    expect(screen.getByText(/Dotknij obrazu, aby wyostrzyć/)).toBeTruthy();
+
+    tapPreview(160, 60);
+    await flush();
+
+    expect(mocks.toFrame).toHaveBeenCalledWith({ x: 150, y: 40 }, { width: 300, height: 300 }, { width: 2560, height: 1440 });
+    expect(mocks.focus).toHaveBeenCalledWith(track, { x: 0.25, y: 0.75 });
+    const ring = screen.getByTestId('scanner-focus-ring');
+    expect(ring.style.left).toBe('150px');
+    expect(ring.style.top).toBe('40px');
+
+    tapPreview(60, 160);
+    await flush(FOCUS_RESUME_MS - 1);
+    expect(mocks.resumeFocus).not.toHaveBeenCalled();
+    expect(screen.getByTestId('scanner-focus-ring').style.left).toBe('50px');
+    await flush(1);
+
+    expect(mocks.resumeFocus).toHaveBeenCalledTimes(1);
+    expect(mocks.resumeFocus).toHaveBeenCalledWith(track);
+    expect(screen.queryByTestId('scanner-focus-ring')).toBeNull();
+  });
+
+  it('shows no focus ring when the camera cannot focus on a spot', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    mocks.focus.mockResolvedValue(false);
+    renderScanner();
+    await flush();
+
+    tapPreview(160, 60);
+    await flush();
+
+    expect(mocks.focus).toHaveBeenCalled();
+    expect(screen.queryByTestId('scanner-focus-ring')).toBeNull();
+  });
+
+  it('does not offer tap to focus when the camera or browser cannot do it', async () => {
+    renderScanner();
+    await flush();
+
+    tapPreview(160, 60);
+    await flush();
+
+    expect(mocks.focus).not.toHaveBeenCalled();
+    expect(screen.getByText(/Ustaw kod w ramce/).textContent).not.toMatch(/Dotknij/);
+  });
+
+  it('ignores taps before the camera is ready', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    mocks.createReader.mockReturnValue(new Promise(() => undefined));
+    renderScanner();
+    await flush();
+
+    tapPreview(160, 60);
+    await flush();
+
+    expect(mocks.focus).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting to resume focus once the scanner closes', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    const { unmount } = renderScanner();
+    await flush();
+
+    tapPreview(160, 60);
+    await flush();
+    unmount();
+    await flush(FOCUS_RESUME_MS);
+
+    expect(mocks.resumeFocus).not.toHaveBeenCalled();
+  });
+
+  it('keeps the ring on the latest tap when an earlier focus finishes later', async () => {
+    mocks.tune.mockResolvedValue(TAP_TO_FOCUS);
+    let finishFirst: (done: boolean) => void = () => undefined;
+    mocks.focus.mockReturnValueOnce(new Promise(resolve => (finishFirst = resolve))).mockResolvedValueOnce(true);
+    renderScanner();
+    await flush();
+
+    tapPreview(160, 60);
+    tapPreview(60, 160);
+    await flush();
+    finishFirst(true);
+    await flush();
+
+    expect(screen.getByTestId('scanner-focus-ring').style.left).toBe('50px');
   });
 });
