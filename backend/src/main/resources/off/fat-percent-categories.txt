@@ -1,6 +1,5 @@
 en:milks
 en:creams
-en:yogurts
 en:kefir
 en:kefirs
 en:buttermilks
