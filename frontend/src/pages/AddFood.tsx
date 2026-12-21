@@ -38,13 +38,15 @@ import {
 import type { PlanSelectionKind } from '../lib/planSelection';
 import { AddSelectedBar } from '../components/PlanSelectionControls';
 import { formatCompactNumber } from '../lib/compactNumber';
-import { FIELD_CLASS, LABEL_CLASS, SECTION_LABEL_CLASS, blockNumberSigns } from '../lib/formStyles';
+import { FIELD_CLASS, LABEL_CLASS, SECTION_LABEL_CLASS } from '../lib/formStyles';
 import { FormSheet, SheetSubmit } from '../components/FormSheet';
 import { FoodPlaceholder } from '../components/FoodPlaceholder';
 import { QuickMealFields } from '../components/QuickMealFields';
 import { MealHistoryNotice } from '../components/MealHistoryNotice';
-import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit, numberFieldProps } from '../lib/inputLimits';
+import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit } from '../lib/inputLimits';
 import { tipTarget } from '../lib/featureTips';
+import { TextField } from '../components/TextField';
+import { NumberField } from '../components/NumberField';
 
 type FoodTab = 'recent' | 'saved' | 'own';
 
@@ -479,15 +481,14 @@ export function AddFood() {
               <div className="flex items-center gap-2 w-full pt-0.5">
                 <div className="relative flex-1 min-w-0">
                   <span aria-hidden="true" className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant pointer-events-none">search</span>
-                  <input
+                  <TextField
                     value={searchQuery}
                     onChange={(e) => changeSearch(e.target.value, filters)}
-                    className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${searchQuery ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow [&::-webkit-search-cancel-button]:hidden`}
+                    className={`w-full h-[46px] rounded-2xl bg-surface-container-low pl-11 ${searchQuery ? 'pr-10' : 'pr-3'} text-base font-medium text-on-surface outline-hidden focus:ring-2 focus:ring-primary/30 transition-shadow`}
                     placeholder={t('food.searchPlaceholder')}
                     aria-label={t('food.searchPlaceholder')}
-                    type="search"
                     inputMode="search"
-                    autoComplete="off"
+                    enterKeyHint="search"
                   />
                   {searchQuery && (
                     <button onClick={() => changeSearch('', filters)} aria-label={t('food.clearSearch')} className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant active:scale-90">
@@ -546,14 +547,14 @@ export function AddFood() {
                 {FILTER_FIELDS.map(f => (
                   <div key={f.key} className="flex flex-col">
                     <label htmlFor={`filter-${f.key}`} className={LABEL_CLASS}>{t(f.label)}</label>
-                    <input
-                      {...numberFieldProps(f.max, 0)}
+                    <NumberField
+                      max={f.max}
+                      decimals={0}
                       id={`filter-${f.key}`}
                       value={filters[f.key]}
-                      onChange={e => acceptsLimitedNumber(e.target.value, f.max, 0) && changeSearch(searchQuery, { ...filters, [f.key]: e.target.value })}
-                      onKeyDown={blockNumberSigns}
+                      onValueChange={value => changeSearch(searchQuery, { ...filters, [f.key]: value })}
                       placeholder={f.placeholder}
-                      className={`${FIELD_CLASS} tabular-nums [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+                      className={`${FIELD_CLASS} tabular-nums`}
                     />
                   </div>
                 ))}

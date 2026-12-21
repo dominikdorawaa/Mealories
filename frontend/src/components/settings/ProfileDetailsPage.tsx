@@ -4,6 +4,7 @@ import { NumberStepper } from './NumberStepper';
 import { cmToFeetInches, feetInchesToCm, formatHeight, readHeightUnit, type HeightUnit } from './settingsFormat';
 import { PrimaryButton, SecondaryButton, SettingsGroup, SettingsPage, SettingsRow } from './SettingsUi';
 import type { SettingsProfile } from './settingsProfile';
+import { TextField } from '../TextField';
 
 type ProfileDetailsPageProps = {
   profile: SettingsProfile;
@@ -63,9 +64,7 @@ export function ProfileDetailsPage({ profile, accountName, depth, onBack, onSave
           <SettingsGroup className="mt-2 py-3">
             <label className="block">
               <span className="block text-base font-medium text-on-surface">{t('settings.profile.name')}</span>
-              <input
-                autoComplete="off"
-                type="text"
+              <TextField
                 maxLength={80}
                 value={draft.display_name}
                 placeholder={accountName || t('settings.profile.namePlaceholder')}

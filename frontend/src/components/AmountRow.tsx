@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatCompactNumber } from '../lib/compactNumber';
-import { AMOUNT_DECIMALS, acceptsLimitedNumber, numberFieldProps } from '../lib/inputLimits';
+import { NumberField } from './NumberField';
 import { t } from '../i18n';
 
 interface AmountRowProps {
@@ -29,16 +29,16 @@ export function AmountRow({ label, max, unit, value, kcal, active, kcalTestId, o
         className="absolute inset-0 rounded-2xl outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40"
       />
       <div className="relative flex items-center gap-2 pl-0.5 min-w-0 pointer-events-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto [&_select]:pointer-events-auto">
-        <input
-          {...numberFieldProps(max, AMOUNT_DECIMALS, onActivate)}
+        <NumberField
+          max={max}
+          onFocus={onActivate}
           aria-label={label}
           value={value}
-          onChange={event => {
-            if (!acceptsLimitedNumber(event.target.value, max)) return;
+          onValueChange={next => {
             onActivate();
-            onChange(event.target.value === '' ? '' : Number(event.target.value));
+            onChange(next === '' ? '' : Number(next));
           }}
-          className={`w-[72px] border rounded-xl py-2 px-2 outline-hidden transition-all text-on-surface font-bold text-base text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-xs ${active ? 'bg-surface border-primary/50' : 'bg-surface-container-lowest border-outline-variant/20'}`}
+          className={`w-[72px] border rounded-xl py-2 px-2 outline-hidden transition-all text-on-surface font-bold text-base text-center shadow-xs ${active ? 'bg-surface border-primary/50' : 'bg-surface-container-lowest border-outline-variant/20'}`}
         />
         {typeof unit === 'string' ? <span className="font-bold text-on-surface-variant text-sm whitespace-nowrap truncate">{unit}</span> : unit}
       </div>

@@ -17,6 +17,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { t } from '../i18n';
 import { limitStepName, reorderSteps, type RecipeStepDraft } from '../lib/recipeSteps';
 import { useAutoGrow } from '../lib/autoGrow';
+import { TextField } from './TextField';
 
 interface RecipeStepsEditorProps {
   steps: RecipeStepDraft[];
@@ -97,9 +98,7 @@ function SortableStep({ step, index, onNameChange, onTextChange, onRemove }: Sor
         <span className="text-sm font-bold leading-none tabular-nums">{number}</span>
       </button>
       <div className="relative">
-        <input
-          type="text"
-          autoComplete="off"
+        <TextField
           value={step.name}
           onChange={e => onNameChange(limitStepName(e.target.value))}
           placeholder={t('recipeForm.step', { number })}

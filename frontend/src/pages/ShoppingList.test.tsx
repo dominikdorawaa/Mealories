@@ -181,7 +181,7 @@ describe('ShoppingList create from plan', () => {
     renderPage();
 
     expect(screen.getByText(t('shopping.emptyHint'))).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: t('shopping.addField') })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: t('shopping.addField') })).toBeTruthy();
   });
 });
 
@@ -457,7 +457,7 @@ describe('ShoppingList recipes view', () => {
     expect(screen.getByText(t('shopping.noRecipeIngredients'))).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /Salt/ })).toBeNull();
     expect(screen.queryByRole('button', { name: t('shopping.moveItem', { name: 'quinoa' }) })).toBeNull();
-    expect(screen.queryByRole('textbox', { name: t('shopping.addField') })).toBeNull();
+    expect(screen.queryByRole('searchbox', { name: t('shopping.addField') })).toBeNull();
 
     fireEvent.click(screen.getByRole('checkbox', { name: /quinoa/ }));
     await waitFor(() => expect(toggleItem).toHaveBeenCalledWith('s2', true));
@@ -633,7 +633,7 @@ describe('ShoppingList renaming', () => {
     const renameItem = vi.spyOn(api.shoppingList, 'renameItem');
     vi.spyOn(api.shoppingList, 'removeItems').mockResolvedValue(undefined);
     renderPage();
-    const field = screen.getByRole('textbox', { name: t('shopping.addField') });
+    const field = screen.getByRole('searchbox', { name: t('shopping.addField') });
     fireEvent.change(field, { target: { value: 'mlik' } });
     fireEvent.submit(field);
     await screen.findByRole('img', { name: t('shopping.waiting') });
@@ -1011,7 +1011,7 @@ describe('ShoppingList that could not be loaded', () => {
 });
 
 describe('ShoppingList quick adding', () => {
-  const field = () => screen.getByRole('textbox', { name: t('shopping.addField') }) as HTMLInputElement;
+  const field = () => screen.getByRole('searchbox', { name: t('shopping.addField') }) as HTMLInputElement;
   const saved = (id: string, name: string) => ({ id, ingredient_name: name, quantity: null, unit: null, is_checked: false });
   const highlighted = () =>
     [...document.querySelectorAll('[data-highlighted]')].map(row => row.querySelector('input')?.getAttribute('aria-label'));

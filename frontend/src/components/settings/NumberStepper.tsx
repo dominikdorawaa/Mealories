@@ -3,6 +3,7 @@ import { t } from '../../i18n';
 import { acceptsLimitedNumber } from '../../lib/inputLimits';
 import { selectOnFocusProps } from '../../lib/selectOnFocus';
 import { formatDecimal } from './settingsFormat';
+import { TextField } from '../TextField';
 
 type NumberStepperProps = {
   label: string;
@@ -50,11 +51,9 @@ export function NumberStepper({ label, value, onChange, min, max, step, decimals
         <span aria-hidden="true" className="material-symbols-outlined text-[20px]">remove</span>
       </button>
       <label className={`w-[100px] h-11 rounded-[14px] bg-surface-container flex items-center justify-center gap-1 border-[1.5px] border-transparent focus-within:border-primary focus-within:bg-primary/[0.08] transition-colors cursor-text ${disabled ? 'opacity-40' : ''}`}>
-        <input
+        <TextField
           {...selectOnFocusProps}
-          type="text"
           inputMode={decimals > 0 ? 'decimal' : 'numeric'}
-          autoComplete="off"
           aria-label={label}
           disabled={disabled}
           value={shown}
