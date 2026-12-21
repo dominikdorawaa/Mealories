@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { tipTarget } from '../lib/featureTips';
 import { shoppingSuggestions, splitShoppingNames, withLastNameReplaced, type ShoppingHistoryEntry } from '../lib/shoppingNames';
 import { useTyping } from '../lib/textEntryFocus';
+import { TextField } from './TextField';
 
 export const COMMA_USED_STORAGE_KEY = 'mp_shopping_comma_used';
 const HOLD_MS = 500;
@@ -143,10 +144,8 @@ export function ShoppingAddBar({ history, products, listed, onAdd, onStopSuggest
         }}
         className="h-[54px] pl-4 pr-[5px] flex items-center gap-2 rounded-[18px] bg-surface-container-high focus-within:ring-2 focus-within:ring-primary/40"
       >
-        <input
+        <TextField
           ref={inputRef}
-          type="text"
-          autoComplete="off"
           enterKeyHint="enter"
           maxLength={MAX_TEXT_LENGTH}
           aria-label={t('shopping.addField')}

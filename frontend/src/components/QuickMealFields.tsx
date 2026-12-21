@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import { MEAL_LIMITS } from '../lib/inputLimits';
 import { MacroInputs, UnitInput } from './FormFields';
 import { FIELD_CLASS, LABEL_CLASS } from '../lib/formStyles';
+import { TextField } from './TextField';
 
 export interface QuickMealForm {
   name: string;
@@ -23,10 +24,8 @@ export function QuickMealFields({ form, onChange }: QuickMealFieldsProps) {
     <div className="flex flex-col gap-3.5 pt-1 pb-1">
       <div>
         <label htmlFor={`${id}-name`} className={LABEL_CLASS}>{t('quickAdd.name')}</label>
-        <input
+        <TextField
           id={`${id}-name`}
-          type="text"
-          autoComplete="off"
           value={form.name}
           onChange={event => onChange({ ...form, name: event.target.value })}
           placeholder={t('quickAdd.namePlaceholder')}

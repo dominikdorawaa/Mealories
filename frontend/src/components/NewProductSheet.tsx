@@ -17,6 +17,7 @@ import { MacroInputs, UnitInput } from './FormFields';
 import { FIELD_CLASS, LABEL_CLASS } from '../lib/formStyles';
 import { FormSheet, SheetSubmit } from './FormSheet';
 import { FoodPlaceholder } from './FoodPlaceholder';
+import { TextField } from './TextField';
 
 const PER_PIECE_UNIT = 'pc';
 const SELECTABLE_UNITS = ['100g', '100ml'] as const;
@@ -168,11 +169,9 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
 
         <div>
           <label htmlFor="product-form-name" className={LABEL_CLASS}>{t('productForm.name')}</label>
-          <input
+          <TextField
             id="product-form-name"
             aria-required="true"
-            type="text"
-            autoComplete="off"
             value={form.name}
             onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
             className={FIELD_CLASS}
@@ -181,10 +180,8 @@ export function NewProductSheet({ draft, onClose, onCreated, existingProductActi
         </div>
         <div>
           <label htmlFor="product-form-brand" className={LABEL_CLASS}>{t('productForm.brand')}</label>
-          <input
+          <TextField
             id="product-form-brand"
-            type="text"
-            autoComplete="off"
             value={form.brand}
             onChange={e => setForm(p => ({ ...p, brand: e.target.value }))}
             className={FIELD_CLASS}

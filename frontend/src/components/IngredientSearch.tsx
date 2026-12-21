@@ -9,6 +9,7 @@ import { useProductSearch } from '../lib/useProductSearch';
 import { t } from '../i18n';
 import { FoodPlaceholder } from './FoodPlaceholder';
 import { LoadMoreTrigger } from './LoadMoreTrigger';
+import { TextField } from './TextField';
 
 export const MIN_SEARCH_LENGTH = 3;
 const NO_FILTERS = {};
@@ -72,15 +73,13 @@ export function IngredientSearch({ onClose, onSelect, onAddProduct, onScan, init
           <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
             <span className="material-symbols-outlined text-on-surface-variant/60">search</span>
           </div>
-          <input
-            autoComplete="off"
+          <TextField
             autoFocus
-            type="search"
             enterKeyHint="search"
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder={t('recipeIngredients.searchPlaceholder')}
-            className="w-full bg-surface-container-low border-none rounded-2xl py-3 pl-12 pr-4 outline-hidden focus:ring-2 focus:ring-primary/20 text-on-surface text-base font-medium"
+            className="w-full bg-surface-container-low border-none rounded-2xl py-3 pl-12 pr-4 outline-hidden focus:ring-2 focus:ring-primary/20 text-on-surface text-base font-medium [&::-webkit-search-cancel-button]:block"
           />
         </div>
         <button

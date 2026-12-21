@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { t, type MessageKey } from '../../i18n';
 import { calorieTarget, macroRanges } from '../../lib/calorieTarget';
-import { PROFILE_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit, numberFieldProps } from '../../lib/inputLimits';
+import { PROFILE_LIMITS, isPositiveWithinLimit } from '../../lib/inputLimits';
 import { macroFillClass, type MacroKey } from '../../lib/macroColors';
 import { PrimaryButton, SettingsGroup, SettingsPage, SettingsSectionLabel } from './SettingsUi';
 import { formatDecimal } from './settingsFormat';
 import { manualRange, readManualTargets, storeManualTargets, type SettingsProfile } from './settingsProfile';
+import { NumberField } from '../NumberField';
 
 type DailyTargetsPageProps = {
   profile: SettingsProfile;
@@ -115,11 +116,12 @@ export function DailyTargetsPage({ profile, depth, onBack, onSave, onExplain }: 
         <label htmlFor="settings-target-kcal" className="text-[13.5px] font-semibold text-on-surface-variant">{t('settings.targets.kcalLabel')}</label>
         <div className="mt-2 flex items-baseline justify-center gap-1.5">
           {manual ? (
-            <input
+            <NumberField
               id="settings-target-kcal"
-              {...numberFieldProps(PROFILE_LIMITS.targetKcal, 0)}
+              max={PROFILE_LIMITS.targetKcal}
+              decimals={0}
               value={draft.kcal}
-              onChange={event => acceptsLimitedNumber(event.target.value, PROFILE_LIMITS.targetKcal, 0) && setDraft({ ...draft, kcal: event.target.value })}
+              onValueChange={value => setDraft({ ...draft, kcal: value })}
               className="w-36 text-center bg-transparent font-headline font-extrabold tracking-tight text-[40px] leading-none text-primary tabular-nums outline-hidden caret-primary border-b-2 border-primary/30 focus:border-primary"
             />
           ) : (
@@ -168,21 +170,23 @@ export function DailyTargetsPage({ profile, depth, onBack, onSave, onExplain }: 
               {manual ? (
                 <div className="flex items-center gap-1.5">
                   <label className="w-[68px] flex flex-col items-center gap-0.5">
-                    <input
-                      {...numberFieldProps(PROFILE_LIMITS.macroGrams, 0)}
+                    <NumberField
+                      max={PROFILE_LIMITS.macroGrams}
+                      decimals={0}
                       aria-label={t('settings.targets.grams', { macro: label })}
                       value={draft[macro.key]}
-                      onChange={event => acceptsLimitedNumber(event.target.value, PROFILE_LIMITS.macroGrams, 0) && changeGrams(macro.key, event.target.value)}
+                      onValueChange={value => changeGrams(macro.key, value)}
                       className={fieldClass}
                     />
                     <span className="text-xs text-on-surface-variant">g</span>
                   </label>
                   <label className="w-[58px] flex flex-col items-center gap-0.5">
-                    <input
-                      {...numberFieldProps(PROFILE_LIMITS.macroPercent, 0)}
+                    <NumberField
+                      max={PROFILE_LIMITS.macroPercent}
+                      decimals={0}
                       aria-label={t('settings.targets.percent', { macro: label })}
                       value={shares[index]}
-                      onChange={event => acceptsLimitedNumber(event.target.value, PROFILE_LIMITS.macroPercent, 0) && changeShare(macro.key, macro.kcalPerGram, event.target.value)}
+                      onValueChange={value => changeShare(macro.key, macro.kcalPerGram, value)}
                       className={fieldClass}
                     />
                     <span className="text-xs text-on-surface-variant">%</span>

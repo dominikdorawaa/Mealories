@@ -618,13 +618,13 @@ describe('Profile meals', () => {
     const meals = page('Posiłki');
 
     fireEvent.click(meals.getByRole('button', { name: 'Zmień nazwę: Obiad' }));
-    const input = meals.getByRole('textbox', { name: 'Zmień nazwę: Obiad' });
+    const input = meals.getByRole('searchbox', { name: 'Zmień nazwę: Obiad' });
     fireEvent.change(input, { target: { value: 'Lunch' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.blur(input);
     fireEvent.click(meals.getByRole('switch', { name: 'Pokaż w planie: Kolacja' }));
     fireEvent.click(meals.getByRole('button', { name: 'Zmień nazwę: Śniadanie' }));
-    fireEvent.change(meals.getByRole('textbox', { name: 'Zmień nazwę: Śniadanie' }), { target: { value: 'Rano' } });
+    fireEvent.change(meals.getByRole('searchbox', { name: 'Zmień nazwę: Śniadanie' }), { target: { value: 'Rano' } });
 
     await act(async () => {
       fireEvent.click(meals.getByRole('button', { name: 'Zapisz' }));

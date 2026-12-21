@@ -6,7 +6,7 @@ import { setLanguage, t } from '../i18n';
 const onAdd = vi.fn();
 const onStopSuggesting = vi.fn();
 
-const field = () => screen.getByRole('textbox', { name: t('shopping.addField') }) as HTMLInputElement;
+const field = () => screen.getByRole('searchbox', { name: t('shopping.addField') }) as HTMLInputElement;
 const submitButton = () => screen.getByRole('button', { name: t('shopping.addToList') }) as HTMLButtonElement;
 const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
 

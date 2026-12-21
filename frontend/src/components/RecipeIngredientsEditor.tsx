@@ -34,6 +34,7 @@ import {
   type IngredientSection,
   type SectionGroup,
 } from '../lib/ingredientSections';
+import { TextField } from './TextField';
 
 const SUGGESTIONS_ID = 'ingredient-section-suggestions';
 const CARD_CLASS = 'bg-surface-container-low rounded-[22px] px-4';
@@ -134,9 +135,7 @@ function SectionBlock(props: SectionBlockProps) {
             <span aria-hidden="true" className={`col-start-1 row-start-1 invisible whitespace-pre overflow-hidden ${named ? '' : 'font-medium'}`}>
               {section.name || t('recipeForm.sectionPlaceholder')}
             </span>
-            <input
-              type="text"
-              autoComplete="off"
+            <TextField
               list={SUGGESTIONS_ID}
               value={section.name}
               maxLength={SECTION_NAME_MAX_LENGTH}

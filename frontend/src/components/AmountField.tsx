@@ -1,6 +1,6 @@
 import { formatCompactNumber } from '../lib/compactNumber';
-import { AMOUNT_DECIMALS, acceptsLimitedNumber, numberFieldProps } from '../lib/inputLimits';
 import { t } from '../i18n';
+import { NumberField } from './NumberField';
 
 export interface AmountUnitOption {
   value: string;
@@ -23,15 +23,12 @@ interface AmountFieldProps {
 export function AmountField({ label, value, max, unit, unitLabel, units, note, kcal, onChange, onUnitChange }: AmountFieldProps) {
   return (
     <div data-testid="amount-field" className="flex items-center gap-1.5 min-[360px]:gap-2 rounded-2xl bg-surface-container-high p-1.5 pr-3 min-[360px]:pr-4 min-w-0">
-      <input
-        {...numberFieldProps(max, AMOUNT_DECIMALS)}
+      <NumberField
+        max={max}
         aria-label={label}
         value={value}
-        onChange={event => {
-          if (!acceptsLimitedNumber(event.target.value, max)) return;
-          onChange(event.target.value === '' ? '' : Number(event.target.value));
-        }}
-        className="w-16 min-[360px]:w-[72px] h-11 shrink-0 rounded-xl bg-surface ring-[1.5px] ring-inset ring-primary text-on-surface font-bold text-base text-center outline-hidden [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+        onValueChange={next => onChange(next === '' ? '' : Number(next))}
+        className="w-16 min-[360px]:w-[72px] h-11 shrink-0 rounded-xl bg-surface ring-[1.5px] ring-inset ring-primary text-on-surface font-bold text-base text-center outline-hidden"
       />
       {units.length > 1 ? (
         <label className="relative h-11 shrink min-w-0 flex items-center rounded-xl bg-surface-container-highest pl-2.5 pr-7 min-[360px]:pl-3 min-[360px]:pr-8 text-[14.5px] font-semibold text-on-surface">

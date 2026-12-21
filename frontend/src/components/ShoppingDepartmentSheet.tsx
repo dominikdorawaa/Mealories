@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { t } from '../i18n';
 import type { ShoppingDepartment } from '../lib/shoppingCategories';
 import { ShoppingSheet } from './ShoppingSheet';
+import { TextField } from './TextField';
 
 const MAX_DEPARTMENT_NAME_LENGTH = 40;
 const MAX_PRODUCT_NAME_LENGTH = 255;
@@ -65,11 +66,9 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
       >
         <label htmlFor={productInputId} className={LABEL}>{t('shopping.name')}</label>
         <div className="flex gap-2">
-          <input
+          <TextField
             ref={productInputRef}
             id={productInputId}
-            autoComplete="off"
-            type="text"
             enterKeyHint="done"
             value={editedName}
             maxLength={MAX_PRODUCT_NAME_LENGTH}
@@ -129,11 +128,9 @@ export function ShoppingDepartmentSheet({ productName, current, departments, onR
           >
             <label htmlFor={inputId} className="sr-only">{t('shopping.newDepartmentName')}</label>
             <div className="flex gap-2">
-              <input
+              <TextField
                 id={inputId}
                 autoFocus
-                autoComplete="off"
-                type="text"
                 value={departmentName}
                 maxLength={MAX_DEPARTMENT_NAME_LENGTH}
                 onChange={event => {

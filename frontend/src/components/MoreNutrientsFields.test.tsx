@@ -29,11 +29,15 @@ describe('MoreNutrientsFields', () => {
   });
 
   it('blocks characters that are not part of a plain number', () => {
-    render(<MoreNutrientsFields values={{ ...EMPTY, fiber: '1' }} onChange={vi.fn()} />);
+    const onChange = vi.fn();
+    render(<MoreNutrientsFields values={{ ...EMPTY, fiber: '1' }} onChange={onChange} />);
     const input = screen.getByLabelText('Błonnik');
 
-    expect(fireEvent.keyDown(input, { key: '-' })).toBe(false);
-    expect(fireEvent.keyDown(input, { key: '1' })).toBe(true);
+    fireEvent.change(input, { target: { value: '-1' } });
+    fireEvent.change(input, { target: { value: '1e' } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: '12' } });
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it('does not accept values above 100 g', () => {

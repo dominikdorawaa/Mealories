@@ -42,6 +42,7 @@ import {
 } from '../lib/recipeFilters';
 import { pluralForm, t, type MessageKey } from '../i18n';
 import { macroTextClass } from '../lib/macroColors';
+import { TextField } from '../components/TextField';
 
 type RecipesView = 'list' | 'grid';
 
@@ -387,9 +388,7 @@ export function Recipes() {
         <div className="flex items-center gap-2 px-4 pt-3 pb-1 max-w-2xl mx-auto">
           <div className="relative flex-1">
             <span aria-hidden="true" className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-on-surface-variant pointer-events-none">search</span>
-            <input
-              type="text"
-              autoComplete="off"
+            <TextField
               enterKeyHint="search"
               value={search}
               onChange={event => setSearch(event.target.value)}

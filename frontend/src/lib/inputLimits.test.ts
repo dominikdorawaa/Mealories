@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   AMOUNT_LIMITS,
   NUTRITION_LIMITS,
@@ -6,7 +6,6 @@ import {
   acceptsLimitedNumber,
   amountLimit,
   isPositiveWithinLimit,
-  numberFieldProps,
 } from './inputLimits';
 
 describe('amountLimit', () => {
@@ -54,6 +53,8 @@ describe('acceptsLimitedNumber', () => {
 
   it('accepts two decimal places by default and rejects more', () => {
     expect(acceptsLimitedNumber('1.', 100)).toBe(true);
+    expect(acceptsLimitedNumber(',', 100)).toBe(true);
+    expect(acceptsLimitedNumber('.5', 100)).toBe(true);
     expect(acceptsLimitedNumber('0.25', 100)).toBe(true);
     expect(acceptsLimitedNumber('0,33', 100)).toBe(true);
     expect(acceptsLimitedNumber('0.333', 100)).toBe(false);
@@ -85,23 +86,5 @@ describe('isPositiveWithinLimit', () => {
     expect(isPositiveWithinLimit(null, 100)).toBe(false);
     expect(isPositiveWithinLimit(101, 100)).toBe(false);
     expect(isPositiveWithinLimit('abc', 100)).toBe(false);
-  });
-});
-
-describe('numberFieldProps', () => {
-  it('describes a decimal field without autofill suggestions', () => {
-    expect(numberFieldProps(5000)).toMatchObject({ type: 'number', inputMode: 'decimal', autoComplete: 'off', min: 0, max: 5000, step: 0.01 });
-  });
-
-  it('uses the numeric keyboard for whole numbers', () => {
-    expect(numberFieldProps(10000, 0)).toMatchObject({ inputMode: 'numeric', step: 1 });
-  });
-
-  it('selects the value before running the extra focus handler', () => {
-    const onFocus = vi.fn();
-    const select = vi.fn();
-    numberFieldProps(100, 0, onFocus).onFocus({ currentTarget: { select } } as never);
-    expect(select).toHaveBeenCalled();
-    expect(onFocus).toHaveBeenCalled();
   });
 });

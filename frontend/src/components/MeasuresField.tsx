@@ -1,8 +1,9 @@
 import { t } from '../i18n';
-import { MEASURE_WEIGHT_DECIMALS, acceptsLimitedNumber, numberFieldProps } from '../lib/inputLimits';
-import { ERROR_NOTE_CLASS, LABEL_CLASS, blockNumberSigns } from '../lib/formStyles';
+import { MEASURE_WEIGHT_DECIMALS } from '../lib/inputLimits';
+import { ERROR_NOTE_CLASS, LABEL_CLASS } from '../lib/formStyles';
 import { measureName, type MeasureKind, type MeasureNames } from '../lib/measures';
 import { isValidMeasure, maxBaseAmount, type MeasureInput } from '../lib/measureInputs';
+import { NumberField } from './NumberField';
 
 interface MeasuresFieldProps {
   rows: MeasureInput[];
@@ -62,14 +63,14 @@ export function MeasuresField({ rows, baseUnit, kinds, kindsFailed = false, onRe
               </select>
               <span aria-hidden="true" className="text-[15px] text-on-surface-variant">=</span>
               <div className="relative flex items-center">
-                <input
-                  {...numberFieldProps(max, MEASURE_WEIGHT_DECIMALS)}
+                <NumberField
+                  max={max}
+                  decimals={MEASURE_WEIGHT_DECIMALS}
                   aria-label={t('productForm.measureAmount', { name, unit: baseUnit })}
                   aria-invalid={!valid}
-                  onKeyDown={blockNumberSigns}
                   value={row.amount}
-                  onChange={event => acceptsLimitedNumber(event.target.value, max, MEASURE_WEIGHT_DECIMALS) && update(index, { amount: event.target.value })}
-                  className="w-[78px] h-9 bg-surface-container-high rounded-xl pl-2 pr-7 text-base font-semibold text-on-surface text-right tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                  onValueChange={amount => update(index, { amount })}
+                  className="w-[78px] h-9 bg-surface-container-high rounded-xl pl-2 pr-7 text-base font-semibold text-on-surface text-right tabular-nums outline-hidden border-[1.5px] border-transparent focus:border-primary caret-primary"
                   placeholder="0"
                 />
                 <span aria-hidden="true" className="absolute right-2.5 text-[13px] font-semibold text-on-surface-variant">{baseUnit}</span>
