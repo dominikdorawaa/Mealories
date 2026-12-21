@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   CAMERA_CONSTRAINTS,
+  PHOTO_SETTINGS_TIMEOUT_MS,
   clampZoom,
   focusAt,
   isCameraSupported,
@@ -24,6 +25,8 @@ function fakeTrack(capabilities?: object, applyConstraints = vi.fn().mockResolve
 
 afterEach(() => {
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined });
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function fakeStream(deviceId: string) {
@@ -194,6 +197,33 @@ describe('barcodeCamera', () => {
     await expect(tuneBarcodeCamera(old)).resolves.toEqual({ torchSupported: false, zoom: null, tapToFocus: false });
   });
 
+  it('waits for the photo settings before deciding the camera has no flashlight', async () => {
+    let capabilities: object = { focusMode: ['continuous'] };
+    const track = { ...fakeTrack(), getCapabilities: () => capabilities } as unknown as MediaStreamTrack;
+    const getPhotoCapabilities = vi.fn(async () => {
+      capabilities = { focusMode: ['continuous'], torch: true };
+      return {};
+    });
+    vi.stubGlobal('ImageCapture', vi.fn(function () {
+      return { getPhotoCapabilities };
+    }));
+    await expect(tuneBarcodeCamera(track)).resolves.toMatchObject({ torchSupported: true });
+
+    getPhotoCapabilities.mockRejectedValue(new Error('busy'));
+    await expect(tuneBarcodeCamera(fakeTrack({}))).resolves.toMatchObject({ torchSupported: false });
+  });
+
+  it('stops waiting for photo settings that never arrive', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('ImageCapture', vi.fn(function () {
+      return { getPhotoCapabilities: () => new Promise(() => {}) };
+    }));
+    const tuning = tuneBarcodeCamera(fakeTrack({}));
+    await vi.advanceTimersByTimeAsync(PHOTO_SETTINGS_TIMEOUT_MS);
+
+    await expect(tuning).resolves.toMatchObject({ torchSupported: false });
+  });
+
   it('switches the flashlight and reports failures', async () => {
     const track = fakeTrack({});
     await expect(setTorch(track, true)).resolves.toBe(true);
@@ -201,6 +231,9 @@ describe('barcodeCamera', () => {
 
     const failing = fakeTrack({}, vi.fn().mockRejectedValue(new Error('no torch')));
     await expect(setTorch(failing, true)).resolves.toBe(false);
+
+    const ignoring = { ...fakeTrack({}), getSettings: () => ({ torch: false }) } as unknown as MediaStreamTrack;
+    await expect(setTorch(ignoring, true)).resolves.toBe(false);
   });
 
   it('stops every camera track', () => {

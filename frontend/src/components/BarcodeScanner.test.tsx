@@ -282,11 +282,14 @@ describe('BarcodeScanner typing the code', () => {
     const input = screen.getByLabelText(t('scanner.manualLabel'));
     expect(input.getAttribute('type')).toBe('search');
 
+    expect(button(t('scanner.search')).hasAttribute('disabled')).toBe(true);
+
     fireEvent.click(button(t('scanner.cancel')));
     expect(screen.queryByLabelText(t('scanner.manualLabel'))).toBeNull();
     fireEvent.click(button(t('scanner.typeCode')));
 
     fireEvent.change(screen.getByLabelText(t('scanner.manualLabel')), { target: { value: '123' } });
+    expect(button(t('scanner.search')).hasAttribute('disabled')).toBe(false);
     fireEvent.click(button(t('scanner.search')));
     expect(screen.getByText(t('nutrition.invalid-bar-code'))).toBeTruthy();
     expect(onDetected).not.toHaveBeenCalled();
