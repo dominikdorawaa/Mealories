@@ -28,8 +28,6 @@ interface NativeDetectorConstructor {
   getSupportedFormats(): Promise<string[]>;
 }
 
-type ZxingDecoderFactory = () => FrameDecoder;
-
 function nativeDetector(): NativeDetectorConstructor | null {
   const candidate = (globalThis as { BarcodeDetector?: NativeDetectorConstructor }).BarcodeDetector;
   return typeof candidate === 'function' ? candidate : null;
@@ -48,7 +46,7 @@ async function createNativeDecoder(): Promise<FrameDecoder | null> {
   }
 }
 
-async function loadZxing(): Promise<ZxingDecoderFactory> {
+async function loadZxing(): Promise<FrameDecoder> {
   const [{ prepareZXingModule, readBarcodes }, { default: wasmUrl }] = await Promise.all([
     import('zxing-wasm/reader'),
     import('zxing-wasm/reader/zxing_reader.wasm?url'),
@@ -59,25 +57,23 @@ async function loadZxing(): Promise<ZxingDecoderFactory> {
     },
     fireImmediately: true,
   });
-  return () => {
-    let attempt = 0;
-    return {
-      async decode(frame) {
-        const context = frame.getContext('2d', { willReadFrequently: true });
-        if (!context) return [];
-        const binarizer = ZXING_BINARIZERS[attempt++ % ZXING_BINARIZERS.length];
-        const results = await readBarcodes(context.getImageData(0, 0, frame.width, frame.height), {
-          formats: ZXING_FORMATS,
-          tryHarder: true,
-          tryRotate: false,
-          tryInvert: false,
-          tryDownscale: true,
-          binarizer,
-          maxNumberOfSymbols: 1,
-        });
-        return results.filter(result => result.isValid).map(result => ({ rawValue: result.text }));
-      },
-    };
+  let attempt = 0;
+  return {
+    async decode(frame) {
+      const context = frame.getContext('2d', { willReadFrequently: true });
+      if (!context) return [];
+      const binarizer = ZXING_BINARIZERS[attempt++ % ZXING_BINARIZERS.length];
+      const results = await readBarcodes(context.getImageData(0, 0, frame.width, frame.height), {
+        formats: ZXING_FORMATS,
+        tryHarder: true,
+        tryRotate: false,
+        tryInvert: false,
+        tryDownscale: true,
+        binarizer,
+        maxNumberOfSymbols: 1,
+      });
+      return results.filter(result => result.isValid).map(result => ({ rawValue: result.text }));
+    },
   };
 }
 
@@ -102,13 +98,13 @@ export async function createBarcodeReader(grab?: FrameGrabber): Promise<BarcodeR
   if (native) {
     const reader = createRoundRobinReader([native], grab);
     loadZxing().then(
-      zxing => reader.add(zxing()),
+      zxing => reader.add(zxing),
       () => undefined,
     );
     return reader;
   }
   const zxing = await loadZxing();
-  return createRoundRobinReader([zxing()], grab);
+  return createRoundRobinReader([zxing], grab);
 }
 
 export function createReadConfirmer(requiredReads = REQUIRED_MATCHING_READS) {

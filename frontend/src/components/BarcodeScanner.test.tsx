@@ -382,6 +382,69 @@ describe('BarcodeScanner finding the product', () => {
   });
 });
 
+describe('BarcodeScanner after a read', () => {
+  it('waits the full delay again before offering to type the code after scanning again', async () => {
+    renderScanner(() => Promise.resolve<ScanOutcome>('unknown'));
+    await flush();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+    expect(button(t('scanner.typeCode'))).toBeTruthy();
+
+    readCode();
+    await flush(SCAN_INTERVAL_MS * 3);
+    fireEvent.click(button(t('scanner.scanAgain')));
+    await flush();
+
+    expect(screen.queryByRole('button', { name: t('scanner.typeCode') })).toBeNull();
+    expect(screen.getByText(t('scanner.aimHint'))).toBeTruthy();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+    expect(button(t('scanner.typeCode'))).toBeTruthy();
+  });
+
+  it('stops reading while the code is typed and reads again after cancelling', async () => {
+    const { onDetected } = renderScanner();
+    await flush();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+    fireEvent.click(button(t('scanner.typeCode')));
+
+    readCode();
+    await flush(SCAN_INTERVAL_MS * 3);
+    expect(onDetected).not.toHaveBeenCalled();
+
+    fireEvent.click(button(t('scanner.cancel')));
+    await flush(SCAN_INTERVAL_MS * 3);
+    expect(onDetected).toHaveBeenCalledWith(CODE);
+  });
+
+  it('moves focus to the result so it is read out', async () => {
+    readCode();
+    renderScanner(() => Promise.resolve<ScanOutcome>('unknown'));
+    await flush(SCAN_INTERVAL_MS * 3);
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('scanner.unknownTitle') }));
+  });
+
+  it('steps back with Escape: from typing, from a result, then out of the scanner', async () => {
+    const { onClose } = renderScanner(() => Promise.resolve<ScanOutcome>('unknown'));
+    await flush();
+    await flush(MANUAL_ENTRY_DELAY_MS);
+    const dialog = screen.getByRole('dialog');
+
+    fireEvent.click(button(t('scanner.typeCode')));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByLabelText(t('scanner.manualLabel'))).toBeNull();
+
+    readCode();
+    await flush(SCAN_INTERVAL_MS * 3);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.queryByRole('heading', { name: t('scanner.unknownTitle') })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('BarcodeScanner controls', () => {
   it('closes with the close button', async () => {
     const { onClose } = renderScanner();
@@ -418,9 +481,9 @@ describe('BarcodeScanner controls', () => {
     mocks.tune.mockResolvedValue({ torchSupported: false, zoom: { min: 1, max: 1.5 }, tapToFocus: false });
     renderScanner();
     await flush();
-    const closeUp = button(t('scanner.zoomIn'));
-    const normal = button(t('scanner.zoomOut'));
-    expect(closeUp.textContent).toBe('1.5x');
+    expect(screen.getByRole('group', { name: t('scanner.zoom') })).toBeTruthy();
+    const closeUp = button('1.5x');
+    const normal = button('1x');
     expect(normal.getAttribute('aria-pressed')).toBe('true');
 
     fireEvent.click(normal);
@@ -440,7 +503,7 @@ describe('BarcodeScanner controls', () => {
     renderScanner();
     await flush();
 
-    expect(screen.queryByRole('button', { name: t('scanner.zoomIn') })).toBeNull();
+    expect(screen.queryByRole('group', { name: t('scanner.zoom') })).toBeNull();
   });
 });
 
