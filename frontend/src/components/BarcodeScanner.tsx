@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { isValidBarCode } from '../lib/nutritionCheck';
 import { normalizeBarCode } from '../lib/barcodeLookup';
@@ -6,12 +6,16 @@ import {
   CLOSE_UP_ZOOM,
   DEFAULT_ZOOM,
   clampZoom,
+  focusAt,
   isCameraSupported,
   openBarcodeCamera,
+  previewPointToFrame,
+  resumeContinuousFocus,
   setTorch,
   setZoom,
   stopCamera,
   tuneBarcodeCamera,
+  type PreviewPoint,
   type ZoomRange,
 } from '../lib/barcodeCamera';
 import { createBarcodeReader, createReadConfirmer } from '../lib/barcodeDetection';
@@ -25,6 +29,7 @@ interface BarcodeScannerProps {
 type CameraState = 'starting' | 'scanning' | 'denied' | 'unavailable' | 'engineFailed';
 
 export const SCAN_INTERVAL_MS = 30;
+export const FOCUS_RESUME_MS = 3000;
 
 const CAMERA_MESSAGES: Partial<Record<CameraState, MessageKey>> = {
   starting: 'scanner.starting',
@@ -50,6 +55,10 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
   const [closeUp, setCloseUp] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [manualError, setManualError] = useState(false);
+  const [tapToFocus, setTapToFocus] = useState(false);
+  const [focusRing, setFocusRing] = useState<PreviewPoint | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusRequest = useRef(0);
 
   useEffect(() => {
     onDetectedRef.current = onDetected;
@@ -91,6 +100,7 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
         if (!finished) {
           setTorchSupported(tuning.torchSupported);
           setZoomRange(tuning.zoom);
+          setTapToFocus(tuning.tapToFocus);
         }
       }
 
@@ -132,8 +142,27 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
       if (timer) clearTimeout(timer);
       stopCamera(stream);
       trackRef.current = null;
+      if (focusTimer.current) clearTimeout(focusTimer.current);
     };
   }, []);
+
+  const focusOnTap = async (event: MouseEvent<HTMLVideoElement>) => {
+    const track = trackRef.current;
+    const video = event.currentTarget;
+    if (!track || !tapToFocus || cameraState !== 'scanning') return;
+    const request = ++focusRequest.current;
+    const box = video.getBoundingClientRect();
+    const tap = { x: event.clientX - box.left, y: event.clientY - box.top };
+    const point = previewPointToFrame(tap, { width: box.width, height: box.height }, { width: video.videoWidth, height: video.videoHeight });
+    if (!(await focusAt(track, point)) || trackRef.current !== track || request !== focusRequest.current) return;
+    setFocusRing(tap);
+    if (focusTimer.current) clearTimeout(focusTimer.current);
+    focusTimer.current = setTimeout(() => {
+      focusTimer.current = null;
+      setFocusRing(null);
+      resumeContinuousFocus(track);
+    }, FOCUS_RESUME_MS);
+  };
 
   const toggleTorch = async () => {
     const track = trackRef.current;
@@ -186,13 +215,22 @@ export function BarcodeScanner({ onDetected, onClose }: BarcodeScannerProps) {
         </div>
 
         <div data-testid="scanner-preview" className="relative w-full aspect-square rounded-2xl overflow-hidden bg-black">
-          <video ref={videoRef} className="w-full h-full object-cover" muted playsInline autoPlay />
+          <video ref={videoRef} onClick={focusOnTap} className="w-full h-full object-cover" muted playsInline autoPlay />
           {cameraState === 'scanning' && (
             <>
-              <div data-testid="scanner-aim-frame" className="absolute left-[10%] right-[10%] top-[30%] bottom-[30%] rounded-xl border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-              <div className="absolute left-[12%] right-[12%] top-1/2 h-0.5 bg-primary/90" />
-              <p className="absolute inset-x-0 bottom-3 text-center text-xs font-medium text-white/90 px-4">
-                {t('scanner.aimHint')}
+              <div data-testid="scanner-aim-frame" className="pointer-events-none absolute left-[10%] right-[10%] top-[30%] bottom-[30%] rounded-xl border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+              <div className="pointer-events-none absolute left-[12%] right-[12%] top-1/2 h-0.5 bg-primary/90" />
+              {focusRing && (
+                <div
+                  key={`${focusRing.x}:${focusRing.y}`}
+                  data-testid="scanner-focus-ring"
+                  aria-hidden="true"
+                  style={{ left: `${focusRing.x}px`, top: `${focusRing.y}px` }}
+                  className="pointer-events-none absolute w-16 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white animate-fade-in"
+                />
+              )}
+              <p className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-xs font-medium text-white/90 px-4">
+                {t(tapToFocus ? 'scanner.aimHintTapToFocus' : 'scanner.aimHint')}
               </p>
               {zoomRange && (
                 <button
