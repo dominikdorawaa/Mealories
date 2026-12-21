@@ -91,7 +91,7 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
 
 export function portionMeasure(product: MeasuredProduct): ProductMeasure {
   const preferred = defaultMeasure(product);
-  if (product.source === 'USER' && !isBaseMeasure(product, preferred.code)) return preferred;
+  if (product.source === 'USER') return preferred;
   const measures = productMeasures(product);
   for (const code of PORTION_ORDER) {
     const found = measures.find(measure => measure.code === code && !isBaseMeasure(product, code));

@@ -63,7 +63,7 @@ describe('portionMeasure', () => {
   it('keeps the default measure the author chose for an own product', () => {
     const own = { ...withMeasures({ unit: '100g' }, measure('slice', 20, true), measure('package', 400)), source: 'USER' as const };
     expect(portionMeasure(own).code).toBe('slice');
-    expect(portionMeasure({ ...withMeasures({ unit: '100g' }, measure('package', 400)), source: 'USER' as const }).code).toBe('package');
+    expect(portionMeasure({ ...withMeasures({ unit: '100g' }, measure('package', 400)), source: 'USER' as const }).code).toBe('g');
   });
 
   it('keeps the default measure when the package weight is unknown', () => {
