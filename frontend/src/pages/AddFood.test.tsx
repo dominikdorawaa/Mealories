@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { AddFood, URL_SYNC_DELAY_MS } from './AddFood';
 import { ProductDetails } from './ProductDetails';
 import { SavedFoodProvider } from '../lib/SavedFoodProvider';
-import { MEASURE_KINDS } from '../lib/measureFixtures';
+import { MEASURE_KINDS, measure, withMeasures } from '../lib/measureFixtures';
 import { t } from '../i18n';
 
 const mocks = vi.hoisted(() => ({
@@ -229,9 +229,25 @@ describe('AddFood selection', () => {
     await screen.findByText('plan screen');
     expect(mocks.addMeal.mock.calls.map(call => call[0])).toEqual([
       { recipe: { id: 'r1' }, meal_date: '2026-10-17', meal_type: 'lunch', portions_consumed: 1 },
-      { product: { id: 'p1' }, meal_date: '2026-10-17', meal_type: 'lunch', portions_consumed: 100 },
+      { product: { id: 'p1' }, meal_date: '2026-10-17', meal_type: 'lunch', portions_consumed: 100, measure_code: null, measure_amount: null },
     ]);
     expect(mocks.refreshMeals).toHaveBeenCalled();
+  });
+
+  it('shows and adds one whole package of a checked product when the package weight is known', async () => {
+    mocks.savedProducts.mockResolvedValue([withMeasures({ id: 'p1', name: 'Jogurt', kcal: 60, unit: '100g' }, measure('package', 360))]);
+    renderAddFood();
+    await openSavedTab();
+
+    expect(await screen.findByText('1 opakowanie (360 g)')).toBeTruthy();
+    expect(screen.getByText('216 kcal')).toBeTruthy();
+    fireEvent.click(checkbox('Jogurt'));
+    fireEvent.click(addSelectedButton(1)!);
+
+    await screen.findByText('plan screen');
+    expect(mocks.addMeal.mock.calls.map(call => call[0])).toEqual([
+      { product: { id: 'p1' }, meal_date: '2026-10-17', meal_type: 'lunch', portions_consumed: 360, measure_code: 'package', measure_amount: 1 },
+    ]);
   });
 
   it('unchecks an item and hides the button when nothing is checked', () => {

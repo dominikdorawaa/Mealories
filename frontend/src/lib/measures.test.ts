@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  amountRowMeasures,
+  amountRows,
   defaultMeasure,
   findMeasure,
   genericMeasures,
@@ -10,7 +10,9 @@ import {
   measureListName,
   measureName,
   measureRowLabel,
+  mealAmount,
   measureRowUnit,
+  defaultMealAmount,
   portionMeasure,
   productMeasures,
   shoppingUnit,
@@ -53,6 +55,12 @@ describe('portionMeasure', () => {
     expect(portionMeasure(withMeasures({ unit: '100g' }, measure('package', 360))).code).toBe('package');
   });
 
+  it('keeps the default measure the author chose for an own product', () => {
+    const own = { ...withMeasures({ unit: '100g' }, measure('slice', 20, true), measure('package', 400)), source: 'USER' };
+    expect(portionMeasure(own).code).toBe('slice');
+    expect(portionMeasure({ ...withMeasures({ unit: '100g' }, measure('package', 400)), source: 'USER' }).code).toBe('package');
+  });
+
   it('keeps the default measure when the package weight is unknown', () => {
     expect(portionMeasure(withMeasures({ unit: '100g' }, measure('piece', 120, true))).code).toBe('piece');
     expect(portionMeasure(milk).code).toBe('ml');
@@ -60,14 +68,33 @@ describe('portionMeasure', () => {
   });
 });
 
-describe('amountRowMeasures', () => {
-  it('shows the package first and the grams last', () => {
-    expect(amountRowMeasures(banana).map(item => item.code)).toEqual(['package', 'piece', 'g']);
-    expect(amountRowMeasures(milk).map(item => item.code)).toEqual(['cup', 'ml']);
+describe('mealAmount', () => {
+  it('saves a measure with its weight and the base unit without a measure', () => {
+    expect(mealAmount(banana, 'package', 2)).toEqual({ portions_consumed: 2000, measure_code: 'package', measure_amount: 2 });
+    expect(mealAmount(banana, 'g', 150)).toEqual({ portions_consumed: 150, measure_code: null, measure_amount: null });
+    expect(mealAmount(egg, 'piece', 2)).toEqual({ portions_consumed: 2, measure_code: null, measure_amount: null });
+  });
+
+  it('starts a meal from one package, 100 g or one piece', () => {
+    expect(defaultMealAmount(banana)).toEqual({ portions_consumed: 1000, measure_code: 'package', measure_amount: 1 });
+    expect(defaultMealAmount({ unit: '100g' })).toEqual({ portions_consumed: 100, measure_code: null, measure_amount: null });
+    expect(defaultMealAmount(egg)).toEqual({ portions_consumed: 1, measure_code: null, measure_amount: null });
+  });
+});
+
+describe('amountRows', () => {
+  const codes = (product: Parameters<typeof amountRows>[0]) => {
+    const { measures, base } = amountRows(product);
+    return { measures: measures.map(item => item.code), base: base.map(item => item.code) };
+  };
+
+  it('puts the package first and keeps the grams apart for the bottom row', () => {
+    expect(codes(banana)).toEqual({ measures: ['package', 'piece'], base: ['g'] });
+    expect(codes(milk)).toEqual({ measures: ['cup'], base: ['ml'] });
   });
 
   it('shows a single row for products without measures', () => {
-    expect(amountRowMeasures(egg).map(item => item.code)).toEqual(['piece']);
+    expect(codes(egg)).toEqual({ measures: [], base: ['piece'] });
   });
 });
 

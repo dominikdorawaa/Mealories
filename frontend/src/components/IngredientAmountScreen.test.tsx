@@ -76,7 +76,8 @@ describe('IngredientAmountScreen', () => {
     const onSubmit = vi.fn();
     render(<IngredientAmountScreen product={skyr} submitLabel="Zapisz" onSubmit={onSubmit} onBack={() => {}} />);
 
-    const rows = screen.getAllByRole('button', { name: /^Wybierz:/ });
+    const prefix = t('amount.chooseRow', { label: '' });
+    const rows = screen.getAllByRole('button').filter(row => row.getAttribute('aria-label')?.startsWith(prefix));
     expect(rows.map(row => row.getAttribute('aria-label'))).toEqual([
       t('amount.chooseRow', { label: t('amount.countOf', { name: 'opakowania' }) }),
       t('amount.chooseRow', { label: t('amount.grams') }),

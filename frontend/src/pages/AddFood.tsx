@@ -23,7 +23,6 @@ import { NewProductSheet, type NewProductDraft } from '../components/NewProductS
 import { t } from '../i18n';
 import { profileMealTypes } from '../lib/mealTypes';
 import {
-  DEFAULT_PRODUCT_GRAMS,
   DEFAULT_RECIPE_PORTIONS,
   PlanSelectionSaveError,
   addSelectionAfterItem,
@@ -47,6 +46,8 @@ import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit } from '../lib
 import { tipTarget } from '../lib/featureTips';
 import { TextField } from '../components/TextField';
 import { NumberField } from '../components/NumberField';
+import { defaultMealAmount, type MealAmount } from '../lib/measures';
+import { defaultIngredientAmount, ingredientAmountLabel, ingredientMacros } from '../lib/recipeIngredient';
 
 type FoodTab = 'recent' | 'saved' | 'own';
 
@@ -256,8 +257,8 @@ export function AddFood() {
     );
     return () => clearTimeout(timeoutId);
   }, [listSearch, currentSearch, pathname, mealId, navigate, selectDate, selectType, selection]);
-  const toggleItem = (kind: PlanSelectionKind, id: string | number) =>
-    setSelection(current => ({ ...current, items: toggleSelection(current.items, kind, id) }));
+  const toggleItem = (kind: PlanSelectionKind, id: string | number, amount?: MealAmount) =>
+    setSelection(current => ({ ...current, items: toggleSelection(current.items, kind, id, amount) }));
 
   const [newProduct, setNewProduct] = useState<NewProductDraft | null>(null);
 
@@ -345,19 +346,20 @@ export function AddFood() {
   const renderProduct = (product: Product, index: number) => {
     const own = isOwnItem(product, user);
     const name = productDisplayName(product);
+    const portion = defaultIngredientAmount(product);
     return (
       <ProductRow
         key={`product-${product.id}`}
         name={name}
-        kcal={formatCompactNumber(Number(product.kcal) || 0)}
-        amount={`${DEFAULT_PRODUCT_GRAMS} g`}
+        kcal={formatCompactNumber(ingredientMacros({ ...portion, product }).kcal)}
+        amount={ingredientAmountLabel({ ...portion, product })}
         own={own}
         unverified={isUnverified(product)}
         baseProduct={isBaseProduct(product)}
         selected={isSelected(selection.items, 'product', product.id)}
         tip={severalTip(index)}
         onOpen={() => handleSelectProduct(product)}
-        onToggleSelected={() => toggleItem('product', product.id)}
+        onToggleSelected={() => toggleItem('product', product.id, defaultMealAmount(product))}
       />
     );
   };

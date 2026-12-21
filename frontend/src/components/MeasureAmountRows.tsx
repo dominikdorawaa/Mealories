@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { Product } from '../lib/apiTypes';
 import {
-  amountRowMeasures,
+  amountRows,
   genericMeasures,
-  isBaseMeasure,
   measureLabel,
   measureRowLabel,
   measureRowUnit,
@@ -72,8 +71,7 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
 export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   const { product, values, activeCode, onActivate, onChange } = props;
   const generic = genericMeasures(product);
-  const measures = amountRowMeasures(product);
-  const base = measures.filter(measure => isBaseMeasure(product, measure.code));
+  const { measures, base } = amountRows(product);
   const renderRow = (measure: ProductMeasure) => {
     const value = values[measure.code] ?? '';
     const amount = Number(value) || 0;
@@ -93,7 +91,7 @@ export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   };
   return (
     <>
-      {measures.filter(measure => !base.includes(measure)).map(renderRow)}
+      {measures.map(renderRow)}
       {generic.length > 0 && <GenericMeasureRow {...props} measures={generic} />}
       {base.map(renderRow)}
     </>

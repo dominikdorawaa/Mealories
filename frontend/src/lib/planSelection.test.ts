@@ -117,6 +117,19 @@ describe('planSelection', () => {
     expect(toggleSelection(withBoth, 'recipe', '7')).toEqual([{ kind: 'product', id: '7' }]);
   });
 
+  it('keeps the default amount of a selected product', () => {
+    const amount = { portions_consumed: 360, measure_code: 'package', measure_amount: 1 };
+    const items = toggleSelection([], 'product', 'p1', amount);
+
+    expect(items).toEqual([{ kind: 'product', id: 'p1', amount }]);
+    expect(selectionMealPayload(items[0], '2026-10-17', 'lunch')).toEqual({
+      product: { id: 'p1' },
+      meal_date: '2026-10-17',
+      meal_type: 'lunch',
+      ...amount,
+    });
+  });
+
   it('uses the default portion shown on the add list', () => {
     expect(selectionMealPayload(RECIPE, '2026-10-17', 'lunch')).toEqual({
       recipe: { id: 'r1' },

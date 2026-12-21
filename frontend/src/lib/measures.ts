@@ -22,6 +22,7 @@ export interface MeasureKind {
 
 export interface MeasuredProduct {
   unit?: string | null;
+  source?: string | null;
   measures?: ProductMeasure[] | null;
   generic_measures?: ProductMeasure[] | null;
 }
@@ -34,6 +35,7 @@ const MAX_PIECES = AMOUNT_LIMITS.szt;
 const PER_PIECE_UNIT = 'pc';
 const PER_100_ML_UNIT = '100ml';
 const DEFAULT_BASE_AMOUNT = 100;
+const OWN_SOURCE = 'USER';
 
 export function isPerPiece(product: MeasuredProduct): boolean {
   return product.unit === PER_PIECE_UNIT;
@@ -87,15 +89,17 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
 }
 
 export function portionMeasure(product: MeasuredProduct): ProductMeasure {
-  return productMeasures(product).find(measure => measure.code === PACKAGE_CODE) ?? defaultMeasure(product);
+  const preferred = defaultMeasure(product);
+  if (product.source === OWN_SOURCE && !isBaseMeasure(product, preferred.code)) return preferred;
+  return productMeasures(product).find(measure => measure.code === PACKAGE_CODE) ?? preferred;
 }
 
-export function amountRowMeasures(product: MeasuredProduct): ProductMeasure[] {
-  const measures = productMeasures(product);
-  const pack = measures.filter(measure => measure.code === PACKAGE_CODE);
-  const base = measures.filter(measure => isBaseMeasure(product, measure.code));
-  const others = measures.filter(measure => !pack.includes(measure) && !base.includes(measure));
-  return [...pack, ...others, ...base];
+export function amountRows(product: MeasuredProduct): { measures: ProductMeasure[]; base: ProductMeasure[] } {
+  const all = productMeasures(product);
+  const base = all.filter(measure => isBaseMeasure(product, measure.code));
+  const packages = all.filter(measure => measure.code === PACKAGE_CODE);
+  const others = all.filter(measure => !packages.includes(measure) && !base.includes(measure));
+  return { measures: [...packages, ...others], base };
 }
 
 export function defaultMeasureAmount(product: MeasuredProduct, code: string): number {
@@ -174,4 +178,24 @@ export function initialMeasureValues(product: MeasuredProduct, saved?: { amount:
 export function measureBaseAmount(product: MeasuredProduct, code: string, amount: number): number | null {
   const measure = findMeasure(product, code);
   return measure ? amount * measure.base_amount : null;
+}
+
+export interface MealAmount {
+  portions_consumed: number;
+  measure_code: string | null;
+  measure_amount: number | null;
+}
+
+export function mealAmount(product: MeasuredProduct, code: string, amount: number): MealAmount {
+  const base = isBaseMeasure(product, code);
+  return {
+    portions_consumed: measureBaseAmount(product, code, amount) ?? 0,
+    measure_code: base ? null : code,
+    measure_amount: base ? null : amount,
+  };
+}
+
+export function defaultMealAmount(product: MeasuredProduct): MealAmount {
+  const code = portionMeasure(product).code;
+  return mealAmount(product, code, defaultMeasureAmount(product, code));
 }

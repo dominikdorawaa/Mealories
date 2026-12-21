@@ -21,7 +21,7 @@ import {
   baseMeasureCode,
   findMeasure,
   initialMeasureValues,
-  isBaseMeasure,
+  mealAmount,
   isPerPiece,
   measureBaseAmount,
   portionMeasure,
@@ -146,12 +146,7 @@ export function ProductDetails() {
     if (!user || !product || !targetDate || !targetType) return;
     setIsAdding(true);
 
-    const baseChosen = isBaseMeasure(product, activeCode);
-    const chosenAmount = {
-      portions_consumed: currentWeight,
-      measure_code: baseChosen ? null : activeCode,
-      measure_amount: baseChosen ? null : activeAmount,
-    };
+    const chosenAmount = mealAmount(product, activeCode, activeAmount);
 
     try {
       if (mealId) {

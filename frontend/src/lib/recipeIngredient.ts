@@ -4,7 +4,6 @@ import { roundedAmount } from './inputLimits';
 import { formatKitchenAmount, shownKitchenAmount } from './kitchenAmount';
 import {
   baseMeasureCode,
-  defaultMeasure,
   defaultMeasureAmount,
   findMeasure,
   isBaseMeasure,
@@ -15,6 +14,7 @@ import {
   productMeasures,
   unitLabel,
   type MeasuredProduct,
+  portionMeasure,
 } from './measures';
 
 export type IngredientUnit = string;
@@ -101,7 +101,7 @@ export function supportedIngredientUnit(product: ScalableProduct, unit: string):
 }
 
 export function defaultIngredientAmount(product: ScalableProduct): IngredientQuantity {
-  const unit = defaultMeasure(product).code;
+  const unit = portionMeasure(product).code;
   return { amount: defaultMeasureAmount(product, unit), unit };
 }
 

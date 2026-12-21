@@ -51,7 +51,7 @@ describe('ingredientUnits', () => {
 describe('defaultIngredientAmount', () => {
   it('starts with 100 g or 100 ml', () => {
     expect(defaultIngredientAmount(skyr)).toEqual({ amount: 100, unit: 'g' });
-    expect(defaultIngredientAmount(juice)).toEqual({ amount: 100, unit: 'ml' });
+    expect(defaultIngredientAmount({ ...juice, measures: [] })).toEqual({ amount: 100, unit: 'ml' });
   });
 
   it('starts with one piece for products counted per piece', () => {
@@ -60,6 +60,10 @@ describe('defaultIngredientAmount', () => {
 
   it('starts with one default measure when the product has one', () => {
     expect(defaultIngredientAmount(skyrIn(measure('piece', 120, true)))).toEqual({ amount: 1, unit: 'piece' });
+  });
+
+  it('starts with one whole package when the package weight is known', () => {
+    expect(defaultIngredientAmount(skyrIn(measure('package', 360)))).toEqual({ amount: 1, unit: 'package' });
   });
 });
 

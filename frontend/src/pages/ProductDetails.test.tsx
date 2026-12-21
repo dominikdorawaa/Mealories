@@ -147,7 +147,8 @@ function chooseRow(label: string) {
 }
 
 function rowLabels() {
-  return screen.getAllByLabelText(/^Wybierz:/).map(row => row.getAttribute('aria-label')!.replace('Wybierz: ', ''));
+  const prefix = t('amount.chooseRow', { label: '' });
+  return screen.getAllByRole('button', { pressed: undefined }).map(row => row.getAttribute('aria-label') ?? '').filter(label => label.startsWith(prefix)).map(label => label.slice(prefix.length));
 }
 
 function kitchenOptions() {
@@ -893,6 +894,7 @@ describe('ProductDetails amount limits', () => {
     const protein = screen.getByTestId('protein-value');
     expect(protein.textContent).toBe('5000g');
     expect(protein.className).toContain('text-sm');
+    expect(within(chooseRow(t('amount.grams')).parentElement!).getByText('45 tys.')).toBeTruthy();
   });
 });
 
