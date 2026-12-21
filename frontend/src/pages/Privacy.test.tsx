@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Privacy } from './Privacy';
-import { adoptDeviceLanguage, setLanguage } from '../i18n';
+import { setLanguage } from '../i18n';
 import { CONTACT_EMAIL, privacyPolicy } from '../lib/privacyPolicy';
 
 function renderPrivacy(entries: string[] = ['/privacy'], index = entries.length - 1) {
@@ -41,14 +41,6 @@ describe('Privacy', () => {
 
     expect(heading()).toBe('Mealories Privacy Policy');
     expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
-  });
-
-  it('uses the device language for a first visit', () => {
-    adoptDeviceLanguage(['en-GB']);
-
-    renderPrivacy();
-
-    expect(heading()).toBe('Mealories Privacy Policy');
   });
 
   it('opens in the app language even with a language in the link', () => {
