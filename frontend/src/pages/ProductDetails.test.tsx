@@ -142,32 +142,60 @@ const PACKAGES = t('amount.countOf', { name: 'opakowania' });
 const PIECES = t('amount.countOf', { name: 'sztuki' });
 const ADD = t('planTarget.addTo.lunch');
 
-function chooseUnit(code: string) {
-  fireEvent.change(screen.getByLabelText(t('amount.unit')), { target: { value: code } });
+function chooseRow(label: string) {
+  return screen.getByRole('button', { name: t('amount.chooseRow', { label }) });
 }
 
-function unitOptions() {
-  return Array.from((screen.getByLabelText(t('amount.unit')) as HTMLSelectElement).options).map(option => option.textContent);
+function rowLabels() {
+  return screen.getAllByLabelText(/^Wybierz:/).map(row => row.getAttribute('aria-label')!.replace('Wybierz: ', ''));
+}
+
+function kitchenOptions() {
+  return Array.from((screen.getByLabelText(t('amount.kitchenMeasure')) as HTMLSelectElement).options).map(option => option.textContent);
+}
+
+function chooseKitchenMeasure(code: string) {
+  fireEvent.change(screen.getByLabelText(t('amount.kitchenMeasure')), { target: { value: code } });
 }
 
 describe('ProductDetails package amount', () => {
-  it('offers a whole package with its weight and calories when the package weight is known', async () => {
+  it('starts from one whole package with the grams row below it and never converts between rows', async () => {
+    mocks.getProduct.mockResolvedValue(withMeasures(SKYR, measure('package', 360)));
+    renderDetails();
+
+    const packages = await screen.findByLabelText(PACKAGES) as HTMLInputElement;
+    const grams = screen.getByLabelText(t('amount.grams')) as HTMLInputElement;
+    expect(rowLabels()).toEqual([PACKAGES, t('amount.grams')]);
+    expect(packages.value).toBe('1');
+    expect(grams.value).toBe('100');
+    expect(chooseRow(PACKAGES).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('kcal-value').textContent).toBe('216');
+
+    fireEvent.change(grams, { target: { value: '150' } });
+    expect(screen.getByTestId('kcal-value').textContent).toBe('90');
+    fireEvent.click(chooseRow(PACKAGES));
+    expect(packages.value).toBe('1');
+    expect(grams.value).toBe('150');
+    expect(screen.getByTestId('kcal-value').textContent).toBe('216');
+
+    fireEvent.click(screen.getByRole('button', { name: ADD }));
+    await screen.findByText('plan screen');
+    expect(mocks.addMeal).toHaveBeenCalledWith(expect.objectContaining({
+      portions_consumed: 360, measure_code: 'package', measure_amount: 1,
+    }));
+  });
+
+  it('shows the weight and calories of the packages in the package row', async () => {
     mocks.getProduct.mockResolvedValue(withMeasures(SKYR, measure('package', 450)));
     renderDetails();
 
-    await screen.findByDisplayValue('100');
-    expect(unitOptions()).toEqual(['g', t('amount.measureOf', { name: 'opakowanie', amount: '450 g' })]);
-    fireEvent.change(screen.getByLabelText(t('amount.grams')), { target: { value: '450' } });
-    chooseUnit('package');
-    const packages = screen.getByLabelText(PACKAGES) as HTMLInputElement;
-    expect(packages.value).toBe('1');
-    expect(screen.getByTestId('amount-kcal').textContent).toBe('270');
-    expect(screen.getByText('450 g')).toBeTruthy();
+    const packages = await screen.findByLabelText(PACKAGES) as HTMLInputElement;
+    expect(screen.getByText(t('amount.measureOf', { name: 'opakowanie', amount: '450 g' }))).toBeTruthy();
+    expect(screen.getByTestId('kcal-value').textContent).toBe('270');
 
     fireEvent.change(packages, { target: { value: '2' } });
-    expect(screen.getByTestId('amount-kcal').textContent).toBe('540');
-    expect(screen.getByText('opakowania')).toBeTruthy();
-    expect(screen.getByText('900 g')).toBeTruthy();
+    expect(screen.getByTestId('kcal-value').textContent).toBe('540');
+    expect(screen.getByText(t('amount.measureOf', { name: 'opakowania', amount: '900 g' }))).toBeTruthy();
     expect(screen.getByText('2 opakowania (900 g)')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: ADD }));
@@ -181,17 +209,17 @@ describe('ProductDetails package amount', () => {
     mocks.getProduct.mockResolvedValue(withMeasures({ ...SKYR, unit: '100ml' }, measure('package', 330)));
     renderDetails();
 
-    await screen.findByDisplayValue('100');
-    expect(unitOptions()).toContain(t('amount.measureOf', { name: 'opakowanie', amount: '330 ml' }));
+    await screen.findByLabelText(PACKAGES);
+    expect(screen.getByText(t('amount.measureOf', { name: 'opakowanie', amount: '330 ml' }))).toBeTruthy();
     expect(screen.getByText(t('product.kcalPer100', { kcal: 60, unit: 'ml' }))).toBeTruthy();
   });
 
-  it('does not offer packages when the package weight is unknown', async () => {
+  it('starts from 100 g when the package weight is unknown', async () => {
     mocks.getProduct.mockResolvedValue(SKYR);
     renderDetails();
 
-    await screen.findByDisplayValue('100');
-    expect(screen.queryByLabelText(t('amount.unit'))).toBeNull();
+    expect(await screen.findByLabelText(t('amount.grams'))).toHaveProperty('value', '100');
+    expect(rowLabels()).toEqual([t('amount.grams')]);
     expect(screen.queryByLabelText(PACKAGES)).toBeNull();
     expect(screen.getByText(t('product.kcalPer100', { kcal: 60, unit: 'g' }))).toBeTruthy();
   });
@@ -205,17 +233,22 @@ describe('ProductDetails kitchen measures', () => {
     renderDetails();
 
     await screen.findByDisplayValue('100');
-    expect(unitOptions()).toEqual(['ml', 'szklanka (250 ml)', 'łyżka (15 ml)', 'łyżeczka (5 ml)', 'szczypta (0.5 ml)']);
-    chooseUnit('tbsp');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' }))).toHaveProperty('value', '6,67');
-    expect(screen.getByTestId('amount-kcal').textContent).toBe('60');
+    expect(rowLabels()).toEqual([
+      t('amount.countOf', { name: 'szklanki' }),
+      t('amount.countOf', { name: 'łyżki' }),
+      t('amount.grams'),
+    ]);
+    expect(kitchenOptions()).toEqual(['łyżka', 'łyżeczka', 'szczypta']);
+    chooseKitchenMeasure('tbsp');
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' }))).toHaveProperty('value', '1');
+    expect(screen.getByTestId('kcal-value').textContent).toBe('9');
 
     fireEvent.change(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' })), { target: { value: '2' } });
     expect(screen.getByTestId('kcal-value').textContent).toBe('18');
     expect(screen.getByText('2 łyżki (30 ml)')).toBeTruthy();
 
-    chooseUnit('tsp');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżeczki' }))).toHaveProperty('value', '6');
+    chooseKitchenMeasure('tsp');
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżeczki' }))).toHaveProperty('value', '1');
     fireEvent.change(screen.getByLabelText(t('amount.countOf', { name: 'łyżeczki' })), { target: { value: '2' } });
     expect(screen.getByTestId('kcal-value').textContent).toBe('6');
     fireEvent.click(screen.getByRole('button', { name: ADD }));
@@ -226,19 +259,18 @@ describe('ProductDetails kitchen measures', () => {
     }));
   });
 
-  it('keeps a quarter and a small amount when switching to a bigger measure', async () => {
+  it('starts every measure from one instead of converting the amount from millilitres', async () => {
     mocks.getProduct.mockResolvedValue(MILK);
     renderDetails();
 
     fireEvent.change(await screen.findByDisplayValue('100'), { target: { value: '62.5' } });
-    chooseUnit('cup');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'szklanki' }))).toHaveProperty('value', '0,25');
-    expect(screen.getByText('¼ szklanki (62.5 ml)')).toBeTruthy();
+    fireEvent.click(chooseRow(t('amount.countOf', { name: 'szklanki' })));
+    expect(screen.getByLabelText(t('amount.countOf', { name: 'szklanki' }))).toHaveProperty('value', '1');
+    expect(screen.getByText('1 szklanka (250 ml)')).toBeTruthy();
 
-    chooseUnit('ml');
-    fireEvent.change(screen.getByDisplayValue('62.5'), { target: { value: '5' } });
-    chooseUnit('cup');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'szklanki' }))).toHaveProperty('value', '0,02');
+    fireEvent.click(chooseRow(t('amount.grams')));
+    expect(screen.getByLabelText(t('amount.grams'))).toHaveProperty('value', '62.5');
+    expect(screen.getByText('62.5 ml')).toBeTruthy();
   });
 
   it('opens a plan item saved in a kitchen measure in that measure', async () => {
@@ -246,28 +278,31 @@ describe('ProductDetails kitchen measures', () => {
     mocks.getMeal.mockResolvedValue({ id: 'm1', portions_consumed: 1.5, measure_code: 'pinch', measure_amount: 3 });
     renderDetails('?selectDate=2026-10-17&selectType=lunch&mealId=m1');
 
-    await waitFor(() => expect((screen.getByLabelText(t('amount.unit')) as HTMLSelectElement).value).toBe('pinch'));
+    await waitFor(() => expect((screen.getByLabelText(t('amount.kitchenMeasure')) as HTMLSelectElement).value).toBe('pinch'));
     expect(screen.getByLabelText(t('amount.countOf', { name: 'szczypty' }))).toHaveProperty('value', '3');
     expect((screen.getByRole('button', { name: t('recipeDetails.update') }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('3 szczypty (1.5 ml)')).toBeTruthy();
   });
 
-  it('keeps the amount within the limit of the newly chosen kitchen measure', async () => {
+  it('keeps each kitchen measure within its own limit', async () => {
     mocks.getProduct.mockResolvedValue(withGenericMeasures(withMeasures({ ...SKYR, unit: '100ml' })));
     renderDetails();
 
     await screen.findByDisplayValue('100');
-    chooseUnit('cup');
+    chooseKitchenMeasure('cup');
     const cups = () => screen.getByLabelText(t('amount.countOf', { name: 'szklanki' })) as HTMLInputElement;
-    expect(cups().value).toBe('0,4');
+    expect(cups().value).toBe('1');
     fireEvent.change(cups(), { target: { value: '80' } });
-    expect(cups().value).toBe('0,4');
+    expect(cups().value).toBe('1');
     fireEvent.change(cups(), { target: { value: '20' } });
-    chooseUnit('tbsp');
-    expect(screen.getByLabelText(t('amount.countOf', { name: 'łyżki' }))).toHaveProperty('value', '100');
-    chooseUnit('cup');
+    chooseKitchenMeasure('tbsp');
+    const spoons = screen.getByLabelText(t('amount.countOf', { name: 'łyżki' })) as HTMLInputElement;
+    expect(spoons.value).toBe('1');
+    fireEvent.change(spoons, { target: { value: '100' } });
+    expect(spoons.value).toBe('100');
+    chooseKitchenMeasure('cup');
 
-    expect(cups().value).toBe('6');
+    expect(cups().value).toBe('20');
     expect((screen.getByRole('button', { name: ADD }) as HTMLButtonElement).disabled).toBe(false);
   });
 
@@ -275,13 +310,14 @@ describe('ProductDetails kitchen measures', () => {
     mocks.getProduct.mockResolvedValue({ ...SKYR, unit: 'pc', generic_measures: [measure('tbsp', 15)] });
     renderDetails();
     await screen.findByLabelText(t('amount.pieces'));
-    expect(screen.queryByLabelText(t('amount.unit'))).toBeNull();
+    expect(screen.queryByLabelText(t('amount.kitchenMeasure'))).toBeNull();
     expect(screen.getByText(t('product.kcalPerPiece', { kcal: 60 }))).toBeTruthy();
   });
 });
 
 describe('ProductDetails measures', () => {
   const BANANA = withMeasures({ ...SKYR, name: 'Banan', kcal: 90 }, measure('piece', 120, true), measure('slice', 10));
+  const SLICES = t('amount.countOf', { name: 'plasterki' });
 
   it('starts with the default measure and adds another one to the plan with its weight', async () => {
     mocks.getProduct.mockResolvedValue(BANANA);
@@ -289,10 +325,10 @@ describe('ProductDetails measures', () => {
 
     const pieces = await screen.findByLabelText(PIECES) as HTMLInputElement;
     expect(pieces.value).toBe('1');
+    expect(rowLabels()).toEqual([PIECES, SLICES, t('amount.grams')]);
     expect(screen.getByTestId('kcal-value').textContent).toBe('108');
 
-    chooseUnit('slice');
-    fireEvent.change(screen.getByLabelText(t('amount.countOf', { name: 'plasterki' })), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText(SLICES), { target: { value: '3' } });
     expect(screen.getByTestId('kcal-value').textContent).toBe('27');
     fireEvent.click(screen.getByRole('button', { name: ADD }));
 
@@ -307,7 +343,6 @@ describe('ProductDetails measures', () => {
     renderDetails();
 
     await screen.findByLabelText(PIECES);
-    chooseUnit('g');
     fireEvent.change(screen.getByLabelText(t('amount.grams')), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: ADD }));
 
@@ -326,7 +361,6 @@ describe('ProductDetails measures', () => {
     const update = screen.getByRole('button', { name: t('recipeDetails.update') }) as HTMLButtonElement;
     expect(update.disabled).toBe(true);
 
-    chooseUnit('g');
     fireEvent.change(screen.getByLabelText(t('amount.grams')), { target: { value: '240' } });
     expect(update.disabled).toBe(false);
     fireEvent.click(update);
@@ -373,8 +407,8 @@ describe('ProductDetails measures', () => {
 
     await waitFor(() => expect((screen.getByLabelText(t('amount.grams')) as HTMLInputElement).value).toBe('240'));
     expect((screen.getByRole('button', { name: t('recipeDetails.update') }) as HTMLButtonElement).disabled).toBe(true);
-    chooseUnit('piece');
-    expect((screen.getByLabelText(PIECES) as HTMLInputElement).value).toBe('1,6');
+    fireEvent.click(chooseRow(PIECES));
+    expect((screen.getByLabelText(PIECES) as HTMLInputElement).value).toBe('1');
   });
 
   it('opens a plan item in grams when its measure is no longer offered', async () => {
@@ -834,16 +868,13 @@ describe('ProductDetails amount limits', () => {
     renderDetails();
 
     await screen.findByDisplayValue('100');
-    chooseUnit('piece');
     const pieces = screen.getByLabelText(PIECES) as HTMLInputElement;
-    expect(pieces.value).toBe('2');
+    fireEvent.change(pieces, { target: { value: '100' } });
     fireEvent.change(pieces, { target: { value: '101' } });
-    expect(pieces.value).toBe('2');
-    chooseUnit('cup');
+    expect(pieces.value).toBe('100');
     const cups = screen.getByLabelText(t('amount.countOf', { name: 'szklanki' })) as HTMLInputElement;
     fireEvent.change(cups, { target: { value: '51' } });
-    expect(cups.value).toBe('0,4');
-    chooseUnit('package');
+    expect(cups.value).toBe('1');
     const packages = screen.getByLabelText(PACKAGES) as HTMLInputElement;
     fireEvent.change(packages, { target: { value: '100' } });
     expect(packages.value).toBe('100');
@@ -862,7 +893,6 @@ describe('ProductDetails amount limits', () => {
     const protein = screen.getByTestId('protein-value');
     expect(protein.textContent).toBe('5000g');
     expect(protein.className).toContain('text-sm');
-    expect(screen.getByTestId('amount-kcal').textContent).toBe('45 tys.');
   });
 });
 

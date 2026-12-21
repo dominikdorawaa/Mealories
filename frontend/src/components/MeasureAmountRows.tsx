@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { Product } from '../lib/apiTypes';
 import {
+  amountRowMeasures,
   genericMeasures,
+  isBaseMeasure,
   measureLabel,
   measureRowLabel,
   measureRowUnit,
-  productMeasures,
   type MeasureValues,
   type ProductMeasure,
 } from '../lib/measures';
@@ -38,10 +39,8 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
   const amount = Number(value) || 0;
 
   const choose = (code: string) => {
-    const next = measures.find(item => item.code === code) ?? measure;
-    setChosenCode(next.code);
-    onChange(next.code, value === '' ? '' : Math.min(Number(value), next.max_amount));
-    onActivate(next.code);
+    setChosenCode(code);
+    onActivate(code);
   };
 
   return (
@@ -73,26 +72,30 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
 export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   const { product, values, activeCode, onActivate, onChange } = props;
   const generic = genericMeasures(product);
+  const measures = amountRowMeasures(product);
+  const base = measures.filter(measure => isBaseMeasure(product, measure.code));
+  const renderRow = (measure: ProductMeasure) => {
+    const value = values[measure.code] ?? '';
+    const amount = Number(value) || 0;
+    return (
+      <AmountRow
+        key={measure.code}
+        label={measureRowLabel(product, measure)}
+        max={measure.max_amount}
+        unit={measureRowUnit(product, measure, amount)}
+        value={value}
+        kcal={rowKcal(product, measure.code, amount)}
+        active={activeCode === measure.code}
+        onActivate={() => onActivate(measure.code)}
+        onChange={next => onChange(measure.code, next)}
+      />
+    );
+  };
   return (
     <>
-      {productMeasures(product).map(measure => {
-        const value = values[measure.code] ?? '';
-        const amount = Number(value) || 0;
-        return (
-          <AmountRow
-            key={measure.code}
-            label={measureRowLabel(product, measure)}
-            max={measure.max_amount}
-            unit={measureRowUnit(product, measure, amount)}
-            value={value}
-            kcal={rowKcal(product, measure.code, amount)}
-            active={activeCode === measure.code}
-            onActivate={() => onActivate(measure.code)}
-            onChange={next => onChange(measure.code, next)}
-          />
-        );
-      })}
+      {measures.filter(measure => !base.includes(measure)).map(renderRow)}
       {generic.length > 0 && <GenericMeasureRow {...props} measures={generic} />}
+      {base.map(renderRow)}
     </>
   );
 }

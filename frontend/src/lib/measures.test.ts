@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountRowMeasures,
   defaultMeasure,
   findMeasure,
   genericMeasures,
@@ -10,6 +11,7 @@ import {
   measureName,
   measureRowLabel,
   measureRowUnit,
+  portionMeasure,
   productMeasures,
   shoppingUnit,
   unitLabel,
@@ -42,6 +44,30 @@ describe('defaultMeasure', () => {
 
   it('picks the first measure when none is marked as default', () => {
     expect(defaultMeasure({ unit: '100g', measures: [{ ...tbsp, default: false }] }).code).toBe('tbsp');
+  });
+});
+
+describe('portionMeasure', () => {
+  it('starts from one whole package when the package weight is known', () => {
+    expect(portionMeasure(banana).code).toBe('package');
+    expect(portionMeasure(withMeasures({ unit: '100g' }, measure('package', 360))).code).toBe('package');
+  });
+
+  it('keeps the default measure when the package weight is unknown', () => {
+    expect(portionMeasure(withMeasures({ unit: '100g' }, measure('piece', 120, true))).code).toBe('piece');
+    expect(portionMeasure(milk).code).toBe('ml');
+    expect(portionMeasure(egg).code).toBe('piece');
+  });
+});
+
+describe('amountRowMeasures', () => {
+  it('shows the package first and the grams last', () => {
+    expect(amountRowMeasures(banana).map(item => item.code)).toEqual(['package', 'piece', 'g']);
+    expect(amountRowMeasures(milk).map(item => item.code)).toEqual(['cup', 'ml']);
+  });
+
+  it('shows a single row for products without measures', () => {
+    expect(amountRowMeasures(egg).map(item => item.code)).toEqual(['piece']);
   });
 });
 
@@ -110,11 +136,11 @@ describe('labels', () => {
     expect(measureRowLabel(banana, banana.measures[2])).toBe(t('amount.grams'));
     expect(measureRowLabel(egg, productMeasures(egg)[0])).toBe(t('amount.pieces'));
     expect(measureRowLabel(banana, { code: 'handful', base_amount: 30, max_amount: 10 })).toBe(t('amount.countOf', { name: 'handful' }));
-    expect(measureRowUnit(banana, banana.measures[0], 2)).toBe(t('amount.measureOf', { name: 'sztuki', amount: '240 g' }));
-    expect(measureRowUnit(milk, milk.measures[1], 1)).toBe(t('amount.measureOf', { name: 'szklanka', amount: '250 ml' }));
-    expect(measureRowUnit(milk, milk.measures[1], 0)).toBe(t('amount.measureOf', { name: 'szklanek', amount: '250 ml' }));
-    expect(measureRowUnit({ unit: '100ml' }, measure('tbsp', 15), 2)).toBe(t('amount.measureOf', { name: 'łyżki', amount: '30 ml' }));
-    expect(measureRowUnit(banana, measure('pinch', 0.5), 3)).toBe(t('amount.measureOf', { name: 'szczypty', amount: '1.5 g' }));
+    expect(measureRowUnit(banana, banana.measures[0], 2)).toBe(t('amount.measureOf', { name: 'sztuki', amount: '240\u00a0g' }));
+    expect(measureRowUnit(milk, milk.measures[1], 1)).toBe(t('amount.measureOf', { name: 'szklanka', amount: '250\u00a0ml' }));
+    expect(measureRowUnit(milk, milk.measures[1], 0)).toBe(t('amount.measureOf', { name: 'szklanek', amount: '250\u00a0ml' }));
+    expect(measureRowUnit({ unit: '100ml' }, measure('tbsp', 15), 2)).toBe(t('amount.measureOf', { name: 'łyżki', amount: '30\u00a0ml' }));
+    expect(measureRowUnit(banana, measure('pinch', 0.5), 3)).toBe(t('amount.measureOf', { name: 'szczypty', amount: '1.5\u00a0g' }));
     expect(measureRowUnit(banana, banana.measures[2], 100)).toBe('g');
     expect(measureRowUnit(egg, productMeasures(egg)[0], 2)).toBe(t('units.szt'));
   });

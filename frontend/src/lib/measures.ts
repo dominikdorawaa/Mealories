@@ -86,6 +86,18 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
   return measures.find(measure => measure.default) ?? measures[0];
 }
 
+export function portionMeasure(product: MeasuredProduct): ProductMeasure {
+  return productMeasures(product).find(measure => measure.code === PACKAGE_CODE) ?? defaultMeasure(product);
+}
+
+export function amountRowMeasures(product: MeasuredProduct): ProductMeasure[] {
+  const measures = productMeasures(product);
+  const pack = measures.filter(measure => measure.code === PACKAGE_CODE);
+  const base = measures.filter(measure => isBaseMeasure(product, measure.code));
+  const others = measures.filter(measure => !pack.includes(measure) && !base.includes(measure));
+  return [...pack, ...others, ...base];
+}
+
 export function defaultMeasureAmount(product: MeasuredProduct, code: string): number {
   return isBaseMeasure(product, code) && !isPerPiece(product) ? DEFAULT_BASE_AMOUNT : 1;
 }
@@ -145,7 +157,7 @@ export function measureRowLabel(product: MeasuredProduct, measure: ProductMeasur
 export function measureRowUnit(product: MeasuredProduct, measure: ProductMeasure, amount: number): string {
   if (isBaseMeasure(product, measure.code)) return isPerPiece(product) ? t('units.szt') : measure.code;
   const total = amount > 0 ? amount * measure.base_amount : measure.base_amount;
-  const base = `${formatCompactNumber(total, 1)} ${baseMeasureCode(product)}`;
+  const base = `${formatCompactNumber(total, 1)}\u00a0${baseMeasureCode(product)}`;
   return t('amount.measureOf', { name: measureLabel(measure, amount), amount: base });
 }
 

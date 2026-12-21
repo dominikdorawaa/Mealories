@@ -25,12 +25,12 @@ describe('MeasureAmountRows', () => {
     expect(select.className).toContain('text-base');
   });
 
-  it('keeps the amount within the new measure limit when another measure is chosen', () => {
-    const { select, onActivate, onChange } = renderRows({ tbsp: 80 });
+  it('keeps the amount of each measure when another measure is chosen', () => {
+    const { select, onActivate, onChange } = renderRows({ tbsp: 80, cup: 1 });
 
     fireEvent.change(select, { target: { value: 'cup' } });
 
-    expect(onChange).toHaveBeenCalledWith('cup', 50);
+    expect(onChange).not.toHaveBeenCalled();
     expect(onActivate).toHaveBeenCalledWith('cup');
   });
 

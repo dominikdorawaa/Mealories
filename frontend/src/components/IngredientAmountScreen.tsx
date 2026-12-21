@@ -3,14 +3,13 @@ import type { Product } from '../lib/apiTypes';
 import { measureUnit, scaleNutritionFacts } from '../lib/nutrients';
 import { productDisplayName } from '../lib/productName';
 import {
-  defaultIngredientAmount,
   ingredientAmountLabel,
   ingredientFactor,
   supportedIngredientUnit,
   type IngredientQuantity,
   type IngredientUnit,
 } from '../lib/recipeIngredient';
-import { findMeasure, initialMeasureValues, isPerPiece, withBaseUnit } from '../lib/measures';
+import { findMeasure, initialMeasureValues, isPerPiece, portionMeasure, withBaseUnit } from '../lib/measures';
 import { t } from '../i18n';
 import { isPositiveWithinLimit } from '../lib/inputLimits';
 import { scaleMacros } from '../lib/macros';
@@ -34,7 +33,7 @@ export function IngredientAmountScreen({ product: chosen, initial, submitLabel, 
   const product = initial ? withBaseUnit(chosen, initial.unit) : chosen;
   const saved = savedQuantity(product, initial);
   const [values, setValues] = useState(() => initialMeasureValues(product, saved));
-  const [activeUnit, setActiveUnit] = useState<IngredientUnit>(() => saved?.unit ?? defaultIngredientAmount(product).unit);
+  const [activeUnit, setActiveUnit] = useState<IngredientUnit>(() => saved?.unit ?? portionMeasure(product).code);
   const amount = Number(values[activeUnit]) || 0;
   const current = { amount, unit: activeUnit, product };
   const perPiece = isPerPiece(product);

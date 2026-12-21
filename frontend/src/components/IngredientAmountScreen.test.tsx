@@ -70,4 +70,33 @@ describe('IngredientAmountScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
     expect(onSubmit).toHaveBeenCalledWith({ amount, unit: 'ml' });
   });
+
+  it('starts a new ingredient from one whole package with the grams row below it', () => {
+    const skyr = withMeasures({ id: 'p4', name: 'Skyr', kcal: 80, protein: 10, fat: 2, carbs: 6, unit: '100g' }, measure('package', 360)) as unknown as Product;
+    const onSubmit = vi.fn();
+    render(<IngredientAmountScreen product={skyr} submitLabel="Zapisz" onSubmit={onSubmit} onBack={() => {}} />);
+
+    const rows = screen.getAllByRole('button', { name: /^Wybierz:/ });
+    expect(rows.map(row => row.getAttribute('aria-label'))).toEqual([
+      t('amount.chooseRow', { label: t('amount.countOf', { name: 'opakowania' }) }),
+      t('amount.chooseRow', { label: t('amount.grams') }),
+    ]);
+    expect(rows[0].getAttribute('aria-pressed')).toBe('true');
+    expect((screen.getByLabelText(t('amount.countOf', { name: 'opakowania' })) as HTMLInputElement).value).toBe('1');
+    expect((screen.getByLabelText(t('amount.grams')) as HTMLInputElement).value).toBe('100');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+    expect(onSubmit).toHaveBeenCalledWith({ amount: 1, unit: 'package' });
+  });
+
+  it('starts from one kitchen measure instead of converting the amount when the measure changes', () => {
+    const flour = withGenericMeasures(withMeasures({ id: 'p2', name: 'Mąka', kcal: 340, protein: 10, fat: 1, carbs: 72, unit: '100g' })) as unknown as Product;
+    const onSubmit = vi.fn();
+    render(<IngredientAmountScreen product={flour} initial={{ amount: 3, unit: 'tbsp' }} submitLabel="Zapisz" onSubmit={onSubmit} onBack={() => {}} />);
+
+    fireEvent.change(screen.getByLabelText(t('amount.kitchenMeasure')), { target: { value: 'cup' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+    expect(onSubmit).toHaveBeenCalledWith({ amount: 1, unit: 'cup' });
+  });
 });
