@@ -36,6 +36,7 @@ const PER_PIECE_UNIT = 'pc';
 const PER_100_ML_UNIT = '100ml';
 const DEFAULT_BASE_AMOUNT = 100;
 const OWN_SOURCE = 'USER';
+const PORTION_ORDER = [PIECE_CODE, 'bar', 'slice', 'bread_slice', PACKAGE_CODE];
 
 export function isPerPiece(product: MeasuredProduct): boolean {
   return product.unit === PER_PIECE_UNIT;
@@ -91,7 +92,12 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
 export function portionMeasure(product: MeasuredProduct): ProductMeasure {
   const preferred = defaultMeasure(product);
   if (product.source === OWN_SOURCE && !isBaseMeasure(product, preferred.code)) return preferred;
-  return productMeasures(product).find(measure => measure.code === PACKAGE_CODE) ?? preferred;
+  const measures = productMeasures(product);
+  for (const code of PORTION_ORDER) {
+    const found = measures.find(measure => measure.code === code && !isBaseMeasure(product, code));
+    if (found) return found;
+  }
+  return preferred;
 }
 
 export function amountRows(product: MeasuredProduct): { measures: ProductMeasure[]; base: ProductMeasure[] } {

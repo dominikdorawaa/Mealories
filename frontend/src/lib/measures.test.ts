@@ -51,8 +51,14 @@ describe('defaultMeasure', () => {
 
 describe('portionMeasure', () => {
   it('starts from one whole package when the package weight is known', () => {
-    expect(portionMeasure(banana).code).toBe('package');
     expect(portionMeasure(withMeasures({ unit: '100g' }, measure('package', 360))).code).toBe('package');
+    expect(portionMeasure(withMeasures({ unit: '100g' }, measure('serving', 30, true), measure('package', 150))).code).toBe('package');
+  });
+
+  it('starts from one piece or slice before the whole package', () => {
+    expect(portionMeasure(banana).code).toBe('piece');
+    expect(portionMeasure(withMeasures({ unit: '100g' }, measure('package', 500), measure('piece', 125))).code).toBe('piece');
+    expect(portionMeasure(withMeasures({ unit: '100g' }, measure('bread_slice', 35), measure('package', 500))).code).toBe('bread_slice');
   });
 
   it('keeps the default measure the author chose for an own product', () => {
@@ -75,8 +81,9 @@ describe('mealAmount', () => {
     expect(mealAmount(egg, 'piece', 2)).toEqual({ portions_consumed: 2, measure_code: null, measure_amount: null });
   });
 
-  it('starts a meal from one package, 100 g or one piece', () => {
-    expect(defaultMealAmount(banana)).toEqual({ portions_consumed: 1000, measure_code: 'package', measure_amount: 1 });
+  it('starts a meal from one piece, one package or 100 g', () => {
+    expect(defaultMealAmount(banana)).toEqual({ portions_consumed: 120, measure_code: 'piece', measure_amount: 1 });
+    expect(defaultMealAmount(withMeasures({ unit: '100g' }, measure('package', 360)))).toEqual({ portions_consumed: 360, measure_code: 'package', measure_amount: 1 });
     expect(defaultMealAmount({ unit: '100g' })).toEqual({ portions_consumed: 100, measure_code: null, measure_amount: null });
     expect(defaultMealAmount(egg)).toEqual({ portions_consumed: 1, measure_code: null, measure_amount: null });
   });
