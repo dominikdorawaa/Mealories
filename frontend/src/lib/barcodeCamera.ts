@@ -93,21 +93,28 @@ function browserSupportsPointsOfInterest(): boolean {
   return supported?.pointsOfInterest === true;
 }
 
-interface PhotoCapabilities {
-  fillLightMode?: string[];
+export const PHOTO_SETTINGS_TIMEOUT_MS = 1000;
+
+type ImageCaptureConstructor = new (track: MediaStreamTrack) => { getPhotoCapabilities(): Promise<unknown> };
+
+async function waitForPhotoSettings(track: MediaStreamTrack): Promise<void> {
+  const ImageCapture = (globalThis as { ImageCapture?: ImageCaptureConstructor }).ImageCapture;
+  if (!ImageCapture) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>(resolve => {
+    timer = setTimeout(resolve, PHOTO_SETTINGS_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([new ImageCapture(track).getPhotoCapabilities().catch(() => undefined), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-type ImageCaptureConstructor = new (track: MediaStreamTrack) => { getPhotoCapabilities(): Promise<PhotoCapabilities> };
-
-async function hasFlash(track: MediaStreamTrack): Promise<boolean> {
-  const ImageCapture = (globalThis as { ImageCapture?: ImageCaptureConstructor }).ImageCapture;
-  if (!ImageCapture) return false;
-  try {
-    const photo = await new ImageCapture(track).getPhotoCapabilities();
-    return photo.fillLightMode?.includes('flash') === true;
-  } catch {
-    return false;
-  }
+async function hasTorch(track: MediaStreamTrack, capabilities: CameraCapabilities): Promise<boolean> {
+  if (capabilities.torch === true) return true;
+  await waitForPhotoSettings(track);
+  return capabilitiesOf(track).torch === true;
 }
 
 export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<CameraTuning> {
@@ -116,7 +123,7 @@ export async function tuneBarcodeCamera(track: MediaStreamTrack): Promise<Camera
   const zoom = capabilities.zoom && capabilities.zoom.max > capabilities.zoom.min ? capabilities.zoom : null;
   if (zoom) await applyAdvanced(track, { zoom: clampZoom(zoom, DEFAULT_ZOOM) });
   const tapToFocus = browserSupportsPointsOfInterest() && (hasFocusMode(track, 'single-shot') || hasFocusMode(track, 'continuous'));
-  const torchSupported = capabilities.torch === true || (await hasFlash(track));
+  const torchSupported = await hasTorch(track, capabilities);
   return { torchSupported, zoom, tapToFocus };
 }
 
@@ -138,8 +145,10 @@ export function setZoom(track: MediaStreamTrack, value: number): Promise<boolean
   return applyAdvanced(track, { zoom: value });
 }
 
-export function setTorch(track: MediaStreamTrack, enabled: boolean): Promise<boolean> {
-  return applyAdvanced(track, { torch: enabled });
+export async function setTorch(track: MediaStreamTrack, enabled: boolean): Promise<boolean> {
+  if (!(await applyAdvanced(track, { torch: enabled }))) return false;
+  const { torch } = track.getSettings() as { torch?: boolean };
+  return torch === undefined || torch === enabled;
 }
 
 export function stopCamera(stream: MediaStream | null) {

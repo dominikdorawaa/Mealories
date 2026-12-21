@@ -5,6 +5,9 @@ import { isValidBarCode } from '../lib/nutritionCheck';
 import { TextField } from './TextField';
 
 export const GLASS = 'bg-black/55 backdrop-blur-md text-white';
+export const GLASS_BUBBLE = `px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium ${GLASS}`;
+export const ROUND_BUTTON_SHAPE = 'w-11 h-11 shrink-0 rounded-full flex items-center justify-center active:scale-90';
+export const BOTTOM_DOCK = 'bottom-[max(2.5rem,env(safe-area-inset-bottom))]';
 export const SHEET_BUTTON = 'h-12 w-full rounded-full font-bold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform';
 const PRIMARY_BUTTON = `${SHEET_BUTTON} bg-primary text-on-primary`;
 const TONAL_BUTTON = `${SHEET_BUTTON} bg-surface-container-high text-on-surface`;
@@ -86,13 +89,13 @@ export function ManualCodeBar({ onSubmit, onCancel }: { onSubmit: (code: string)
 
   return (
     <>
-      <div data-testid="scanner-manual-backdrop" aria-hidden="true" onClick={onCancel} className="absolute inset-0" />
+      <button type="button" tabIndex={-1} aria-label={t('scanner.cancel')} onClick={onCancel} className="absolute inset-0 cursor-default" />
       <form
         onSubmit={submit}
-        className="absolute inset-x-4 bottom-[max(2.5rem,env(safe-area-inset-bottom))] mx-auto max-w-sm flex flex-col items-center gap-2"
+        className={`absolute inset-x-4 ${BOTTOM_DOCK} mx-auto max-w-sm flex flex-col items-center gap-2`}
       >
         {invalid && (
-          <p role="alert" className={`m-0 px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium animate-fade-in ${GLASS}`}>
+          <p role="alert" className={`m-0 animate-fade-in ${GLASS_BUBBLE}`}>
             {t('nutrition.invalid-bar-code')}
           </p>
         )}
@@ -118,7 +121,7 @@ export function ManualCodeBar({ onSubmit, onCancel }: { onSubmit: (code: string)
             type="submit"
             disabled={value.trim() === ''}
             aria-label={t('scanner.search')}
-            className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center bg-primary text-on-primary active:scale-90 transition-[transform,background-color,color] disabled:bg-white/15 disabled:text-white/45"
+            className={`${ROUND_BUTTON_SHAPE} bg-primary text-on-primary transition-[transform,background-color,color] disabled:bg-white/15 disabled:text-white/45`}
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[22px]">
               arrow_forward

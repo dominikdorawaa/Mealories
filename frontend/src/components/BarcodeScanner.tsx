@@ -4,7 +4,7 @@ import { useCloseOnBack } from '../lib/backNavigation';
 import { useBarcodeCamera, type CameraFailure, type CameraStatus } from '../lib/useBarcodeCamera';
 import { useScanLookup, type Lookup, type ScanOutcome } from '../lib/useScanLookup';
 import { useTapToFocus } from '../lib/useTapToFocus';
-import { GLASS, LookingUpSheet, ManualCodeBar, ResultSheet, SHEET_BUTTON } from './ScannerSheets';
+import { BOTTOM_DOCK, GLASS, GLASS_BUBBLE, LookingUpSheet, ManualCodeBar, ResultSheet, ROUND_BUTTON_SHAPE, SHEET_BUTTON } from './ScannerSheets';
 
 export type { ScanOutcome } from '../lib/useScanLookup';
 
@@ -37,7 +37,7 @@ const SCAN_LINE: Partial<Record<Screen['kind'], string>> = {
   lookingUp: 'bg-primary shadow-[0_0_6px_var(--color-primary)]',
 };
 
-const ROUND_BUTTON = `w-11 h-11 rounded-full flex items-center justify-center active:scale-90 transition-transform ${GLASS}`;
+const ROUND_BUTTON = `${ROUND_BUTTON_SHAPE} transition-transform ${GLASS}`;
 
 function screenOf(status: CameraStatus, lookup: Lookup | null, manualOpen: boolean): Screen {
   if (manualOpen) return { kind: 'manual' };
@@ -177,10 +177,10 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
       {screen.kind === 'searching' && (
         <>
           <div className="pointer-events-none absolute inset-x-0 top-[calc(45%+5.75rem)] flex justify-center px-10">
-            <p className={`px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium ${GLASS}`}>{t(hint)}</p>
+            <p className={GLASS_BUBBLE}>{t(hint)}</p>
           </div>
           {(camera.zoom.levels.length > 0 || stuck) && (
-            <div className="absolute inset-x-0 bottom-[max(2.5rem,env(safe-area-inset-bottom))] flex justify-center animate-fade-in">
+            <div className={`absolute inset-x-0 ${BOTTOM_DOCK} flex justify-center animate-fade-in`}>
               <div className={`flex items-center gap-1.5 p-1.5 rounded-full ${GLASS}`}>
                 {camera.zoom.levels.length > 0 && (
                   <div role="group" aria-label={t('scanner.zoom')} className="flex items-center gap-1.5">
@@ -210,7 +210,7 @@ export function BarcodeScanner({ onDetected, onAddProduct, onClose }: BarcodeSca
       )}
 
       {screen.kind === 'cameraFailed' && (
-        <div className="absolute inset-x-0 bottom-0 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] flex flex-col gap-3.5">
+        <div className={`absolute inset-x-0 ${BOTTOM_DOCK} px-5 flex flex-col gap-3.5`}>
           <button type="button" onClick={openManual} className={`${SHEET_BUTTON} bg-white text-black`}>
             {t('scanner.typeCode')}
           </button>
