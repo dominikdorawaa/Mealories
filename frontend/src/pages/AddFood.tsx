@@ -46,7 +46,7 @@ import { MEAL_LIMITS, acceptsLimitedNumber, isPositiveWithinLimit } from '../lib
 import { tipTarget } from '../lib/featureTips';
 import { TextField } from '../components/TextField';
 import { NumberField } from '../components/NumberField';
-import { defaultMealAmount, type MealAmount } from '../lib/measures';
+import { mealAmount, type MealAmount } from '../lib/measures';
 import { defaultIngredientAmount, ingredientAmountLabel, ingredientMacros } from '../lib/recipeIngredient';
 
 type FoodTab = 'recent' | 'saved' | 'own';
@@ -359,7 +359,7 @@ export function AddFood() {
         selected={isSelected(selection.items, 'product', product.id)}
         tip={severalTip(index)}
         onOpen={() => handleSelectProduct(product)}
-        onToggleSelected={() => toggleItem('product', product.id, defaultMealAmount(product))}
+        onToggleSelected={() => toggleItem('product', product.id, mealAmount(product, portion.unit, portion.amount))}
       />
     );
   };

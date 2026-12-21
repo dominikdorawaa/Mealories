@@ -12,7 +12,6 @@ import {
   measureRowLabel,
   mealAmount,
   measureRowUnit,
-  defaultMealAmount,
   portionMeasure,
   productMeasures,
   shoppingUnit,
@@ -62,9 +61,9 @@ describe('portionMeasure', () => {
   });
 
   it('keeps the default measure the author chose for an own product', () => {
-    const own = { ...withMeasures({ unit: '100g' }, measure('slice', 20, true), measure('package', 400)), source: 'USER' };
+    const own = { ...withMeasures({ unit: '100g' }, measure('slice', 20, true), measure('package', 400)), source: 'USER' as const };
     expect(portionMeasure(own).code).toBe('slice');
-    expect(portionMeasure({ ...withMeasures({ unit: '100g' }, measure('package', 400)), source: 'USER' }).code).toBe('package');
+    expect(portionMeasure({ ...withMeasures({ unit: '100g' }, measure('package', 400)), source: 'USER' as const }).code).toBe('package');
   });
 
   it('keeps the default measure when the package weight is unknown', () => {
@@ -80,19 +79,12 @@ describe('mealAmount', () => {
     expect(mealAmount(banana, 'g', 150)).toEqual({ portions_consumed: 150, measure_code: null, measure_amount: null });
     expect(mealAmount(egg, 'piece', 2)).toEqual({ portions_consumed: 2, measure_code: null, measure_amount: null });
   });
-
-  it('starts a meal from one piece, one package or 100 g', () => {
-    expect(defaultMealAmount(banana)).toEqual({ portions_consumed: 120, measure_code: 'piece', measure_amount: 1 });
-    expect(defaultMealAmount(withMeasures({ unit: '100g' }, measure('package', 360)))).toEqual({ portions_consumed: 360, measure_code: 'package', measure_amount: 1 });
-    expect(defaultMealAmount({ unit: '100g' })).toEqual({ portions_consumed: 100, measure_code: null, measure_amount: null });
-    expect(defaultMealAmount(egg)).toEqual({ portions_consumed: 1, measure_code: null, measure_amount: null });
-  });
 });
 
 describe('amountRows', () => {
   const codes = (product: Parameters<typeof amountRows>[0]) => {
-    const { measures, base } = amountRows(product);
-    return { measures: measures.map(item => item.code), base: base.map(item => item.code) };
+    const { measureRows, baseRows } = amountRows(product);
+    return { measures: measureRows.map(item => item.code), base: baseRows.map(item => item.code) };
   };
 
   it('puts the package first and keeps the grams apart for the bottom row', () => {

@@ -11,10 +11,10 @@ import {
   isPerPiece,
   measureBaseAmount,
   PIECE_CODE,
+  portionMeasure,
   productMeasures,
   unitLabel,
   type MeasuredProduct,
-  portionMeasure,
 } from './measures';
 
 export type IngredientUnit = string;

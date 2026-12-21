@@ -1,5 +1,6 @@
 import { getLanguage, t, type Language, type MessageKey } from '../i18n';
 import { formatCompactNumber } from './compactNumber';
+import type { ProductSource } from './apiTypes';
 import { AMOUNT_LIMITS } from './inputLimits';
 
 export type MeasureNames = Partial<Record<string, Partial<Record<string, string>>>>;
@@ -22,7 +23,7 @@ export interface MeasureKind {
 
 export interface MeasuredProduct {
   unit?: string | null;
-  source?: string | null;
+  source?: ProductSource | null;
   measures?: ProductMeasure[] | null;
   generic_measures?: ProductMeasure[] | null;
 }
@@ -35,7 +36,6 @@ const MAX_PIECES = AMOUNT_LIMITS.szt;
 const PER_PIECE_UNIT = 'pc';
 const PER_100_ML_UNIT = '100ml';
 const DEFAULT_BASE_AMOUNT = 100;
-const OWN_SOURCE = 'USER';
 const PORTION_ORDER = [PIECE_CODE, 'bar', 'slice', 'bread_slice', PACKAGE_CODE];
 
 export function isPerPiece(product: MeasuredProduct): boolean {
@@ -91,7 +91,7 @@ export function defaultMeasure(product: MeasuredProduct): ProductMeasure {
 
 export function portionMeasure(product: MeasuredProduct): ProductMeasure {
   const preferred = defaultMeasure(product);
-  if (product.source === OWN_SOURCE && !isBaseMeasure(product, preferred.code)) return preferred;
+  if (product.source === 'USER' && !isBaseMeasure(product, preferred.code)) return preferred;
   const measures = productMeasures(product);
   for (const code of PORTION_ORDER) {
     const found = measures.find(measure => measure.code === code && !isBaseMeasure(product, code));
@@ -100,12 +100,12 @@ export function portionMeasure(product: MeasuredProduct): ProductMeasure {
   return preferred;
 }
 
-export function amountRows(product: MeasuredProduct): { measures: ProductMeasure[]; base: ProductMeasure[] } {
+export function amountRows(product: MeasuredProduct): { measureRows: ProductMeasure[]; baseRows: ProductMeasure[] } {
   const all = productMeasures(product);
   const base = all.filter(measure => isBaseMeasure(product, measure.code));
   const packages = all.filter(measure => measure.code === PACKAGE_CODE);
   const others = all.filter(measure => !packages.includes(measure) && !base.includes(measure));
-  return { measures: [...packages, ...others], base };
+  return { measureRows: [...packages, ...others], baseRows: base };
 }
 
 export function defaultMeasureAmount(product: MeasuredProduct, code: string): number {
@@ -199,9 +199,4 @@ export function mealAmount(product: MeasuredProduct, code: string, amount: numbe
     measure_code: base ? null : code,
     measure_amount: base ? null : amount,
   };
-}
-
-export function defaultMealAmount(product: MeasuredProduct): MealAmount {
-  const code = portionMeasure(product).code;
-  return mealAmount(product, code, defaultMeasureAmount(product, code));
 }

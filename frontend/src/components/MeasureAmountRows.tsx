@@ -71,7 +71,7 @@ function GenericMeasureRow({ product, measures, values, activeCode, onActivate, 
 export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   const { product, values, activeCode, onActivate, onChange } = props;
   const generic = genericMeasures(product);
-  const { measures, base } = amountRows(product);
+  const { measureRows, baseRows } = amountRows(product);
   const renderRow = (measure: ProductMeasure) => {
     const value = values[measure.code] ?? '';
     const amount = Number(value) || 0;
@@ -91,9 +91,9 @@ export function MeasureAmountRows(props: MeasureAmountRowsProps) {
   };
   return (
     <>
-      {measures.map(renderRow)}
+      {measureRows.map(renderRow)}
       {generic.length > 0 && <GenericMeasureRow {...props} measures={generic} />}
-      {base.map(renderRow)}
+      {baseRows.map(renderRow)}
     </>
   );
 }

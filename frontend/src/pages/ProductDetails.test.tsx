@@ -148,7 +148,8 @@ function chooseRow(label: string) {
 
 function rowLabels() {
   const prefix = t('amount.chooseRow', { label: '' });
-  return screen.getAllByRole('button', { pressed: undefined }).map(row => row.getAttribute('aria-label') ?? '').filter(label => label.startsWith(prefix)).map(label => label.slice(prefix.length));
+  const labels = screen.getAllByRole('button').map(row => row.getAttribute('aria-label') ?? '');
+  return labels.filter(label => label.startsWith(prefix)).map(label => label.slice(prefix.length));
 }
 
 function kitchenOptions() {
