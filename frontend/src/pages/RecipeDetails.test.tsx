@@ -465,6 +465,15 @@ describe('RecipeDetails loading', () => {
     expect(half.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('lets the calorie picks scroll sideways only', async () => {
+    renderDetails();
+    await screen.findByRole('heading', { name: 'Owsianka bananowa' });
+
+    const picks = screen.getByTestId('recipe-kcal-picks');
+    expect(picks.className).toContain('overflow-x-auto');
+    expect(picks.className).toContain('overflow-y-hidden');
+  });
+
   it('carries a calorie pick over when switching units', async () => {
     renderDetails();
     await screen.findByRole('heading', { name: 'Owsianka bananowa' });

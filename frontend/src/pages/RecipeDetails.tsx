@@ -397,7 +397,7 @@ export function RecipeDetails() {
             onUnitChange={onUnitChange}
           />
           <p className="mt-3.5 text-[13px] text-on-surface-variant">{t('recipeDetails.kcalPicks')}</p>
-          <div className="mt-2 -mx-4 px-4 flex gap-2 overflow-x-auto scrollbar-hide">
+          <div data-testid="recipe-kcal-picks" className="mt-2 -mx-4 px-4 flex gap-2 overflow-x-auto overflow-y-hidden">
             {QUICK_PICK_MULTIPLIERS.map(multiplier => {
               const selected = inputType === 'quick-pick' && quickPickPortions !== null && Math.abs(quickPickPortions - multiplier) < 0.01;
               return (
@@ -410,7 +410,7 @@ export function RecipeDetails() {
                     setInputType('quick-pick');
                     setQuickPickPortions(multiplier);
                   }}
-                  className={`shrink-0 h-10 px-3.5 rounded-full inline-flex items-baseline gap-1.5 leading-10 whitespace-nowrap active:scale-95 transition-transform ${selected ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface'}`}
+                  className={`shrink-0 h-10 px-3.5 rounded-full overflow-hidden inline-flex items-baseline gap-1.5 leading-10 whitespace-nowrap active:scale-95 transition-transform ${selected ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface'}`}
                 >
                   <span className="font-headline font-extrabold text-[15px] tabular-nums">{formatCompactNumber(recipeMacros.kcal * multiplier)} kcal</span>
                   <span className={`text-[12.5px] tabular-nums ${selected ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>{formatCompactNumber(gramsPerPortion * multiplier)} g</span>
