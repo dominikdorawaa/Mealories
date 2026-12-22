@@ -6,22 +6,21 @@ import { BottomNav } from '../components/BottomNav';
 import { useCallback, useEffect, useReducer, useState, useRef } from 'react';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
-import { productDisplayName } from '../lib/productName';
-import { resolveMealProduct } from '../lib/mealProducts';
 import { useNavigate } from 'react-router-dom';
-import { formatCompactNumber } from '../lib/compactNumber';
 import { DaySummary } from '../components/DaySummary';
 import { PlanWeekStrip } from '../components/PlanWeekStrip';
 import { isDayGoalMet } from '../lib/daySummary';
-import { RecipeCoverImage } from '../components/RecipeCoverImage';
-import { recipeCoverImage } from '../lib/recipeImage';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
-import { STRIP_DAYS, addDaysToIsoDate, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, todayIsoDate } from '../lib/planDates';
+import { STRIP_DAYS, addDaysToIsoDate, formatDayMonth, formatDayWithMonthName, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, todayIsoDate } from '../lib/planDates';
 import { PlanConflictDialog } from '../components/PlanConflictDialog';
 import { PlanDayDeleteSheet } from '../components/PlanDayDeleteSheet';
 import { useCloseOnBack } from '../lib/backNavigation';
 import { UndoSnackbar } from '../components/UndoSnackbar';
-import { PlanAction, PlanActionGroup, PlanActionSheet, PlanSheetDayBadge, PlanSheetThumb } from '../components/PlanActionSheet';
+import { DayCopyBar, MealCopyBar } from '../components/PlanCopyBars';
+import { PlanDayActionSheet } from '../components/PlanDayActionSheet';
+import { PlanMealActionSheet } from '../components/PlanMealActionSheet';
+import { PlanSlot } from '../components/PlanSlot';
+import { planDayLabel, planMealTitle } from '../lib/planLabels';
 import { t, type MessageKey } from '../i18n';
 import {
   deleteMeals,
@@ -38,11 +37,9 @@ import {
   type PlanMeal,
   type TransferResult,
 } from '../lib/planTransfer';
-import { copySelectionReducer } from '../lib/planCopySelection';
+import { copySelectionReducer, type MealSelection } from '../lib/planCopySelection';
 import { AppLoading } from '../components/AppLoading';
-import { PlanMealCard } from '../components/PlanMealCard';
 import { tipTarget } from '../lib/featureTips';
-import { isAdjustedMeal, mealRecipeMacros } from '../lib/mealIngredients';
 import { planTipTargets } from '../lib/planTips';
 
 type PendingTransfer = {
@@ -105,6 +102,16 @@ export function Plan() {
     }
     await refreshMeals();
     showSnackbar(t('plan.snackbar.deleted'), { created: [], removed: [meal], complete: true }, DELETED_MEAL_SNACKBAR_DURATION_MS);
+  };
+
+  const shownDayName = (date: string) => {
+    const day = days.find(shown => shown.date === date);
+    return day ? formatDayWithMonthName(day.name, day.date) : '';
+  };
+
+  const startMealSelection = (mode: MealSelection['mode'], meal: PlanMeal) => {
+    dispatchCopySelection({ type: 'startMeal', mode, meal });
+    setActiveMealMenu(null);
   };
 
   const cancelCopySelection = () => dispatchCopySelection({ type: 'cancel' });
@@ -243,118 +250,11 @@ export function Plan() {
     setDayToDelete(dateStr);
   };
 
-  const mealTitle = (meal: PlanMeal) => {
-    const rid = entityId(meal.recipe);
-    if (rid) return recipes.find(r => r.id === rid)?.name || '';
-    const product = resolveMealProduct(meal, userMeals);
-    if (product) return productDisplayName(product);
-    return meal.manual_name || t('plan.quickMeal');
-  };
+  const mealTitle = (meal: PlanMeal) => planMealTitle(meal, recipes, userMeals);
 
   const shownTypes = new Set(profileMealTypes(profile).filter(type => type.visible).map(type => type.id));
   const tipDays = settledDays.filter(day => isDayLoaded(day.date));
   const tipTargets = planTipTargets(tipDays, date => mealsInOrder(date).filter(meal => shownTypes.has(meal.meal_type)));
-
-  const renderSlot = (date: string, mealType: string, isToday: boolean = false) => {
-    if (!isDayLoaded(date)) return <div aria-hidden="true" data-unloaded-slot className="min-h-[56px] w-full rounded-2xl bg-surface-container-low" />;
-
-    const slotKey = toSlotKey(date, mealType);
-    const isSelected = mealSelection ? mealSelection.slots.includes(slotKey) : !!daySelection?.dates.includes(date);
-    const copyLabel = mealSelection?.mode === 'move' ? t('plan.move.slot') : t('plan.paste');
-
-    const validMeals = userMeals.filter(m => m.meal_date === date && m.meal_type === mealType).filter(m => {
-      const rid = m.recipe?.id || m.recipe;
-      return !rid || recipes.some(r => r.id === rid);
-    });
-
-    const toggleSlot = () => dispatchCopySelection({ type: 'toggleSlot', slot: slotKey });
-
-    const onSlotClick = () => {
-      if (mealSelection) toggleSlot();
-      else if (!daySelection) navigate(`/add-food?selectDate=${date}&selectType=${mealType}`);
-    };
-
-    const onCardMenu = (meal: PlanMeal) => {
-      if (mealSelection) toggleSlot();
-      else if (!daySelection) setActiveMealMenu(meal);
-    };
-
-    const cards = validMeals.map(assignedMeal => {
-      const rid = assignedMeal.recipe?.id || assignedMeal.recipe;
-      const pid = assignedMeal.product?.id || assignedMeal.product;
-      const shared = {
-        isCopyMode: !!copySelection,
-        isSelected,
-        onMenuClick: () => onCardMenu(assignedMeal),
-        tip: assignedMeal.id === tipTargets.movedMealId ? 'plan-move-meal' as const : undefined,
-      };
-
-      if (rid) {
-        const recipe = recipes.find(r => r.id === rid)!;
-        const mult = assignedMeal.portions_consumed || 1;
-        return (
-          <PlanMealCard
-            key={assignedMeal.id}
-            {...shared}
-            title={recipe.name}
-            kcal={formatCompactNumber(mealRecipeMacros(assignedMeal, recipe).kcal * mult)}
-            recipeImage={recipeCoverImage(recipe)}
-            isRecipe
-            isChanged={isAdjustedMeal(assignedMeal)}
-            onClick={() => {
-              if (!copySelection) navigate(`/recipe/${recipe.id}?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
-            }}
-          />
-        );
-      }
-      if (pid) {
-        const product = resolveMealProduct(assignedMeal, userMeals);
-        if (!product) return null;
-        const weight = assignedMeal.portions_consumed || 100;
-        const factor = product.unit === 'pc' ? weight : (weight / 100);
-        return (
-          <PlanMealCard
-            key={assignedMeal.id}
-            {...shared}
-            title={productDisplayName(product)}
-            kcal={formatCompactNumber(Math.round(product.kcal * factor))}
-            imgSrc={product.image_url}
-            onClick={() => {
-              if (!copySelection) navigate(`/product/${product.id}?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
-            }}
-          />
-        );
-      }
-      return (
-        <PlanMealCard
-          key={assignedMeal.id}
-          {...shared}
-          title={assignedMeal.manual_name || t('plan.quickMeal')}
-          kcal={formatCompactNumber(Number(assignedMeal.manual_kcal) || 0)}
-          isManual
-          onClick={() => {
-            if (!copySelection) navigate(`/add-food?selectDate=${date}&selectType=${mealType}&mealId=${assignedMeal.id}`);
-          }}
-        />
-      );
-    });
-
-    return (
-      <>
-        {cards}
-        <AddField
-          label={validMeals.length > 0 ? t('plan.addMore') : t('plan.add')}
-          compact={validMeals.length > 0 && !mealSelection}
-          onClick={onSlotClick}
-          isToday={isToday}
-          isCopyMode={!!mealSelection}
-          copyLabel={copyLabel}
-          isSelected={!!mealSelection && isSelected}
-          disabled={!!daySelection}
-        />
-      </>
-    );
-  };
 
   if (!contextLoading && (profileStatus === 'failed' || planFailed)) {
     return (
@@ -464,7 +364,17 @@ export function Plan() {
                   <section className="flex items-start" data-meal-row>
                     {days.map(day => (
                       <div key={day.date} className={`${DAY_COLUMN} flex flex-col gap-2.5 min-h-[var(--slot-fill,0px)]`} data-slot={toSlotKey(day.date, mt.id)}>
-                        {renderSlot(day.date, mt.id, day.isToday)}
+                        <PlanSlot
+                          date={day.date}
+                          mealType={mt.id}
+                          isToday={day.isToday}
+                          loaded={isDayLoaded(day.date)}
+                          meals={mealsOfDay(visibleMeals, day.date).filter(meal => meal.meal_type === mt.id)}
+                          selection={copySelection}
+                          movedMealId={tipTargets.movedMealId}
+                          onToggle={slot => dispatchCopySelection({ type: 'toggleSlot', slot })}
+                          onMealMenu={setActiveMealMenu}
+                        />
                       </div>
                     ))}
                   </section>
@@ -489,146 +399,33 @@ export function Plan() {
       <BottomNav />
 
       {activeDayMenu && (
-        <PlanActionSheet
-          label={t('plan.day.manage')}
-          title={t('plan.day.manage')}
-          meta={<span className="truncate">{formatLocalizedDayWithDate(activeDayMenu, t('recipeDetails.locale'), { yesterday: t('planTarget.yesterday'), today: t('planTarget.today'), tomorrow: t('planTarget.tomorrow') })} · <span className="font-semibold text-primary tabular-nums">{formatCompactNumber(getConsumedForDay(activeDayMenu).kcal)} kcal</span></span>}
-          leading={<PlanSheetDayBadge day={parseIsoDate(activeDayMenu)?.getDate() ?? 0} weekday={formatShortWeekday(activeDayMenu, t('recipeDetails.locale'))} isToday={activeDayMenu === todayIsoDate()} />}
+        <PlanDayActionSheet
+          date={activeDayMenu}
+          onCopyToNextDay={() => handleCopyDayNext(activeDayMenu)}
+          onCopyToOtherDays={() => { dispatchCopySelection({ type: 'startDay', date: activeDayMenu }); setActiveDayMenu(null); }}
+          onDelete={() => requestDeleteDay(activeDayMenu)}
           onClose={() => setActiveDayMenu(null)}
-        >
-          <PlanActionGroup>
-            <PlanAction icon="event_upcoming" label={t('plan.copyToNextDay')} onClick={() => handleCopyDayNext(activeDayMenu)} />
-            <PlanAction icon="edit_calendar" label={t('plan.day.copyToOtherDays')} onClick={() => { dispatchCopySelection({ type: 'startDay', date: activeDayMenu }); setActiveDayMenu(null); }} />
-          </PlanActionGroup>
-          <PlanActionGroup>
-            <PlanAction icon="delete_sweep" label={t('plan.day.delete')} onClick={() => requestDeleteDay(activeDayMenu)} danger />
-          </PlanActionGroup>
-        </PlanActionSheet>
+        />
       )}
 
-      {daySelection && (() => {
-        const copyDay = days.find(d => d.date === daySelection.date);
-        return (
-          <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[90%] max-w-[420px] bg-surface-container-lowest shadow-[0_8px_30px_rgb(0,0,0,0.2)] rounded-[2rem] p-3 pl-5 flex items-center justify-between z-[200] animate-slide-up border border-outline-variant/30 overflow-hidden">
+      {daySelection && (
+        <DayCopyBar selection={daySelection} sourceDay={shownDayName(daySelection.date)} busy={transferBusy} onConfirm={submitCopySelection} onCancel={cancelCopySelection} />
+      )}
 
-            <div className="flex items-center w-[55%] gap-2 overflow-hidden">
-              <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-primary text-xl">event_repeat</span>
-              </div>
-              <div className="flex flex-col truncate w-full">
-                <span className="font-bold text-xs text-on-surface truncate pr-2">{t('plan.day.copying')}</span>
-                <span className="text-[10px] text-on-surface-variant font-medium truncate">{t('plan.day.template', { day: copyDay ? formatDayWithMonthName(copyDay.name, copyDay.date) : '' })}</span>
-              </div>
-            </div>
+      {activeMealMenu && (
+        <PlanMealActionSheet
+          meal={activeMealMenu}
+          onCopyToNextDay={() => handleCopyToNextDay(activeMealMenu)}
+          onCopyToOtherDays={() => startMealSelection('copy', activeMealMenu)}
+          onMove={() => startMealSelection('move', activeMealMenu)}
+          onDelete={() => handleDeleteMeal(activeMealMenu)}
+          onClose={() => setActiveMealMenu(null)}
+        />
+      )}
 
-            <div className="flex gap-2 ml-2 shrink-0">
-              <button onClick={cancelCopySelection} className="px-3 py-2.5 font-bold text-on-surface-variant hover:bg-surface-container-highest rounded-xl transition-colors text-xs active:scale-95">
-                {t('plan.cancel')}
-              </button>
-              <button
-                onClick={submitCopySelection}
-                disabled={daySelection.dates.length === 0 || transferBusy}
-                className="px-4 py-2.5 font-bold text-on-primary bg-primary rounded-xl shadow-xs hover:bg-primary/90 transition-colors text-xs disabled:opacity-50 active:scale-95 whitespace-nowrap"
-              >
-                {t('plan.pasteCount', { count: daySelection.dates.length })}
-              </button>
-            </div>
-          </div>
-        );
-      })()}
-
-      {activeMealMenu && (() => {
-        const meal = activeMealMenu;
-        const mealTypes = profileMealTypes(profile);
-        const mealIndex = mealTypes.filter(type => type.visible).findIndex(type => type.id === meal.meal_type);
-        const color = mealColor(mealIndex);
-        const mealKcal = getConsumedForDay(meal.meal_date).kcal - getConsumedForDay(meal.meal_date, meal.id).kcal;
-        const recipeId = entityId(meal.recipe);
-        const recipe = recipeId ? recipes.find(r => r.id === recipeId) : undefined;
-        const product = recipeId ? null : resolveMealProduct(meal, userMeals);
-        return (
-          <PlanActionSheet
-            label={t('plan.meal.manage')}
-            title={mealTitle(meal)}
-            meta={(
-              <>
-                <span aria-hidden="true" className="w-[7px] h-[7px] rounded-full shrink-0" style={{ backgroundColor: color, boxShadow: `0 0 0 3px ${color}38` }} />
-                <span className="truncate">{mealTypeName(meal.meal_type, mealTypes)} · {formatShortWeekday(meal.meal_date, t('recipeDetails.locale'))} {formatDayMonth(meal.meal_date)} · <span className="font-semibold text-primary tabular-nums">{formatCompactNumber(mealKcal)} kcal</span></span>
-              </>
-            )}
-            leading={<PlanSheetThumb kind={recipe ? 'recipe' : product ? 'product' : 'manual'} recipeImage={recipeCoverImage(recipe)} imageUrl={product?.image_url} alt={mealTitle(meal)} />}
-            onClose={() => setActiveMealMenu(null)}
-          >
-            <PlanActionGroup>
-              <PlanAction
-                icon="edit"
-                label={t('plan.meal.edit')}
-                onClick={() => {
-                  const rid = recipeId;
-                  const pid = entityId(meal.product);
-                  if (rid) {
-                    navigate(`/recipe/${rid}?selectDate=${meal.meal_date}&selectType=${meal.meal_type}&mealId=${meal.id}`);
-                  } else if (pid) {
-                    navigate(`/product/${pid}?selectDate=${meal.meal_date}&selectType=${meal.meal_type}&mealId=${meal.id}`);
-                  } else {
-                    navigate(`/add-food?selectDate=${meal.meal_date}&selectType=${meal.meal_type}&mealId=${meal.id}`);
-                  }
-                  setActiveMealMenu(null);
-                }}
-              />
-            </PlanActionGroup>
-            <PlanActionGroup>
-              <PlanAction icon="event_upcoming" label={t('plan.copyToNextDay')} onClick={() => handleCopyToNextDay(meal)} />
-              <PlanAction icon="edit_calendar" label={t('plan.meal.copyToOtherDays')} onClick={() => { dispatchCopySelection({ type: 'startMeal', mode: 'copy', meal }); setActiveMealMenu(null); }} />
-              <PlanAction icon="drive_file_move" label={t('plan.meal.moveTo')} onClick={() => { dispatchCopySelection({ type: 'startMeal', mode: 'move', meal }); setActiveMealMenu(null); }} />
-            </PlanActionGroup>
-            <PlanActionGroup>
-              <PlanAction icon="delete" label={t('plan.meal.delete')} onClick={() => handleDeleteMeal(meal)} danger />
-            </PlanActionGroup>
-          </PlanActionSheet>
-        );
-      })()}
-
-      {mealSelection && (() => {
-        const rid = entityId(mealSelection.meal.recipe);
-        const copyRecipe = recipes.find(r => r.id === rid);
-        const copyDay = days.find(d => d.date === mealSelection.meal.meal_date);
-        const isMove = mealSelection.mode === 'move';
-        return (
-          <div className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[90%] max-w-[420px] bg-surface-container-lowest shadow-[0_8px_30px_rgb(0,0,0,0.2)] rounded-[2rem] p-3 pl-4 flex items-center justify-between z-[200] animate-slide-up border border-outline-variant/30 overflow-hidden">
-
-            <div className="flex items-center w-[55%] gap-3 overflow-hidden">
-              {copyRecipe && (
-                <div className="w-10 h-10 rounded-full overflow-hidden shadow-xs shrink-0">
-                  <RecipeCoverImage
-                    image={recipeCoverImage(copyRecipe)}
-                    alt={t('plan.meal.copiedImage')}
-                    className="w-full h-full"
-                    imgClassName="w-full h-full object-cover"
-                  />
-                </div>
-              )}
-              <div className="flex flex-col truncate w-full">
-                <span className="font-bold text-xs text-on-surface truncate pr-2">{isMove ? `${t('plan.move.title')}: ${mealTitle(mealSelection.meal)}` : (copyRecipe?.name || t('plan.copying'))}</span>
-                <span className="text-[10px] text-on-surface-variant font-medium truncate">{isMove ? t('plan.move.hint') : t('plan.copyFrom', { day: copyDay ? formatDayWithMonthName(copyDay.name, copyDay.date) : '' })}</span>
-              </div>
-            </div>
-
-            <div className="flex gap-2 ml-2 shrink-0">
-              <button onClick={cancelCopySelection} className="px-3 py-2.5 font-bold text-on-surface-variant hover:bg-surface-container-highest rounded-xl transition-colors text-xs active:scale-95">
-                {t('plan.cancel')}
-              </button>
-              <button
-                onClick={submitCopySelection}
-                disabled={mealSelection.slots.length === 0 || transferBusy}
-                className="px-4 py-2.5 font-bold text-on-primary bg-primary rounded-xl shadow-xs hover:bg-primary/90 transition-colors text-xs disabled:opacity-50 active:scale-95 whitespace-nowrap"
-              >
-                {isMove ? t('plan.move.confirm') : t('plan.pasteCount', { count: mealSelection.slots.length })}
-              </button>
-            </div>
-          </div>
-        );
-      })()}
+      {mealSelection && (
+        <MealCopyBar selection={mealSelection} sourceDay={shownDayName(mealSelection.meal.meal_date)} busy={transferBusy} onConfirm={submitCopySelection} onCancel={cancelCopySelection} />
+      )}
 
       {pendingTransfer && (
         <PlanConflictDialog
@@ -656,49 +453,12 @@ export function Plan() {
 
       {dayToDelete && (
         <PlanDayDeleteSheet
-          dayLabel={formatLocalizedDayWithDate(dayToDelete, t('recipeDetails.locale'), { yesterday: t('planTarget.yesterday'), today: t('planTarget.today'), tomorrow: t('planTarget.tomorrow') })}
+          dayLabel={planDayLabel(dayToDelete)}
           items={dayDeleteItems(dayToDelete)}
           onConfirm={ids => handleDeleteDay(dayToDelete, ids)}
           onCancel={() => setDayToDelete(null)}
         />
       )}
     </div>
-  );
-}
-
-function AddField({ label, onClick, isToday, isCopyMode, copyLabel, isSelected, disabled, compact }: { label: string, onClick: () => void, isToday?: boolean, isCopyMode?: boolean, copyLabel: string, isSelected?: boolean, disabled?: boolean, compact?: boolean }) {
-  if (compact) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={disabled}
-        aria-label={label}
-        className={`relative flex-1 min-h-[30px] w-full rounded-2xl border border-dashed flex items-center justify-center transition-colors active:scale-[0.97] before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] ${disabled ? 'opacity-30 pointer-events-none' : ''} ${isToday ? 'border-today/30 text-primary hover:bg-today/[0.06]' : 'border-outline-variant/25 text-on-surface-variant hover:bg-surface-container-low'}`}
-      >
-        <span aria-hidden="true" className={`w-[22px] h-[22px] rounded-full flex items-center justify-center ${isToday ? 'bg-today/15' : 'bg-surface-container-highest'}`}>
-          <span className="material-symbols-outlined text-[15px]">add</span>
-        </span>
-      </button>
-    );
-  }
-  const tone = isSelected
-    ? 'border-solid border-primary bg-primary/10 ring-2 ring-primary text-primary'
-    : isToday
-      ? 'border-today/30 bg-today/[0.05] text-primary hover:bg-today/10'
-      : 'border-outline-variant/25 bg-surface-container-low text-on-surface-variant hover:bg-surface-container';
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-pressed={isCopyMode ? !!isSelected : undefined}
-      className={`flex-1 min-h-[56px] w-full rounded-2xl border border-dashed flex flex-col items-center justify-center gap-1.5 px-1 py-2 transition-colors active:scale-[0.98] ${disabled ? 'opacity-30 pointer-events-none' : ''} ${tone}`}
-    >
-      <span className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${isToday || isSelected ? 'bg-today/15' : 'bg-surface-container-highest'}`}>
-        <span className="material-symbols-outlined text-[17px]">{isCopyMode ? (isSelected ? 'check' : 'file_copy') : 'add'}</span>
-      </span>
-      <span className="text-[10.5px] font-semibold leading-tight text-center">{isCopyMode ? copyLabel : label}</span>
-    </button>
   );
 }
