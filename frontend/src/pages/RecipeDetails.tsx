@@ -166,6 +166,7 @@ export function RecipeDetails() {
     inputType === 'grams' ? toNumber(gramInput) / gramsPerPortion :
     (quickPickPortions || 0);
 
+  const canAddMeal = consumedPortions > 0 && meal.hasIncluded;
   const unchangedPlanItem = Boolean(mealId) && !meal.isUnsaved && (savedPortions === null || (
     inputType === savedInputType
     && (inputType === 'grams' ? gramInput === savedGrams : Math.abs(consumedPortions - savedPortions) < 1e-9)
@@ -456,7 +457,6 @@ export function RecipeDetails() {
             meal={meal}
             basePortions={basePortions}
             gramsPerPortion={gramsPerPortion}
-            adjustable={planMode}
             kcalPerPortion={recipeMacros.kcal}
             onChange={changeIngredients}
           />
@@ -526,7 +526,7 @@ export function RecipeDetails() {
           {planMode ? (
             <button
               onClick={() => handleAddMeal()}
-              disabled={isAdding || !(consumedPortions > 0) || !meal.hasIncluded || unchangedPlanItem}
+              disabled={isAdding || !canAddMeal || unchangedPlanItem}
               className="w-full h-[52px] rounded-2xl bg-primary text-on-primary font-headline font-extrabold text-base flex items-center justify-center active:scale-[0.98] transition-transform disabled:bg-surface-container-high disabled:text-on-surface-variant"
             >
               {isAdding ? (
@@ -538,7 +538,7 @@ export function RecipeDetails() {
           ) : (
             <button
               onClick={() => setShowAddToPlan(true)}
-              disabled={!(consumedPortions > 0)}
+              disabled={!canAddMeal}
               className="w-full h-[52px] rounded-2xl bg-primary text-on-primary font-headline font-extrabold text-base flex items-center justify-center gap-2 active:scale-[0.98] transition-transform disabled:bg-surface-container-high disabled:text-on-surface-variant"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[22px]">add</span>

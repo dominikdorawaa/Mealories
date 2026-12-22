@@ -22,7 +22,6 @@ interface RecipeIngredientsSectionProps {
   basePortions: number;
   gramsPerPortion: number;
   kcalPerPortion: number;
-  adjustable: boolean;
   onChange: (ingredients: MealIngredient[] | null) => void;
 }
 
@@ -50,7 +49,7 @@ function IngredientRow({ ingredient }: { ingredient: MealIngredient }) {
   );
 }
 
-export function RecipeIngredientsSection({ meal, basePortions, gramsPerPortion, kcalPerPortion, adjustable, onChange }: RecipeIngredientsSectionProps) {
+export function RecipeIngredientsSection({ meal, basePortions, gramsPerPortion, kcalPerPortion, onChange }: RecipeIngredientsSectionProps) {
   const tips = useFeatureTips();
   const [chosenPortions, setChosenPortions] = useState<number | null>(null);
   const [adjusting, setAdjusting] = useState(false);
@@ -158,20 +157,18 @@ export function RecipeIngredientsSection({ meal, basePortions, gramsPerPortion, 
         </div>
       )}
 
-      {adjustable && (
-        <div className="mt-2 pt-2 min-h-12 flex items-center justify-between gap-3 border-t border-outline-variant/10">
-          <span className="text-[13px] leading-snug text-on-surface-variant">{t(adjusting || meal.changedIngredients ? 'recipeDetails.adjustNote' : 'recipeDetails.adjustHint')}</span>
-          <button
-            type="button"
-            aria-expanded={adjusting}
-            onClick={toggleAdjusting}
-            {...tipTarget(adjusting ? undefined : 'recipe-adjust')}
-            className={`shrink-0 min-h-11 text-sm font-bold text-primary active:scale-95 transition-transform ${adjusting ? 'px-4 rounded-full bg-primary/10' : ''}`}
-          >
-            {t(adjusting ? 'recipeDetails.adjustDone' : 'recipeDetails.adjustLabel')}
-          </button>
-        </div>
-      )}
+      <div className="mt-2 pt-2 min-h-12 flex items-center justify-between gap-3 border-t border-outline-variant/10">
+        <span className="text-[13px] leading-snug text-on-surface-variant">{t(adjusting || meal.changedIngredients ? 'recipeDetails.adjustNote' : 'recipeDetails.adjustHint')}</span>
+        <button
+          type="button"
+          aria-expanded={adjusting}
+          onClick={toggleAdjusting}
+          {...tipTarget(adjusting ? undefined : 'recipe-adjust')}
+          className={`shrink-0 min-h-11 text-sm font-bold text-primary active:scale-95 transition-transform ${adjusting ? 'px-4 rounded-full bg-primary/10' : ''}`}
+        >
+          {t(adjusting ? 'recipeDetails.adjustDone' : 'recipeDetails.adjustLabel')}
+        </button>
+      </div>
 
       {edited?.product && editedIndex !== null && (
         <IngredientAmountScreen

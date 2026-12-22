@@ -102,11 +102,32 @@ afterEach(() => {
 });
 
 describe('RecipeDetails ingredients adjusted for one meal', () => {
-  it('offers adjusting only for a meal in the plan', async () => {
+  it('adds a recipe adjusted before choosing where it goes in the plan', async () => {
     renderPage('/recipe/r1');
+    await startAdjusting();
+    fireEvent.click(checkbox(/Bacon/));
+    clickButton(t('recipeDetails.adjustDone'));
 
-    expect(await screen.findByRole('heading', { name: 'Scrambled eggs' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: t('recipeDetails.adjustLabel') })).toBeNull();
+    clickButton(t('recipeDetails.addToPlan'));
+    const sheet = within(screen.getByRole('dialog', { name: 'Scrambled eggs' }));
+    expect(sheet.getByText(/· 210 kcal$/)).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: t('mealType.breakfast') }));
+    fireEvent.click(sheet.getByRole('button', { name: new RegExp(`^${t('planTarget.addTo.breakfast')}`) }));
+
+    await waitFor(() => expect(mocks.addMeal).toHaveBeenCalled());
+    expect(mocks.addMeal.mock.calls[0][0].ingredients).toEqual([
+      { name: 'Eggs', amount: 3, unit: 'piece', section: null, included: true, product: { id: 'eggs' } },
+      { name: 'Bacon', amount: 50, unit: 'g', section: null, included: false, product: { id: 'bacon' } },
+    ]);
+  });
+
+  it('does not let a recipe without any ingredient go to the plan', async () => {
+    renderPage('/recipe/r1');
+    await startAdjusting();
+    fireEvent.click(checkbox(/Bacon/));
+    fireEvent.click(checkbox(/Eggs/));
+
+    expect(button(t('recipeDetails.addToPlan')).disabled).toBe(true);
   });
 
   it('adds an untouched recipe without its own ingredients', async () => {
