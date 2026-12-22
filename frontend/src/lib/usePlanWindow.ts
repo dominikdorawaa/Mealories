@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { SHOWN_DAYS } from '../components/PlanWeekStrip';
-import { addDaysToIsoDate, daysBetweenIsoDates, parseIsoDate, planDays, shiftDate, startOfToday, toIsoDate, todayIsoDate } from './planDates';
+import { STRIP_DAYS, addDaysToIsoDate, daysBetweenIsoDates, parseIsoDate, planDays, shiftDate, startOfToday, toIsoDate, todayIsoDate } from './planDates';
 import { readPlanReturnPosition, rememberPlanReturnPosition, type PlanReturnPosition } from './planPosition';
 import { dayColumnWidth, useFittedSlotRows } from './useFittedSlotRows';
 import { useMidnightRollover } from './useMidnightRollover';
@@ -13,8 +12,8 @@ const SCROLL_SETTLE_MS = 150;
 const windowAround = (date: Date) => shiftDate(date, -LEAD_DAYS);
 
 const stripWeekWith = (stripStart: string, date: string) => {
-  const weeks = Math.floor(daysBetweenIsoDates(stripStart, date) / SHOWN_DAYS);
-  return weeks === 0 ? stripStart : addDaysToIsoDate(stripStart, weeks * SHOWN_DAYS);
+  const weeks = Math.floor(daysBetweenIsoDates(stripStart, date) / STRIP_DAYS);
+  return weeks === 0 ? stripStart : addDaysToIsoDate(stripStart, weeks * STRIP_DAYS);
 };
 
 const edgeShift = (index: number) => {
@@ -76,6 +75,8 @@ export function usePlanWindow(planReady: boolean) {
     setBaseDate(start);
   };
 
+  const showWindowFrom = (date: Date) => showWindow(windowAround(date), LEAD_DAYS);
+
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     const index = pendingScrollIndex.current;
@@ -104,7 +105,7 @@ export function usePlanWindow(planReady: boolean) {
 
   useMidnightRollover(() => {
     setStripStart(todayIsoDate());
-    showWindow(windowAround(startOfToday()), LEAD_DAYS);
+    showWindowFrom(startOfToday());
   });
 
   const handleScroll = () => {
@@ -125,15 +126,15 @@ export function usePlanWindow(planReady: boolean) {
   const selectDay = (date: string) => {
     const index = daysBetweenIsoDates(toIsoDate(baseDate), date);
     if (index >= 0 && index < WINDOW_DAYS) scrollToDay(Math.min(WINDOW_DAYS - VISIBLE_DAYS, index));
-    else showWindow(windowAround(parseIsoDate(date) ?? startOfToday()), LEAD_DAYS);
+    else showWindowFrom(parseIsoDate(date) ?? startOfToday());
   };
 
-  const swipeStripWeek = (weeks: 1 | -1) => setStripStart(current => addDaysToIsoDate(current, weeks * SHOWN_DAYS));
+  const swipeStripWeek = (weeks: 1 | -1) => setStripStart(current => addDaysToIsoDate(current, weeks * STRIP_DAYS));
 
   const goToToday = () => {
     setStripStart(todayIsoDate());
     if (todayIndex >= 0) scrollToDay(todayIndex);
-    else showWindow(windowAround(startOfToday()), LEAD_DAYS);
+    else showWindowFrom(startOfToday());
   };
 
   return {

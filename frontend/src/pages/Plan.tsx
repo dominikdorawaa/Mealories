@@ -11,12 +11,12 @@ import { resolveMealProduct } from '../lib/mealProducts';
 import { useNavigate } from 'react-router-dom';
 import { formatCompactNumber } from '../lib/compactNumber';
 import { DaySummary } from '../components/DaySummary';
-import { PlanWeekStrip, SHOWN_DAYS } from '../components/PlanWeekStrip';
+import { PlanWeekStrip } from '../components/PlanWeekStrip';
 import { isDayGoalMet } from '../lib/daySummary';
 import { RecipeCoverImage } from '../components/RecipeCoverImage';
 import { recipeCoverImage } from '../lib/recipeImage';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
-import { addDaysToIsoDate, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, todayIsoDate } from '../lib/planDates';
+import { STRIP_DAYS, addDaysToIsoDate, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, todayIsoDate } from '../lib/planDates';
 import { PlanConflictDialog } from '../components/PlanConflictDialog';
 import { PlanDayDeleteSheet } from '../components/PlanDayDeleteSheet';
 import { useCloseOnBack } from '../lib/backNavigation';
@@ -80,7 +80,7 @@ export function Plan() {
   const { scrollRef, days, todayIndex, todayVisible, visibleStart, settledDays, stripStart, handleScroll, selectDay, swipeStripWeek, goToToday } = usePlanWindow(planReady);
 
   const mealDays = useShownMealDays(days[0].date, days[days.length - 1].date);
-  useShownMealDays(addDaysToIsoDate(stripStart, -SHOWN_DAYS), addDaysToIsoDate(stripStart, SHOWN_DAYS * 2 - 1));
+  useShownMealDays(addDaysToIsoDate(stripStart, -STRIP_DAYS), addDaysToIsoDate(stripStart, STRIP_DAYS * 2 - 1));
   const isDayLoaded = (date: string) => mealDays.statusOf(date) === 'loaded';
 
   const isStripDayGoalMet = (date: string) => isDayGoalMet(getConsumedForDay(date), profile);
