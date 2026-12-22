@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { AuthField, CODE_LENGTH, CodeField, GoogleButton, PasswordRule, SubmitButton } from '../components/auth/AuthControls';
 import { LogoWordmark } from '../components/auth/LogoWordmark';
 import { forgetPage, rememberPage, rememberedPage } from '../lib/pageReturn';
-import { authErrorFor, type AuthErrorField } from '../lib/authErrors';
+import { authErrorFor, GOOGLE_FAILED_QUERY, type AuthErrorField } from '../lib/authErrors';
 
 export type AuthMode = 'sign-in' | 'sign-up';
 type Step = 'form' | 'verify' | 'trust' | 'reset';
@@ -57,7 +57,11 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
   const [email, setEmail] = useState(() => typed?.email ?? initialEmail(location.state));
   const [password, setPassword] = useState(typed?.password ?? '');
   const [code, setCode] = useState('');
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<FieldErrors>(() => {
+    if (location.search !== GOOGLE_FAILED_QUERY) return {};
+    const verification = mode === 'sign-up' ? signUp.verifications.externalAccount : signIn.firstFactorVerification;
+    return verification.error ? { form: t(authErrorFor(verification.error).message) } : {};
+  });
   const [touched, setTouched] = useState<Partial<Record<'email' | 'password', boolean>>>({});
   const [passwordFocused, setPasswordFocused] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);

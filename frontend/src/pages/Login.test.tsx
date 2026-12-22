@@ -71,7 +71,7 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>
 }
 
-function renderAt(path: '/login' | '/sign-up', props: { error?: string | null; notice?: string | null } = {}) {
+function renderAt(path: string, props: { error?: string | null; notice?: string | null } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -530,6 +530,37 @@ describe('Login screen', () => {
     await click('Kontynuuj z Google')
 
     expect(screen.getByRole('alert').textContent).toBe('Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.')
+  })
+
+  it.each([
+    ['/login', 'oauth_access_denied', 'Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.'],
+    ['/sign-up', 'oauth_access_denied', 'Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.'],
+    ['/login', 'user_locked', 'Za dużo prób. Odczekaj chwilę i spróbuj ponownie.'],
+    ['/sign-up', 'unexpected_code', 'Coś poszło nie tak. Spróbuj ponownie za chwilę.'],
+  ])('explains on %s why Google returned with %s', (path, code, message) => {
+    const verification = { error: { code } }
+    if (path === '/login') clerk.signIn.firstFactorVerification = verification
+    else clerk.signUp.verifications = { externalAccount: verification }
+
+    renderAt(`${path}?google=failed`)
+
+    expect(screen.getByRole('alert').textContent).toBe(message)
+  })
+
+  it('does not repeat an old Google error when the screen is opened again', () => {
+    clerk.signIn.firstFactorVerification = { error: { code: 'oauth_access_denied' } }
+
+    renderAt('/login')
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows no error when Google returned without one', () => {
+    clerk.signIn.firstFactorVerification = { error: null }
+
+    renderAt('/login?google=failed')
+
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows an error when Google sign-up cannot start', async () => {

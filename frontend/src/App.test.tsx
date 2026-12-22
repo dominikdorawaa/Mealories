@@ -91,7 +91,7 @@ describe('App', () => {
 
     render(<App />);
 
-    expect(await screen.findByText('sso-callback /login /sign-up / /onboarding')).toBeTruthy();
+    expect(await screen.findByText('sso-callback /login?google=failed /sign-up?google=failed / /onboarding')).toBeTruthy();
     expect(screen.getByText(t('auth.ssoCallback'))).toBeTruthy();
   });
 
