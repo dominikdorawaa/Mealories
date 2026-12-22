@@ -77,6 +77,8 @@ export default defineConfig({
         'src/components/ShoppingDepartmentSheet.tsx',
         'src/pages/ShoppingList.tsx',
         'src/lib/mealTypes.ts',
+        'src/lib/theme.ts',
+        'src/lib/themeManifest.ts',
         'src/components/ShoppingFromPlanPicker.tsx',
         'src/components/AmountRow.tsx',
         'src/components/TextField.tsx',

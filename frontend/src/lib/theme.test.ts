@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_THEME_PREFERENCE,
   THEME_CHANGE_EVENT,
-  THEME_COLORS,
   applyTheme,
   getThemePreference,
   isThemePreference,
@@ -10,6 +9,7 @@ import {
   resolveTheme,
   setThemePreference,
 } from './theme';
+import { THEME_COLORS } from './themeManifest';
 
 type ChangeListener = () => void;
 
@@ -32,6 +32,7 @@ function mockSystemScheme(prefersDark: boolean) {
 
 const isDark = () => document.documentElement.classList.contains('dark');
 const themeColor = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+const manifestHref = () => document.querySelector('link[rel="manifest"]')?.getAttribute('href');
 const statusBarStyle = () => document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute('content');
 
 beforeEach(() => {
@@ -41,6 +42,10 @@ beforeEach(() => {
   const statusBar = document.createElement('meta');
   statusBar.name = 'apple-mobile-web-app-status-bar-style';
   document.head.appendChild(statusBar);
+  const manifest = document.createElement('link');
+  manifest.rel = 'manifest';
+  manifest.setAttribute('href', '/manifest.webmanifest');
+  document.head.appendChild(manifest);
 });
 
 afterEach(() => {
@@ -98,6 +103,19 @@ describe('theme', () => {
 
     mockSystemScheme(true);
     expect(resolveTheme('system')).toBe('dark');
+  });
+
+  it('links the manifest that matches the chosen preference', () => {
+    mockSystemScheme(false);
+
+    setThemePreference('light');
+    expect(manifestHref()).toBe('/manifest-light.webmanifest');
+
+    setThemePreference('system');
+    expect(manifestHref()).toBe('/manifest-system.webmanifest');
+
+    setThemePreference('dark');
+    expect(manifestHref()).toBe('/manifest.webmanifest');
   });
 
   it('falls back to light for the system preference when the browser cannot report a scheme', () => {

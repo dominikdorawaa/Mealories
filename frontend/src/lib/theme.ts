@@ -1,10 +1,11 @@
+import { MANIFEST_FILES, THEME_COLORS } from './themeManifest';
+
 export const THEME_PREFERENCES = ['dark', 'light', 'system'] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
 export type Theme = Exclude<ThemePreference, 'system'>;
 
 export const DEFAULT_THEME_PREFERENCE: ThemePreference = 'dark';
 export const THEME_CHANGE_EVENT = 'theme-change';
-export const THEME_COLORS: Record<Theme, string> = { light: '#f8faf7', dark: '#0a0a0a' };
 export const STATUS_BAR_STYLES: Record<Theme, string> = { light: 'default', dark: 'black-translucent' };
 
 const THEME_KEY = 'mp_theme';
@@ -33,6 +34,7 @@ export function applyTheme(preference: ThemePreference = getThemePreference()) {
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', STATUS_BAR_STYLES[theme]);
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href', `/${MANIFEST_FILES[preference]}`);
 }
 
 function storeThemePreference(preference: ThemePreference): boolean {
