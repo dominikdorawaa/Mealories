@@ -82,6 +82,11 @@ public final class ClerkTokens {
             return this;
         }
 
+        public Builder issuedAt(Instant issue) {
+            claims.issueTime(Date.from(issue));
+            return this;
+        }
+
         public Builder expiredAt(Instant expiration) {
             claims.issueTime(Date.from(expiration.minusSeconds(60)))
                     .notBeforeTime(Date.from(expiration.minusSeconds(60)))

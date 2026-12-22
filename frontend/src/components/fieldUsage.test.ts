@@ -44,8 +44,12 @@ describe('text field usage', () => {
     expect(unused).toEqual([]);
   });
 
-  it('keeps the sign-in fields on the login page only', () => {
+  it('keeps the sign-in fields where a password or a code is entered', () => {
     const users = Object.entries(SOURCES).filter(([, source]) => source.includes('/AuthControls')).map(([path]) => path);
-    expect(users).toEqual(['src/pages/Login.tsx']);
+    expect(users.sort()).toEqual([
+      'src/components/settings/EmailChangePage.tsx',
+      'src/components/settings/PasswordChangePage.tsx',
+      'src/pages/Login.tsx',
+    ]);
   });
 });

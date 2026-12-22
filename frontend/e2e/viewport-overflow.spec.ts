@@ -145,3 +145,54 @@ for (const locale of ['pl-PL', 'en-US']) {
     });
   }
 }
+
+for (const locale of ['pl-PL', 'en-US']) {
+  for (const width of PHONE_WIDTHS) {
+    test.describe(`account changes in ${locale}`, () => {
+      test.use({ locale });
+
+      const english = locale === 'en-US';
+      const longEmail = 'konstantynopolitanczykowianeczka.kowalska@example.com';
+      const cutTexts = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role="region"] button, [role="region"] label, [role="region"] h2, [role="region"] p')]
+        .filter(element => element.scrollWidth > element.clientWidth).map(element => element.textContent));
+      const pageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+      const openAccount = async (page: Page) => {
+        await mockApi(page);
+        await page.setViewportSize({ width, height: 640 });
+        await page.goto('/profile');
+        await page.getByRole('button', { name: english ? /^Account/ : /^Konto/ }).click();
+      };
+
+      test(`changing the email fits at ${width}px`, async ({ page }) => {
+        await openAccount(page);
+        await page.getByRole('button', { name: english ? /^Email/ : /^E-mail/ }).click();
+        await page.getByLabel(english ? 'New email' : 'Nowy e-mail').fill(longEmail);
+        expect(await cutTexts(page)).toEqual([]);
+        await page.getByRole('button', { name: english ? 'Send code' : 'Wyślij kod' }).click();
+        const code = page.getByLabel(english ? 'Code from the email' : 'Kod z e-maila');
+        await expect(code).toBeFocused();
+        await code.fill('123456');
+
+        await expect(page.getByText(english ? /That code doesn't match/ : /Ten kod się nie zgadza/)).toBeVisible();
+        await expect(page.getByRole('button', { name: english ? 'Confirm' : 'Potwierdź' })).toBeInViewport({ ratio: 1 });
+        expect(await cutTexts(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBe(0);
+      });
+
+      test(`changing the password fits at ${width}px`, async ({ page }) => {
+        await openAccount(page);
+        await page.getByRole('button', { name: english ? 'Password' : 'Hasło', exact: true }).click();
+        const submit = page.getByRole('button', { name: english ? 'Change password' : 'Zmień hasło' });
+        await page.getByLabel(english ? 'Current password' : 'Obecne hasło').fill('wrong password');
+        await page.getByLabel(english ? 'New password' : 'Nowe hasło').fill('new password');
+        await submit.click();
+
+        await expect(page.getByText(english ? /This is not your current password/ : /To nie jest Twoje obecne hasło/)).toBeVisible();
+        await expect(submit).toBeInViewport({ ratio: 1 });
+        expect(await cutTexts(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBe(0);
+      });
+    });
+  }
+}

@@ -36,6 +36,7 @@ interface AppData {
   loadFailed: LoadFailures;
   onLogout: () => void;
   onAccountDeleted: () => void;
+  refreshUser: () => Promise<AuthUser>;
   reload: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   applyProfile: (profile: unknown) => void;
@@ -65,6 +66,7 @@ const AppDataContext = createContext<AppData>({
   loadFailed: NO_FAILURES,
   onLogout: () => {},
   onAccountDeleted: () => {},
+  refreshUser: () => Promise.reject(new Error('Account is not available')),
   reload: async () => {},
   refreshProfile: async () => {},
   applyProfile: () => {},
@@ -113,9 +115,11 @@ interface AppDataProviderProps {
   user: AuthUser | null;
   onLogout: () => void;
   onAccountDeleted: () => void;
+  refreshUser: () => Promise<AuthUser>;
 }
 
-export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: AppDataProviderProps) {
+export function AppDataProvider({ children, user, onLogout, onAccountDeleted, refreshUser }: AppDataProviderProps) {
+  const userId = user?.userId ?? null;
   const [profile, setProfile] = useState<any>(null);
   setKitchenFractions(profile?.kitchen_fractions !== false);
   const [profileFetch, setProfileFetch] = useState<ProfileFetch>('loading');
@@ -147,24 +151,23 @@ export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: 
 
   const isActiveUser = useCallback((userId: string) => activeUserId.current === userId, []);
   const finishMeals = useCallback((succeeded: boolean) => finishPart('meals', succeeded), [finishPart]);
-  const { userMeals, setUserMeals, mealHistory, mealHistoryFailed, refreshMealHistory, mealDays, refreshMeals, resetMeals } = useMealStore(user?.userId ?? null, isActiveUser, finishMeals);
+  const { userMeals, setUserMeals, mealHistory, mealHistoryFailed, refreshMealHistory, mealDays, refreshMeals, resetMeals } = useMealStore(userId, isActiveUser, finishMeals);
 
   const refreshShoppingList = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     const shoppingRequest = ++latestShoppingRequest.current;
     const [items, listRecipes] = await Promise.all([
       api.shoppingList.getItems().catch(() => null),
       api.shoppingList.getRecipes().catch(() => null),
     ]);
-    if (activeUserId.current !== user.userId || shoppingRequest !== latestShoppingRequest.current) return;
+    if (activeUserId.current !== userId || shoppingRequest !== latestShoppingRequest.current) return;
     if (items) setShoppingList(items);
     if (listRecipes) setShoppingListRecipes(uniqueListRecipes(listRecipes));
     finishPart('shoppingList', items !== null);
     finishPart('shoppingListRecipes', listRecipes !== null);
-  }, [user, finishPart]);
+  }, [userId, finishPart]);
 
   const loadAll = useCallback(async () => {
-    const userId = user?.userId ?? null;
     if (activeUserId.current !== userId) {
       activeUserId.current = userId;
       latestRecipesRequest.current++;
@@ -177,7 +180,7 @@ export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: 
       setShoppingListRecipes([]);
     }
     setProfileFetch('loading');
-    if (!user) {
+    if (!userId) {
       setLoading(false);
       return;
     }
@@ -190,17 +193,17 @@ export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: 
     }
     setProfileFetch(profileResult.fetch);
     setLoading(false);
-  }, [user, refreshRecipes, refreshMeals, resetMeals, refreshShoppingList]);
+  }, [userId, refreshRecipes, refreshMeals, resetMeals, refreshShoppingList]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
   const refreshProfile = useCallback(async () => {
-    if (!user) return;
+    if (!userId) return;
     const result = await fetchProfile();
     if (result.fetch === 'failed') return;
     setProfile(parseProfileJSON(result.data) ?? null);
     setProfileFetch('loaded');
-  }, [user]);
+  }, [userId]);
 
   const applyProfile = useCallback((data: unknown) => {
     setProfile(parseProfileJSON(data) ?? null);
@@ -267,7 +270,7 @@ export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: 
   return (
     <AppDataContext.Provider value={{
       user, profile, profileStatus, recipes, userMeals, mealHistory, mealHistoryFailed, refreshMealHistory, mealDays, shoppingList, shoppingListRecipes,
-      loading, loadFailed, onLogout, onAccountDeleted, reload: loadAll, refreshProfile, applyProfile, saveProfile, refreshRecipes, upsertRecipe, refreshMeals, refreshShoppingList,
+      loading, loadFailed, onLogout, onAccountDeleted, refreshUser, reload: loadAll, refreshProfile, applyProfile, saveProfile, refreshRecipes, upsertRecipe, refreshMeals, refreshShoppingList,
       getConsumedForDay, setUserMeals, setShoppingList
     }}>
       {children}

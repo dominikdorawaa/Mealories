@@ -27,6 +27,9 @@ public class User {
     @Column(name = "clerk_user_id", unique = true)
     private String clerkUserId;
 
+    @Column(name = "email_changed_at")
+    private OffsetDateTime emailChangedAt;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private UserRole role = UserRole.USER;

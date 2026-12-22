@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
   user: { userId: 'user-1' } as { userId: string } | null,
 }));
 
+vi.mock('@clerk/react', () => ({ useUser: () => ({ user: null }) }));
+
 vi.mock('../lib/apiClient', () => ({
   api: {
     auth: { getUser: () => mocks.user, logout: vi.fn() },

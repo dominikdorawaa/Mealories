@@ -61,7 +61,7 @@ function AppDataProbe({ changes = {}, date = '2026-10-17', excludedMealId, onErr
 
 function renderProvider(props: Parameters<typeof AppDataProbe>[0] = {}, currentUser: typeof user | null = user) {
   render(
-    <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}}>
+    <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}} refreshUser={async () => user}>
       <AppDataProbe {...props} />
     </AppDataProvider>
   )
@@ -108,6 +108,23 @@ describe('AppDataProvider loading', () => {
 
     expect(text('meal-names')).toBe('Breakfast, Lunch')
     expect(text('counts')).toBe('recipes 1, meals 2, items 1, list recipes r1x3 r2x1')
+  })
+
+  it('does not load the data again when only the email of the user changes', async () => {
+    const provider = (currentUser: typeof user) => (
+      <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}} refreshUser={async () => currentUser}>
+        <AppDataProbe />
+      </AppDataProvider>
+    )
+    const { rerender } = render(provider(user))
+    await waitForLoad()
+
+    rerender(provider({ ...user, email: 'new@example.com' }))
+
+    expect(text('loading')).toBe('false')
+    expect(text('status')).toBe('ready')
+    expect(mocks.getProfile).toHaveBeenCalledOnce()
+    expect(mocks.getRecipes).toHaveBeenCalledOnce()
   })
 
   it('reports every part that could not be loaded, also with a broken profile', async () => {
@@ -169,7 +186,7 @@ describe('AppDataProvider loading', () => {
     mocks.getMeals.mockResolvedValue([{ id: 'm1', meal_date: '2026-10-14' }])
     mocks.getShoppingItems.mockResolvedValue([{ id: 'i1' }])
     mocks.getShoppingRecipes.mockResolvedValue([{ recipe: { id: 'r1' }, portions: 2 }])
-    const view = (currentUser: typeof user) => <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}}><AppDataProbe /></AppDataProvider>
+    const view = (currentUser: typeof user) => <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}} refreshUser={async () => user}><AppDataProbe /></AppDataProvider>
     const { rerender } = render(view(user))
     await waitForLoad()
     let finishLate: (meals: unknown[]) => void = () => {}

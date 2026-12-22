@@ -43,7 +43,7 @@ public class ClerkTokenVerifier {
         try {
             Jwt jwt = decoder.decode(token);
             return Optional.of(new ClerkIdentity(jwt.getSubject(), jwt.getClaimAsString("email"),
-                    Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"))));
+                    Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified")), jwt.getIssuedAt()));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }
