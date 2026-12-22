@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { t } from '../i18n';
-import { addDaysToIsoDate, daysBetweenIsoDates, formatMonthWithYear, formatShortWeekday, parseIsoDate } from '../lib/planDates';
+import { STRIP_DAYS, addDaysToIsoDate, daysBetweenIsoDates, formatMonthWithYear, formatShortWeekday, parseIsoDate } from '../lib/planDates';
 
 type PlanWeekStripProps = {
   start: string;
@@ -12,9 +12,8 @@ type PlanWeekStripProps = {
   onSelectDay: (date: string) => void;
 };
 
-export const SHOWN_DAYS = 7;
 export const SWIPE_MS = 260;
-const RENDERED_DAYS = SHOWN_DAYS * 3;
+const RENDERED_DAYS = STRIP_DAYS * 3;
 const SWIPE_THRESHOLD = 0.15;
 const TAP_SLOP_PX = 8;
 const DAY_PERCENT = 100 / RENDERED_DAYS;
@@ -29,7 +28,7 @@ function GoalLeaf() {
   );
 }
 
-const trackTransform = (dayOffset: number, dragPx = 0) => `translateX(calc(${-(SHOWN_DAYS + dayOffset) * DAY_PERCENT}% + ${dragPx}px))`;
+const trackTransform = (dayOffset: number, dragPx = 0) => `translateX(calc(${-(STRIP_DAYS + dayOffset) * DAY_PERCENT}% + ${dragPx}px))`;
 
 export function PlanWeekStrip({ start, today, visibleStart, visibleCount, isGoalMet, onSwipeWeek, onSelectDay }: PlanWeekStripProps) {
   const locale = t('recipeDetails.locale');
@@ -42,11 +41,11 @@ export function PlanWeekStrip({ start, today, visibleStart, visibleCount, isGoal
   const shownStart = useRef(start);
   const [swiping, setSwiping] = useState(false);
 
-  const firstDay = addDaysToIsoDate(start, -SHOWN_DAYS);
+  const firstDay = addDaysToIsoDate(start, -STRIP_DAYS);
   const dates = Array.from({ length: RENDERED_DAYS }, (_, index) => addDaysToIsoDate(firstDay, index));
-  const weekDates = dates.slice(SHOWN_DAYS, SHOWN_DAYS * 2);
+  const weekDates = dates.slice(STRIP_DAYS, STRIP_DAYS * 2);
   const browsingAway = !weekDates.includes(today);
-  const month = formatMonthWithYear(weekDates[Math.floor(SHOWN_DAYS / 2)], locale);
+  const month = formatMonthWithYear(weekDates[Math.floor(STRIP_DAYS / 2)], locale);
   const highlightIndex = daysBetweenIsoDates(firstDay, visibleStart);
 
   const setTrack = (transform: string, animate: boolean) => {
@@ -65,7 +64,7 @@ export function PlanWeekStrip({ start, today, visibleStart, visibleCount, isGoal
       void highlight.offsetWidth;
       requestAnimationFrame(() => { highlight.style.transition = ''; });
     }
-    if (shift === 0 || Math.abs(shift) > SHOWN_DAYS) {
+    if (shift === 0 || Math.abs(shift) > STRIP_DAYS) {
       setTrack(trackTransform(0), false);
       return;
     }
@@ -110,12 +109,12 @@ export function PlanWeekStrip({ start, today, visibleStart, visibleCount, isGoal
     clickTimer.current = window.setTimeout(() => { suppressClick.current = false; }, 0);
     const far = Math.abs(current.dx) >= current.width * SWIPE_THRESHOLD;
     const weeks = current.dx < 0 ? 1 : -1;
-    setTrack(trackTransform(far ? weeks * SHOWN_DAYS : 0), true);
+    setTrack(trackTransform(far ? weeks * STRIP_DAYS : 0), true);
     if (!far) return;
     setSwiping(true);
     swipeTimer.current = window.setTimeout(() => {
       setSwiping(false);
-      shownStart.current = addDaysToIsoDate(start, weeks * SHOWN_DAYS);
+      shownStart.current = addDaysToIsoDate(start, weeks * STRIP_DAYS);
       onSwipeWeek(weeks);
     }, SWIPE_MS);
   };
@@ -149,7 +148,7 @@ export function PlanWeekStrip({ start, today, visibleStart, visibleCount, isGoal
           ref={trackRef}
           data-testid="strip-track"
           className="relative flex transition-transform duration-[260ms] ease-out motion-reduce:transition-none"
-          style={{ width: `${(RENDERED_DAYS / SHOWN_DAYS) * 100}%`, transform: trackTransform(0) }}
+          style={{ width: `${(RENDERED_DAYS / STRIP_DAYS) * 100}%`, transform: trackTransform(0) }}
         >
           <span
             ref={highlightRef}

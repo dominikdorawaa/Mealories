@@ -1,8 +1,9 @@
 import { LoadFailed } from '../components/LoadFailed';
 import { MealDayNotice } from '../components/MealDayNotice';
+import { usePlanWindow, VISIBLE_DAYS } from '../lib/usePlanWindow';
 import { useShownMealDays } from '../lib/useShownMealDays';
 import { BottomNav } from '../components/BottomNav';
-import { useCallback, useEffect, useLayoutEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { productDisplayName } from '../lib/productName';
@@ -10,13 +11,12 @@ import { resolveMealProduct } from '../lib/mealProducts';
 import { useNavigate } from 'react-router-dom';
 import { formatCompactNumber } from '../lib/compactNumber';
 import { DaySummary } from '../components/DaySummary';
-import { PlanWeekStrip, SHOWN_DAYS } from '../components/PlanWeekStrip';
+import { PlanWeekStrip } from '../components/PlanWeekStrip';
 import { isDayGoalMet } from '../lib/daySummary';
 import { RecipeCoverImage } from '../components/RecipeCoverImage';
 import { recipeCoverImage } from '../lib/recipeImage';
 import { mealColor, mealTypeName, profileMealTypes } from '../lib/mealTypes';
-import { addDaysToIsoDate, daysBetweenIsoDates, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, planDays, toIsoDate, todayIsoDate } from '../lib/planDates';
-import { readPlanReturnPosition, rememberPlanReturnPosition, type PlanReturnPosition } from '../lib/planPosition';
+import { STRIP_DAYS, addDaysToIsoDate, formatDayMonth, formatDayWithMonthName, formatLocalizedDayWithDate, formatRelativeDayLabel, formatShortWeekday, parseIsoDate, todayIsoDate } from '../lib/planDates';
 import { PlanConflictDialog } from '../components/PlanConflictDialog';
 import { PlanDayDeleteSheet } from '../components/PlanDayDeleteSheet';
 import { useCloseOnBack } from '../lib/backNavigation';
@@ -57,41 +57,10 @@ const DELETED_MEAL_SNACKBAR_DURATION_MS = 3000;
 
 const DAY_COLUMN = "w-[33.3333vw] sm:w-[150px] shrink-0 px-2 sm:px-3";
 const TODAY_BAND_INSET_PX = 3;
-const WINDOW_DAYS = 21;
-const LEAD_DAYS = 7;
-const VISIBLE_DAYS = 3;
-const SCROLL_SETTLE_MS = 150;
-
-const startOfToday = () => {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return date;
-};
-
-const shiftDate = (date: Date, days: number) => {
-  const shifted = new Date(date);
-  shifted.setDate(shifted.getDate() + days);
-  return shifted;
-};
-
-const windowAround = (date: Date) => shiftDate(date, -LEAD_DAYS);
-
-const stripWeekWith = (stripStart: string, date: string) => {
-  const weeks = Math.floor(daysBetweenIsoDates(stripStart, date) / SHOWN_DAYS);
-  return weeks === 0 ? stripStart : addDaysToIsoDate(stripStart, weeks * SHOWN_DAYS);
-};
-
-const returnPositionAt = (start: Date, index: number, stripStart?: string): PlanReturnPosition => {
-  let shift = 0;
-  if (index < LEAD_DAYS) shift = -LEAD_DAYS;
-  else if (index >= WINDOW_DAYS - LEAD_DAYS) shift = LEAD_DAYS;
-  return { startDate: toIsoDate(shiftDate(start, shift)), visibleIndex: index - shift, stripStart };
-};
 
 export function Plan() {
   const navigate = useNavigate();
   const { recipes, profile, profileStatus, userMeals, setUserMeals, loading: contextLoading, loadFailed, refreshMeals, getConsumedForDay, reload } = useAppData();
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [activeMealMenu, setActiveMealMenu] = useState<PlanMeal | null>(null);
   const [copyModeMeal, setCopyModeMeal] = useState<PlanMeal | null>(null);
   const [selectedCopySlots, setSelectedCopySlots] = useState<string[]>([]);
@@ -106,181 +75,15 @@ export function Plan() {
   const [copyModeDay, setCopyModeDay] = useState<string | null>(null);
   const [selectedCopyDays, setSelectedCopyDays] = useState<string[]>([]);
 
-  const [returnPosition] = useState(readPlanReturnPosition);
-  const [baseDate, setBaseDate] = useState<Date>(() => parseIsoDate(returnPosition?.startDate) ?? windowAround(startOfToday()));
-  const [initialVisible] = useState(() => (returnPosition ? Math.min(returnPosition.visibleIndex, WINDOW_DAYS - VISIBLE_DAYS) : LEAD_DAYS));
-  const [firstVisible, setFirstVisible] = useState(initialVisible);
-  const [settledVisible, setSettledVisible] = useState(initialVisible);
-  const [stripStart, setStripStart] = useState(() => returnPosition?.stripStart ?? toIsoDate(shiftDate(baseDate, initialVisible)));
-  const shownPlace = useRef({ baseDate, firstVisible, stripStart });
-  const pendingScrollIndex = useRef<number | null>(initialVisible);
-  const settleTimer = useRef(0);
-
-  const days = planDays(baseDate, WINDOW_DAYS);
-  const todayIndex = days.findIndex(day => day.isToday);
-  const settledDate = days[settledVisible]?.date ?? toIsoDate(baseDate);
-  const [followedDate, setFollowedDate] = useState(settledDate);
-  if (followedDate !== settledDate) {
-    setFollowedDate(settledDate);
-    setStripStart(stripWeekWith(stripStart, settledDate));
-  }
   const planFailed = profileStatus === 'ready' && (loadFailed.meals || loadFailed.recipes);
   const planReady = !contextLoading && profileStatus === 'ready' && !planFailed;
+  const { scrollRef, days, todayIndex, todayVisible, visibleStart, settledDays, stripStart, handleScroll, selectDay, swipeStripWeek, goToToday } = usePlanWindow(planReady);
 
   const mealDays = useShownMealDays(days[0].date, days[days.length - 1].date);
-  useShownMealDays(addDaysToIsoDate(stripStart, -SHOWN_DAYS), addDaysToIsoDate(stripStart, SHOWN_DAYS * 2 - 1));
+  useShownMealDays(addDaysToIsoDate(stripStart, -STRIP_DAYS), addDaysToIsoDate(stripStart, STRIP_DAYS * 2 - 1));
   const isDayLoaded = (date: string) => mealDays.statusOf(date) === 'loaded';
 
-  const columnWidth = () => (scrollRef.current?.querySelector('[data-day-column]') as HTMLElement | null)?.offsetWidth ?? 0;
-
-  const fitSlotRowsToVisibleDays = useCallback(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) return;
-    const width = (scroller.querySelector('[data-day-column]') as HTMLElement | null)?.offsetWidth ?? 0;
-    const first = width ? Math.floor((scroller.scrollLeft + 1) / width) : 0;
-    const last = width ? Math.ceil((scroller.scrollLeft + scroller.clientWidth - 1) / width) : VISIBLE_DAYS;
-    scroller.querySelectorAll<HTMLElement>('[data-meal-row]').forEach(row => {
-      const columns = Array.from(row.children) as HTMLElement[];
-      row.style.removeProperty('--slot-fill');
-      columns.forEach(column => {
-        column.style.removeProperty('max-height');
-        column.style.removeProperty('overflow');
-      });
-      const tallest = Math.max(0, ...columns.slice(first, last).map(column => column.offsetHeight));
-      if (tallest === 0) return;
-      row.style.setProperty('--slot-fill', `${tallest}px`);
-      columns.forEach((column, index) => {
-        if (index >= first && index < last) return;
-        column.style.maxHeight = `${tallest}px`;
-        column.style.overflow = 'hidden';
-      });
-    });
-  }, []);
-
-  useLayoutEffect(() => {
-    fitSlotRowsToVisibleDays();
-  });
-
-  useEffect(() => {
-    window.addEventListener('resize', fitSlotRowsToVisibleDays);
-    document.fonts?.ready.then(fitSlotRowsToVisibleDays);
-    return () => window.removeEventListener('resize', fitSlotRowsToVisibleDays);
-  }, [fitSlotRowsToVisibleDays]);
-
-  const scrollToDay = (index: number, smooth: boolean) => {
-    const scroller = scrollRef.current;
-    const left = index * columnWidth();
-    setFirstVisible(index);
-    if (!scroller) return;
-    if (smooth && typeof scroller.scrollTo === 'function') {
-      scroller.scrollTo({ left, behavior: 'smooth' });
-      return;
-    }
-    setSettledVisible(index);
-    scroller.classList.remove('scroll-smooth');
-    scroller.scrollLeft = left;
-    requestAnimationFrame(() => scroller.classList.add('scroll-smooth'));
-  };
-
-  const showWindow = (start: Date, index: number) => {
-    pendingScrollIndex.current = index;
-    setFirstVisible(index);
-    setSettledVisible(index);
-    setBaseDate(start);
-  };
-
-  useLayoutEffect(() => {
-    const scroller = scrollRef.current;
-    const index = pendingScrollIndex.current;
-    if (!scroller || index === null) return;
-    pendingScrollIndex.current = null;
-    const width = (scroller.querySelector('[data-day-column]') as HTMLElement | null)?.offsetWidth ?? 0;
-    scroller.classList.remove('scroll-smooth');
-    scroller.scrollLeft = index * width;
-    requestAnimationFrame(() => scroller.classList.add('scroll-smooth'));
-  }, [baseDate, planReady]);
-
-  useEffect(() => {
-    shownPlace.current = { baseDate, firstVisible, stripStart };
-  }, [baseDate, firstVisible, stripStart]);
-
-  useEffect(() => {
-    const rememberShownPlace = () => {
-      const { baseDate: start, firstVisible: index, stripStart: shownStripStart } = shownPlace.current;
-      rememberPlanReturnPosition(returnPositionAt(start, index, shownStripStart));
-    };
-    window.addEventListener('pagehide', rememberShownPlace);
-    return () => {
-      window.removeEventListener('pagehide', rememberShownPlace);
-      rememberShownPlace();
-    };
-  }, []);
-
-  const handlePlanScroll = () => {
-    const scroller = scrollRef.current;
-    const width = columnWidth();
-    if (!scroller || !width) return;
-    const index = Math.round(scroller.scrollLeft / width);
-    fitSlotRowsToVisibleDays();
-    setFirstVisible(index);
-    window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => {
-      if (index < LEAD_DAYS) showWindow(shiftDate(baseDate, -LEAD_DAYS), index + LEAD_DAYS);
-      else if (index >= WINDOW_DAYS - LEAD_DAYS) showWindow(shiftDate(baseDate, LEAD_DAYS), index - LEAD_DAYS);
-      else setSettledVisible(index);
-    }, SCROLL_SETTLE_MS);
-  };
-
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
-
-  const selectStripDay = (date: string) => {
-    const index = daysBetweenIsoDates(toIsoDate(baseDate), date);
-    if (index >= 0 && index < WINDOW_DAYS) scrollToDay(Math.min(WINDOW_DAYS - VISIBLE_DAYS, index), true);
-    else showWindow(windowAround(parseIsoDate(date) ?? startOfToday()), LEAD_DAYS);
-  };
-
-  const swipeStripWeek = (weeks: 1 | -1) => setStripStart(current => addDaysToIsoDate(current, weeks * SHOWN_DAYS));
-
   const isStripDayGoalMet = (date: string) => isDayGoalMet(getConsumedForDay(date), profile);
-
-  const todayVisible = todayIndex >= firstVisible && todayIndex < firstVisible + VISIBLE_DAYS;
-
-  const handleGoToToday = () => {
-    setStripStart(todayIsoDate());
-    if (todayIndex >= 0) scrollToDay(todayIndex, true);
-    else showWindow(windowAround(startOfToday()), LEAD_DAYS);
-  };
-
-
-  useEffect(() => {
-    let shownDay = todayIsoDate();
-    let midnightTimer = 0;
-    const showTodayAfterDayChange = () => {
-      if (todayIsoDate() === shownDay) return;
-      shownDay = todayIsoDate();
-      setStripStart(shownDay);
-      showWindow(windowAround(startOfToday()), LEAD_DAYS);
-    };
-    const showTodayWhenVisible = () => {
-      if (document.visibilityState === 'visible') showTodayAfterDayChange();
-    };
-    const scheduleMidnightCheck = () => {
-      const nextDay = startOfToday();
-      nextDay.setDate(nextDay.getDate() + 1);
-      midnightTimer = window.setTimeout(() => {
-        showTodayAfterDayChange();
-        scheduleMidnightCheck();
-      }, nextDay.getTime() - Date.now() + 1000);
-    };
-    scheduleMidnightCheck();
-    document.addEventListener('visibilitychange', showTodayWhenVisible);
-    window.addEventListener('focus', showTodayWhenVisible);
-    return () => {
-      window.clearTimeout(midnightTimer);
-      document.removeEventListener('visibilitychange', showTodayWhenVisible);
-      window.removeEventListener('focus', showTodayWhenVisible);
-    };
-  }, []);
 
   useEffect(() => {
     if (!contextLoading && profileStatus === 'needsOnboarding') navigate('/onboarding');
@@ -465,7 +268,7 @@ export function Plan() {
   };
 
   const shownTypes = new Set(profileMealTypes(profile).filter(type => type.visible).map(type => type.id));
-  const tipDays = days.slice(settledVisible, settledVisible + VISIBLE_DAYS).filter(day => isDayLoaded(day.date));
+  const tipDays = settledDays.filter(day => isDayLoaded(day.date));
   const tipTargets = planTipTargets(tipDays, date => mealsInOrder(date).filter(meal => shownTypes.has(meal.meal_type)));
 
   const renderSlot = (date: string, mealType: string, isToday: boolean = false) => {
@@ -594,14 +397,14 @@ export function Plan() {
           <PlanWeekStrip
             start={stripStart}
             today={todayIsoDate()}
-            visibleStart={days[firstVisible]?.date ?? settledDate}
+            visibleStart={visibleStart}
             visibleCount={VISIBLE_DAYS}
             isGoalMet={isStripDayGoalMet}
             onSwipeWeek={swipeStripWeek}
-            onSelectDay={selectStripDay}
+            onSelectDay={selectDay}
           />
         </div>
-        <div ref={scrollRef} onScroll={handlePlanScroll} className="w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth">
+        <div ref={scrollRef} onScroll={handleScroll} className="w-full overflow-x-auto overflow-y-hidden snap-x snap-mandatory scroll-smooth">
           <div className="w-max flex flex-col pb-6 relative [--plan-column:33.3333vw] sm:[--plan-column:150px]">
             {todayIndex >= 0 && (
               <div
@@ -692,7 +495,7 @@ export function Plan() {
         {!todayVisible && !copyModeDay && !copyModeMeal && (
           <button
             type="button"
-            onClick={handleGoToToday}
+            onClick={goToToday}
             aria-label={t('plan.goToToday')}
             className="fixed z-40 right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] h-10 px-4 rounded-full bg-primary text-on-primary font-bold text-sm shadow-ambient flex items-center gap-1.5 active:scale-95 transition-transform animate-fade-in"
           >

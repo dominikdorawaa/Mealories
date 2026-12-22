@@ -3,12 +3,26 @@ const DAY_NAMES = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek',
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DAY_IN_MS = 1000 * 60 * 60 * 24;
 
+export const STRIP_DAYS = 7;
+
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export const toIsoDate = (date: Date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 export const todayIsoDate = () => toIsoDate(new Date());
+
+export const startOfToday = () => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date;
+};
+
+export const shiftDate = (date: Date, days: number) => {
+  const shifted = new Date(date);
+  shifted.setDate(shifted.getDate() + days);
+  return shifted;
+};
 
 export const parseIsoDate = (isoDate: string | null | undefined): Date | null => {
   const match = isoDate ? ISO_DATE_PATTERN.exec(isoDate) : null;
@@ -22,8 +36,7 @@ export const parseIsoDate = (isoDate: string | null | undefined): Date | null =>
 export const addDaysToIsoDate = (isoDate: string, days: number) => {
   const date = parseIsoDate(isoDate);
   if (!date) return isoDate;
-  date.setDate(date.getDate() + days);
-  return toIsoDate(date);
+  return toIsoDate(shiftDate(date, days));
 };
 
 export const daysBetweenIsoDates = (from: string, to: string) => {
