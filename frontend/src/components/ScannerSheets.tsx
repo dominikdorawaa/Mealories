@@ -4,6 +4,10 @@ import { normalizeBarCode } from '../lib/barcodeLookup';
 import { isValidBarCode } from '../lib/nutritionCheck';
 import { TextField } from './TextField';
 
+export const GLASS = 'bg-black/55 backdrop-blur-md text-white';
+export const GLASS_BUBBLE = `px-3.5 py-2 rounded-2xl text-center text-[13px] font-medium ${GLASS}`;
+export const ROUND_BUTTON_SHAPE = 'w-11 h-11 shrink-0 rounded-full flex items-center justify-center active:scale-90';
+export const BOTTOM_DOCK = 'bottom-[max(2.5rem,env(safe-area-inset-bottom))]';
 export const SHEET_BUTTON = 'h-12 w-full rounded-full font-bold text-[15px] flex items-center justify-center gap-2 active:scale-[0.98] transition-transform';
 const PRIMARY_BUTTON = `${SHEET_BUTTON} bg-primary text-on-primary`;
 const TONAL_BUTTON = `${SHEET_BUTTON} bg-surface-container-high text-on-surface`;
@@ -69,9 +73,12 @@ export function LookingUpSheet({ code, onCancel }: { code: string; onCancel: () 
   );
 }
 
-export function ManualCodeSheet({ onSubmit, onCancel }: { onSubmit: (code: string) => void; onCancel: () => void }) {
+export function ManualCodeBar({ onSubmit, onCancel }: { onSubmit: (code: string) => void; onCancel: () => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState('');
   const [invalid, setInvalid] = useState(false);
+
+  useEffect(() => inputRef.current?.focus({ preventScroll: true }), []);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -81,32 +88,47 @@ export function ManualCodeSheet({ onSubmit, onCancel }: { onSubmit: (code: strin
   };
 
   return (
-    <Sheet>
-      <form onSubmit={submit} className="flex flex-col gap-3.5">
-        <label htmlFor="manual-bar-code" className="text-xs font-bold text-on-surface-variant pl-1 uppercase tracking-widest">
-          {t('scanner.manualLabel')}
-        </label>
-        <TextField
-          id="manual-bar-code"
-          inputMode="numeric"
-          autoFocus
-          value={value}
-          onChange={event => {
-            setValue(event.target.value);
-            setInvalid(false);
-          }}
-          aria-invalid={invalid}
-          className="w-full h-12 bg-surface-container rounded-2xl px-4 outline-hidden border-[1.5px] border-transparent focus:border-primary text-on-surface font-bold text-base tabular-nums"
-          placeholder="5900000000000"
-        />
-        {invalid && <p className="m-0 text-xs font-medium text-error pl-1">{t('nutrition.invalid-bar-code')}</p>}
-        <button type="submit" className={PRIMARY_BUTTON}>
-          {t('scanner.search')}
-        </button>
-        <button type="button" onClick={onCancel} className={TONAL_BUTTON}>
-          {t('scanner.cancel')}
-        </button>
+    <>
+      <button type="button" tabIndex={-1} aria-label={t('scanner.cancel')} onClick={onCancel} className="absolute inset-0 cursor-default" />
+      <form
+        onSubmit={submit}
+        className={`absolute inset-x-4 ${BOTTOM_DOCK} mx-auto max-w-sm flex flex-col items-center gap-2`}
+      >
+        {invalid && (
+          <p role="alert" className={`m-0 animate-fade-in ${GLASS_BUBBLE}`}>
+            {t('nutrition.invalid-bar-code')}
+          </p>
+        )}
+        <div className={`w-full flex items-center gap-1.5 p-1.5 pl-5 rounded-full ring-1 ring-white/15 origin-bottom animate-pill-in ${GLASS}`}>
+          <label htmlFor="manual-bar-code" className="sr-only">
+            {t('scanner.manualLabel')}
+          </label>
+          <TextField
+            ref={inputRef}
+            id="manual-bar-code"
+            inputMode="numeric"
+            enterKeyHint="search"
+            value={value}
+            onChange={event => {
+              setValue(event.target.value);
+              setInvalid(false);
+            }}
+            aria-invalid={invalid}
+            className="min-w-0 flex-1 h-11 bg-transparent outline-hidden text-white font-bold text-base tabular-nums placeholder:text-white/55 placeholder:font-medium"
+            placeholder={t('scanner.manualLabel')}
+          />
+          <button
+            type="submit"
+            disabled={value.trim() === ''}
+            aria-label={t('scanner.search')}
+            className={`${ROUND_BUTTON_SHAPE} bg-primary text-on-primary transition-[transform,background-color,color] disabled:bg-white/15 disabled:text-white/45`}
+          >
+            <span aria-hidden="true" className="material-symbols-outlined text-[22px]">
+              arrow_forward
+            </span>
+          </button>
+        </div>
       </form>
-    </Sheet>
+    </>
   );
 }
