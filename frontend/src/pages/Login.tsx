@@ -16,6 +16,7 @@ type FieldErrors = Partial<Record<AuthErrorField | 'form', string>>;
 interface LoginProps {
   mode?: AuthMode;
   error?: string | null;
+  notice?: string | null;
 }
 
 interface Finalizable {
@@ -45,7 +46,7 @@ function initialEmail(state: unknown): string {
   return typeof email === 'string' ? email : '';
 }
 
-export function Login({ mode = 'sign-in', error = null }: LoginProps) {
+export function Login({ mode = 'sign-in', error = null, notice = null }: LoginProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { signIn } = useSignIn();
@@ -260,6 +261,8 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
                 ))}
               </h1>
             </div>
+
+            {notice && <p role="status" className="mb-3.5 rounded-[18px] bg-surface-container px-4 py-3 text-[15px] leading-snug text-on-surface">{notice}</p>}
 
             <form noValidate onSubmit={submitForm} className="flex flex-col">
               <div role="group" aria-label={t('auth.modeLabel')} className="grid grid-cols-2 p-1 h-12 rounded-full bg-surface-container">

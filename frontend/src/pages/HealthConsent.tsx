@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { t } from '../i18n';
+import { AccountPage } from '../components/settings/AccountPage';
 import { PrimaryButton } from '../components/settings/SettingsUi';
 import { HealthConsentCheckbox } from '../components/HealthConsentCheckbox';
 
@@ -12,6 +13,7 @@ export function HealthConsent() {
   const [checked, setChecked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
   const save = async () => {
     setSaving(true);
@@ -44,11 +46,17 @@ export function HealthConsent() {
               {saving ? t('onboarding.saving') : t('healthConsent.save')}
             </PrimaryButton>
           </div>
-          <button type="button" onClick={onLogout} disabled={saving} className="h-11 text-[15px] font-semibold text-on-surface-variant disabled:opacity-50">
-            {t('settings.logout')}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setAccountOpen(true)} disabled={saving} className="h-11 text-[15px] font-semibold text-on-surface-variant disabled:opacity-50">
+              {t('account.title')}
+            </button>
+            <button type="button" onClick={onLogout} disabled={saving} className="h-11 text-[15px] font-semibold text-on-surface-variant disabled:opacity-50">
+              {t('settings.logout')}
+            </button>
+          </div>
         </div>
       </footer>
+      {accountOpen && <AccountPage depth={0} onBack={() => setAccountOpen(false)} />}
     </div>
   );
 }

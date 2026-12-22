@@ -61,7 +61,7 @@ function AppDataProbe({ changes = {}, date = '2026-10-17', excludedMealId, onErr
 
 function renderProvider(props: Parameters<typeof AppDataProbe>[0] = {}, currentUser: typeof user | null = user) {
   render(
-    <AppDataProvider user={currentUser} onLogout={() => {}}>
+    <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}}>
       <AppDataProbe {...props} />
     </AppDataProvider>
   )
@@ -169,7 +169,7 @@ describe('AppDataProvider loading', () => {
     mocks.getMeals.mockResolvedValue([{ id: 'm1', meal_date: '2026-10-14' }])
     mocks.getShoppingItems.mockResolvedValue([{ id: 'i1' }])
     mocks.getShoppingRecipes.mockResolvedValue([{ recipe: { id: 'r1' }, portions: 2 }])
-    const view = (currentUser: typeof user) => <AppDataProvider user={currentUser} onLogout={() => {}}><AppDataProbe /></AppDataProvider>
+    const view = (currentUser: typeof user) => <AppDataProvider user={currentUser} onLogout={() => {}} onAccountDeleted={() => {}}><AppDataProbe /></AppDataProvider>
     const { rerender } = render(view(user))
     await waitForLoad()
     let finishLate: (meals: unknown[]) => void = () => {}

@@ -14,6 +14,8 @@ A non-empty `DATABASE_URL` in the `postgres://` format (as on Heroku) takes prec
 
 Recipe images are uploaded to the public `recipe-images` bucket in Supabase Storage, which requires `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Without them the rest of the app works and adding an image ends with an error message.
 
+Deleting an account in the app also deletes the user in Clerk, which requires `CLERK_SECRET_KEY` from the Clerk development instance. Without it the deletion ends with an error message and removes nothing.
+
 The frontend needs Node 24. In `frontend` run `npm install` and `npm run dev`. It connects to `http://localhost:8080` by default; set `VITE_API_URL` in the root `.env` to use another API address.
 
 ## Tests and coverage

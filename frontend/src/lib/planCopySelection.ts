@@ -1,8 +1,8 @@
 import { slotKey, type PlanMeal } from './planTransfer';
 
 type MealSelectionMode = 'copy' | 'move';
-type MealSelection = { kind: 'meal'; mode: MealSelectionMode; meal: PlanMeal; slots: string[] };
-type DaySelection = { kind: 'day'; date: string; dates: string[] };
+export type MealSelection = { kind: 'meal'; mode: MealSelectionMode; meal: PlanMeal; slots: string[] };
+export type DaySelection = { kind: 'day'; date: string; dates: string[] };
 
 export type CopySelection = MealSelection | DaySelection;
 

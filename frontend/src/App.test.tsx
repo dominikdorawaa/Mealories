@@ -19,17 +19,19 @@ vi.mock('@clerk/react', () => ({
   ),
 }));
 vi.mock('./pages/Login', () => ({
-  Login: ({ mode = 'sign-in', error }: { mode?: string; error?: string | null }) => (
+  Login: ({ mode = 'sign-in', error, notice }: { mode?: string; error?: string | null; notice?: string | null }) => (
     <div>
       <span>login-{mode}</span>
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
     </div>
   ),
 }));
 vi.mock('./lib/pushNotifications', () => ({ forgetSubscription: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./lib/AppDataContext', () => ({
-  AppDataProvider: ({ user, children }: { user: { email: string } | null; children: React.ReactNode }) => (
+  AppDataProvider: ({ user, onAccountDeleted, children }: { user: { email: string } | null; onAccountDeleted: () => void; children: React.ReactNode }) => (
     <>
+      <button type="button" onClick={onAccountDeleted}>account deleted</button>
       <div data-testid="user">{user?.email ?? 'signed-out'}</div>
       {children}
     </>
@@ -149,6 +151,26 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Regulamin Mealories' })).toBeTruthy();
+  });
+
+  it('clears the account from the device and confirms the deletion on the sign-in page', async () => {
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue(USER);
+    clerk.signOut.mockImplementationOnce(async () => {
+      clerk.auth = { isLoaded: true, isSignedIn: false, userId: null };
+      return undefined;
+    });
+    localStorage.setItem('mp_shopping_history_user-1', '[{"name":"Milk"}]');
+    const { rerender } = render(<App />);
+    await screen.findByText('plan');
+
+    await act(async () => screen.getByText('account deleted').click());
+    rerender(<App />);
+
+    expect(screen.getByText('login-sign-in')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(t('account.deleted'));
+    expect(window.location.pathname).toBe('/login');
+    expect(forgetSubscription).toHaveBeenCalled();
+    expect(Object.keys(localStorage).filter(key => key.startsWith('mp_'))).toEqual([]);
   });
 
   it('shows the privacy policy without signing in', () => {

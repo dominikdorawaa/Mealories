@@ -10,6 +10,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'src/i18n/index.ts',
+        'src/lib/accountData.ts',
         'src/lib/apiClient.ts',
         'src/lib/productPermissions.ts',
         'src/lib/useProductSearch.ts',

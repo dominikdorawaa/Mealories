@@ -35,6 +35,7 @@ interface AppData {
   loading: boolean;
   loadFailed: LoadFailures;
   onLogout: () => void;
+  onAccountDeleted: () => void;
   reload: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   applyProfile: (profile: unknown) => void;
@@ -63,6 +64,7 @@ const AppDataContext = createContext<AppData>({
   loading: true,
   loadFailed: NO_FAILURES,
   onLogout: () => {},
+  onAccountDeleted: () => {},
   reload: async () => {},
   refreshProfile: async () => {},
   applyProfile: () => {},
@@ -110,9 +112,10 @@ interface AppDataProviderProps {
   children: React.ReactNode;
   user: AuthUser | null;
   onLogout: () => void;
+  onAccountDeleted: () => void;
 }
 
-export function AppDataProvider({ children, user, onLogout }: AppDataProviderProps) {
+export function AppDataProvider({ children, user, onLogout, onAccountDeleted }: AppDataProviderProps) {
   const [profile, setProfile] = useState<any>(null);
   setKitchenFractions(profile?.kitchen_fractions !== false);
   const [profileFetch, setProfileFetch] = useState<ProfileFetch>('loading');
@@ -264,7 +267,7 @@ export function AppDataProvider({ children, user, onLogout }: AppDataProviderPro
   return (
     <AppDataContext.Provider value={{
       user, profile, profileStatus, recipes, userMeals, mealHistory, mealHistoryFailed, refreshMealHistory, mealDays, shoppingList, shoppingListRecipes,
-      loading, loadFailed, onLogout, reload: loadAll, refreshProfile, applyProfile, saveProfile, refreshRecipes, upsertRecipe, refreshMeals, refreshShoppingList,
+      loading, loadFailed, onLogout, onAccountDeleted, reload: loadAll, refreshProfile, applyProfile, saveProfile, refreshRecipes, upsertRecipe, refreshMeals, refreshShoppingList,
       getConsumedForDay, setUserMeals, setShoppingList
     }}>
       {children}

@@ -31,6 +31,7 @@ import { forgetSubscription } from './lib/pushNotifications';
 import { ImportNotificationRedirect } from './components/ImportNotificationRedirect';
 import { clearShares } from './lib/sharedRecipe';
 import { SharedRecipeRedirect } from './components/SharedRecipeRedirect';
+import { clearAccountData } from './lib/accountData';
 import { rememberSignedIn, signedOutPath } from './lib/authMemory';
 import { AppLoading } from './components/AppLoading';
 
@@ -39,6 +40,7 @@ function AppRoutes() {
   const [session, setSession] = useState<{ clerkUserId: string; user: AuthUser | null; failed?: boolean } | null>(null);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [accountDeleted, setAccountDeleted] = useState(false);
 
   const readToken = useEffectEvent(() => getToken());
   useEffect(() => {
@@ -52,6 +54,7 @@ function AppRoutes() {
       user => {
         if (!active) return;
         setSignInError(null);
+        setAccountDeleted(false);
         rememberSignedIn();
         setSession({ clerkUserId: userId, user });
       },
@@ -78,12 +81,22 @@ function AppRoutes() {
     return () => window.removeEventListener('auth-change', handleAuthChange);
   }, []);
 
-  const handleLogout = () => {
+  const leaveAccount = () => {
     clearSession();
     forgetSubscription().catch(() => undefined);
     clearShares().catch(() => undefined);
     setSession(null);
-    signOut().catch(() => undefined);
+    return signOut();
+  };
+
+  const handleLogout = () => {
+    leaveAccount().catch(() => undefined);
+  };
+
+  const handleAccountDeleted = () => {
+    clearAccountData();
+    setAccountDeleted(true);
+    leaveAccount().catch(() => window.location.reload());
   };
 
   const sessionReady = isLoaded && (!isSignedIn || session?.clerkUserId === userId);
@@ -109,10 +122,10 @@ function AppRoutes() {
   }
 
   const isLoggedIn = !!user;
-  const signedOut = signedOutPath();
+  const signedOut = accountDeleted ? '/login' : signedOutPath();
 
   return (
-    <AppDataProvider user={user} onLogout={handleLogout}>
+    <AppDataProvider user={user} onLogout={handleLogout} onAccountDeleted={handleAccountDeleted}>
       <FeatureTipsProvider>
         <SavedFoodProvider>
           <ShoppingOutboxProvider>
@@ -125,7 +138,7 @@ function AppRoutes() {
             <Routes>
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
-              <Route path="/login/*" element={!isLoggedIn ? <Login key="sign-in" error={signInError} /> : <Navigate to="/" />} />
+              <Route path="/login/*" element={!isLoggedIn ? <Login key="sign-in" error={signInError} notice={accountDeleted ? t('account.deleted') : null} /> : <Navigate to="/" />} />
               <Route path="/sign-up/*" element={!isLoggedIn ? <Login key="sign-up" mode="sign-up" error={signInError} /> : <Navigate to="/onboarding" />} />
               <Route
                 path="/sso-callback"

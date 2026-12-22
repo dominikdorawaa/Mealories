@@ -55,6 +55,8 @@ corsAllowedOrigins: http://localhost:5173
 clerk:
   issuer: ${CLERK_ISSUER:}
   jwt-key: ${CLERK_JWT_KEY:}
+  api-url: https://api.clerk.com
+  secret-key: ${CLERK_SECRET_KEY:}
 
 management:
   endpoints:

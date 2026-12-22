@@ -72,6 +72,14 @@ Logowanie i rejestracja działają na instancji Production w Clerku dla domeny `
    ```
 
    `CLERK_ISSUER` to adres Frontend API z panelu Clerka (API keys), bez ukośnika na końcu. `CLERK_JWT_KEY` to klucz publiczny PEM z tego samego miejsca (JWKS Public Key). Z nim backend sprawdza tokeny bez zapytań do Clerka, a bez niego pobiera klucze z `CLERK_ISSUER/.well-known/jwks.json`. Bez `CLERK_ISSUER` backend odrzuca tokeny Clerka. Claim `azp` tokenu musi być adresem z `corsAllowedOrigins`, czyli `https://mealories.com`.
+5. Usuwanie konta w aplikacji wymaga na Heroku klucza `CLERK_SECRET_KEY` (panel Clerka, API keys, Secret keys, instancja Production):
+
+   ```bash
+   read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY
+   heroku config:set -a calendories CLERK_SECRET_KEY="$CLERK_SECRET_KEY" > /dev/null
+   ```
+
+   Bez niego usuwanie konta kończy się komunikatem o niedostępności i niczego nie kasuje. Jeśli w logach pojawi się `Photos of a deleted account were not removed`, usuń ręcznie podany folder z bucketu `recipe-images`.
 
 Po wdrożeniu sprawdź na telefonie: rejestrację e-mailem z kodem, logowanie, reset hasła, „Kontynuuj z Google” i wylogowanie.
 

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   giveHealthConsent: vi.fn(),
   refreshProfile: vi.fn(),
   navigate: vi.fn(),
+  deleteAccount: vi.fn(),
+  onAccountDeleted: vi.fn(),
   firstName: null as string | null,
 }))
 
@@ -18,15 +20,17 @@ vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: mocks.firstName === null ? null : { firstName: mocks.firstName } }),
 }))
 
-vi.mock('../lib/apiClient', () => ({
+vi.mock('../lib/apiClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/apiClient')>()),
   api: {
+    account: { delete: mocks.deleteAccount },
     auth: { getUser: mocks.getUser },
     profile: { get: mocks.getProfile, update: mocks.updateProfile, giveHealthConsent: mocks.giveHealthConsent },
   },
 }))
 
 vi.mock('../lib/AppDataContext', () => ({
-  useAppData: () => ({ refreshProfile: mocks.refreshProfile }),
+  useAppData: () => ({ refreshProfile: mocks.refreshProfile, onAccountDeleted: mocks.onAccountDeleted }),
 }))
 
 vi.mock('react-router-dom', async (importOriginal) => ({
@@ -294,6 +298,34 @@ describe('Onboarding guided setup', () => {
     expect(screen.getByRole('radio', { name: /Utrzymać wagę/ }).getAttribute('aria-checked')).toBe('true')
     next()
     expect((screen.getByLabelText('Waga') as HTMLInputElement).value).toBe('70,0')
+  })
+
+  it('lets the user delete the account without giving consent', async () => {
+    mocks.deleteAccount.mockResolvedValue(undefined)
+    renderOnboarding()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń konto' }))
+    const sheet = within(screen.getByRole('alertdialog'))
+    fireEvent.click(sheet.getByRole('checkbox'))
+    await act(async () => {
+      fireEvent.click(sheet.getByRole('button', { name: 'Usuń konto' }))
+    })
+
+    expect(mocks.deleteAccount).toHaveBeenCalledOnce()
+    expect(mocks.onAccountDeleted).toHaveBeenCalledOnce()
+    expect(mocks.giveHealthConsent).not.toHaveBeenCalled()
+  })
+
+  it('returns from the account to the same step', () => {
+    renderOnboarding()
+    const question = heading()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Konto' })).getByRole('button', { name: 'Wróć' }))
+
+    expect(screen.queryByRole('region', { name: 'Konto' })).toBeNull()
+    expect(heading()).toBe(question)
   })
 
   it('does not ask for the profile without a signed in user', () => {

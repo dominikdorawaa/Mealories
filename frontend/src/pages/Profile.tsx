@@ -8,6 +8,7 @@ import { InstallAppCard } from '../components/InstallAppCard';
 import { ThemeCard } from '../components/ThemeCard';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { SettingsGroup, SettingsPage, SettingsRow } from '../components/settings/SettingsUi';
+import { AccountPage } from '../components/settings/AccountPage';
 import { AppSettingsPage } from '../components/settings/AppSettingsPage';
 import { NotificationsPage } from '../components/settings/NotificationsPage';
 import { WeightGoalCard } from '../components/settings/WeightGoal';
@@ -28,7 +29,7 @@ import { mealColor, profileMealTypes } from '../lib/mealTypes';
 import { forgetPage, rememberedPage } from '../lib/pageReturn';
 import { getThemePreference } from '../lib/theme';
 
-type Page = 'profile' | 'weight' | 'goal' | 'activity' | 'targets' | 'breakdown' | 'meals' | 'appearance' | 'notifications' | 'app';
+type Page = 'profile' | 'weight' | 'goal' | 'activity' | 'targets' | 'breakdown' | 'meals' | 'appearance' | 'notifications' | 'app' | 'account';
 
 const THEME_LABEL: Record<string, MessageKey> = {
   dark: 'theme.dark',
@@ -158,6 +159,8 @@ export function Profile() {
         return <NotificationsPage key={page} depth={depth} onBack={close} />;
       case 'app':
         return <AppSettingsPage key={page} depth={depth} onBack={close} />;
+      case 'account':
+        return <AccountPage key={page} depth={depth} onBack={close} />;
       case 'appearance':
         return (
           <SettingsPage
@@ -241,6 +244,7 @@ export function Profile() {
           <SettingsRow icon="dark_mode" label={t('settings.appearance')} value={themeLabel} onClick={() => open('appearance')} />
           <SettingsRow icon="notifications" label={t('settings.notifications')} onClick={() => open('notifications')} />
           <SettingsRow icon="tune" label={t('settings.app')} onClick={() => open('app')} />
+          <SettingsRow icon="account_circle" label={t('account.title')} value={user?.email} onClick={() => open('account')} />
           <InstallAppCard />
           <SettingsRow icon="logout" label={t('settings.logout')} onClick={() => setShowLogoutConfirm(true)} danger />
         </SettingsGroup>
