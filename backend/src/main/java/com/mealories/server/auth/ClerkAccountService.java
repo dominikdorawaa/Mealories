@@ -16,13 +16,14 @@ public class ClerkAccountService {
 
     private final UserRepository userRepository;
     private final TransactionTemplate transactionTemplate;
+    private final DeletedClerkUsers deletedClerkUsers;
 
     public Optional<User> resolve(ClerkIdentity identity) {
         Optional<User> linked = userRepository.findByClerkUserId(identity.userId());
         if (linked.isPresent()) {
             return linked;
         }
-        if (!identity.emailVerified() || identity.email() == null || identity.email().isBlank()) {
+        if (deletedClerkUsers.contains(identity.userId()) || !identity.emailVerified() || identity.email() == null || identity.email().isBlank()) {
             return Optional.empty();
         }
         try {

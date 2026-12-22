@@ -66,7 +66,7 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>
 }
 
-function renderAt(path: '/login' | '/sign-up', props: { error?: string | null } = {}) {
+function renderAt(path: '/login' | '/sign-up', props: { error?: string | null; notice?: string | null } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -567,4 +567,9 @@ describe('Login screen', () => {
     expect(screen.getByRole('alert').textContent).toBe('Account rejected')
   })
 
+  it('shows a notice above the form', () => {
+    renderAt('/login', { notice: 'Account deleted' })
+
+    expect(screen.getByRole('status').textContent).toBe('Account deleted')
+  })
 })

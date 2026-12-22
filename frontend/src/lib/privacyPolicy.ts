@@ -18,7 +18,7 @@ export interface PrivacyPolicy {
 
 const pl: PrivacyPolicy = {
   title: 'Polityka prywatności Mealories',
-  effectiveDate: 'Ostatnia aktualizacja: 9 grudnia 2026',
+  effectiveDate: 'Ostatnia aktualizacja: 22 grudnia 2026',
   intro:
     'Ta polityka opisuje, jakie dane zbiera Mealories (mealories.com i aplikacja na Androida), po co je przetwarzamy, komu je powierzamy i jakie masz prawa.',
   sections: [
@@ -105,7 +105,7 @@ const pl: PrivacyPolicy = {
     {
       title: '9. Jak długo przechowujemy dane',
       items: [
-        'Dane konta i wszystko, co dodajesz w aplikacji: dopóki masz konto. Po prośbie o usunięcie konta kasujemy je w ciągu 30 dni.',
+        'Dane konta i wszystko, co dodajesz w aplikacji: dopóki masz konto. Gdy usuniesz konto w aplikacji, kasujemy je od razu, a gdy poprosisz o to e-mailem, w ciągu 30 dni. Publiczne przepisy i produkty zostają wtedy w aplikacji bez autora i bez zdjęć. Jeśli są w nich Twoje dane osobowe, napisz do nas, a je usuniemy.',
         'Materiały wysłane do importu i jego wynik: 7 dni. Potem usuwamy je automatycznie podczas codziennego czyszczenia, czyli najpóźniej w ciągu 8 dni.',
         'Zapis prób importu: 30 dni. Potem usuwamy go automatycznie podczas codziennego czyszczenia, czyli najpóźniej w ciągu 31 dni.',
         'Subskrypcja powiadomień: do wyłączenia powiadomień, wylogowania lub wygaśnięcia subskrypcji w przeglądarce.',
@@ -130,7 +130,7 @@ const pl: PrivacyPolicy = {
       title: '12. Twoje prawa',
       paragraphs: [
         'Masz prawo dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania, przeniesienia oraz sprzeciwu wobec przetwarzania opartego na naszym prawnie uzasadnionym interesie. Zgodę na przetwarzanie danych o zdrowiu możesz w każdej chwili wycofać.',
-        `Aby skorzystać z tych praw, w tym usunąć konto razem ze wszystkimi danymi, napisz na ${CONTACT_EMAIL} z adresu przypisanego do konta.`,
+        `Konto razem z danymi usuniesz w aplikacji: Więcej, Konto, Usuń konto. Aby skorzystać z pozostałych praw albo usunąć konto bez logowania, napisz na ${CONTACT_EMAIL} z adresu przypisanego do konta.`,
         'Masz też prawo złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (ul. Stawki 2, 00-193 Warszawa, uodo.gov.pl).',
       ],
     },
@@ -158,7 +158,7 @@ const pl: PrivacyPolicy = {
 
 const en: PrivacyPolicy = {
   title: 'Mealories Privacy Policy',
-  effectiveDate: 'Last updated: 9 December 2026',
+  effectiveDate: 'Last updated: 22 December 2026',
   intro:
     'This policy describes what data Mealories (mealories.com and the Android app) collects, why we process it, who we share it with and what rights you have.',
   sections: [
@@ -245,7 +245,7 @@ const en: PrivacyPolicy = {
     {
       title: '9. How long we keep data',
       items: [
-        'Account data and everything you add in the app: as long as you have an account. After you ask us to delete your account, we delete it within 30 days.',
+        'Account data and everything you add in the app: as long as you have an account. When you delete your account in the app, we delete it right away, and when you ask us by email, within 30 days. Public recipes and products then stay in the app without the author and without photos. If they contain your personal data, write to us and we will remove it.',
         'Material sent for import and its result: 7 days. After that it is deleted automatically during the daily cleanup, so within 8 days at the latest.',
         'Record of import attempts: 30 days. After that it is deleted automatically during the daily cleanup, so within 31 days at the latest.',
         'Notification subscription: until you turn notifications off, sign out or the browser subscription expires.',
@@ -270,7 +270,7 @@ const en: PrivacyPolicy = {
       title: '12. Your rights',
       paragraphs: [
         'You have the right to access your data, rectify it, erase it, restrict its processing, port it and object to processing based on our legitimate interests. You can withdraw consent to the processing of health data at any time.',
-        `To use these rights, including deleting your account with all its data, write to ${CONTACT_EMAIL} from the email address linked to your account.`,
+        `You can delete your account with its data in the app: More, Account, Delete account. To use your other rights, or to delete your account without signing in, write to ${CONTACT_EMAIL} from the email address linked to your account.`,
         'You also have the right to lodge a complaint with the Polish data protection authority, the President of the Personal Data Protection Office (ul. Stawki 2, 00-193 Warszawa, uodo.gov.pl), or with the authority in your EU country.',
       ],
     },

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { HealthConsent } from './HealthConsent';
 
@@ -8,14 +8,22 @@ const mocks = vi.hoisted(() => ({
   applyProfile: vi.fn(),
   onLogout: vi.fn(),
   navigate: vi.fn(),
+  deleteAccount: vi.fn(),
+  onAccountDeleted: vi.fn(),
 }));
 
-vi.mock('../lib/apiClient', () => ({
-  api: { profile: { giveHealthConsent: mocks.giveHealthConsent } },
+vi.mock('../lib/apiClient', async importOriginal => ({
+  ...(await importOriginal<typeof import('../lib/apiClient')>()),
+  api: { profile: { giveHealthConsent: mocks.giveHealthConsent }, account: { delete: mocks.deleteAccount } },
 }));
 
 vi.mock('../lib/AppDataContext', () => ({
-  useAppData: () => ({ applyProfile: mocks.applyProfile, onLogout: mocks.onLogout }),
+  useAppData: () => ({
+    user: { userId: 'user-1', email: 'ola@example.com' },
+    applyProfile: mocks.applyProfile,
+    onLogout: mocks.onLogout,
+    onAccountDeleted: mocks.onAccountDeleted,
+  }),
 }));
 
 vi.mock('react-router-dom', async importOriginal => ({
@@ -98,5 +106,32 @@ describe('HealthConsent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Wyloguj się' }));
 
     expect(mocks.onLogout).toHaveBeenCalledOnce();
+  });
+
+  it('lets the user delete the account without giving consent', async () => {
+    mocks.deleteAccount.mockResolvedValue(undefined);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Usuń konto' }));
+    const sheet = within(screen.getByRole('alertdialog'));
+    fireEvent.click(sheet.getByRole('checkbox'));
+    await act(async () => {
+      fireEvent.click(sheet.getByRole('button', { name: 'Usuń konto' }));
+    });
+
+    expect(mocks.deleteAccount).toHaveBeenCalledOnce();
+    expect(mocks.onAccountDeleted).toHaveBeenCalledOnce();
+    expect(mocks.giveHealthConsent).not.toHaveBeenCalled();
+  });
+
+  it('goes back from the account to the consent', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
+
+    expect(screen.queryByRole('region', { name: 'Konto' })).toBeNull();
+    expect(consentBox()).toBeTruthy();
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n';
 import { useBottomSheet } from '../lib/bottomSheet';
@@ -14,6 +14,7 @@ export interface ConfirmSheetProps {
   tone?: 'danger' | 'neutral';
   busy?: boolean;
   confirmDisabled?: boolean;
+  acknowledgement?: string;
   secondaryAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
@@ -35,12 +36,14 @@ export function ConfirmSheet({
   tone = 'danger',
   busy = false,
   confirmDisabled = false,
+  acknowledgement,
   secondaryAction,
   onConfirm,
   onCancel,
   children,
 }: ConfirmSheetProps) {
   const ids = useId();
+  const [acknowledged, setAcknowledged] = useState(false);
   const questionId = `${ids}-question`;
   const titleId = `${ids}-title`;
   const descriptionId = `${ids}-description`;
@@ -79,6 +82,18 @@ export function ConfirmSheet({
           {detail && <p className="mt-1.5 text-sm text-on-surface-variant line-clamp-2 break-words">{detail}</p>}
           {children && <div className="mt-4">{children}</div>}
           {description && <p id={descriptionId} className="mt-3 text-[15px] leading-relaxed text-on-surface-variant">{description}</p>}
+          {acknowledgement && (
+            <label className="mt-4 flex items-center gap-3 rounded-[18px] bg-surface-container-low p-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acknowledged}
+                disabled={busy}
+                onChange={event => setAcknowledged(event.target.checked)}
+                className="w-5 h-5 shrink-0 accent-[var(--color-primary)]"
+              />
+              <span className="flex-1 min-w-0 text-[15px] font-semibold leading-snug text-on-surface">{acknowledgement}</span>
+            </label>
+          )}
         </div>
         <div className="shrink-0 px-6 pt-7 pb-safe-6 flex flex-col gap-2.5">
           {secondaryAction && (
@@ -104,7 +119,7 @@ export function ConfirmSheet({
             <button
               type="button"
               onClick={onConfirm}
-              disabled={busy || confirmDisabled}
+              disabled={busy || confirmDisabled || (!!acknowledgement && !acknowledged)}
               className={`flex-1 min-w-0 h-14 px-3 rounded-2xl font-bold leading-tight flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-50 ${CONFIRM_TONE[tone]}`}
             >
               {busy && <span aria-hidden="true" className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />}

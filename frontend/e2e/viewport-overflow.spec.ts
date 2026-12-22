@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockApi } from './mockApi';
+import { API_URL, mockApi } from './mockApi';
 
 const VIEWPORT_HEIGHT = 844;
 const NARROW_PHONE_WIDTHS = [320, 340, 390];
@@ -114,4 +114,34 @@ for (const width of PHONE_WIDTHS) {
     await expect(page.getByRole('button', { name: 'Importuj 2 przepisy' })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
+}
+
+for (const locale of ['pl-PL', 'en-US']) {
+  for (const width of PHONE_WIDTHS) {
+    test.describe(`account deletion in ${locale}`, () => {
+      test.use({ locale });
+
+      test(`fits at ${width}px`, async ({ page }) => {
+        const english = locale === 'en-US';
+        await mockApi(page);
+        await page.route(`${API_URL}/api/auth/me`, route => route.fulfill({
+          json: { user_id: 'u1', email: 'konstantynopolitanczykowianeczka.kowalska@example.com', name: 'Test', role: 'USER' },
+        }));
+        await page.setViewportSize({ width, height: 640 });
+        await page.goto('/profile');
+        await page.getByRole('button', { name: english ? /^Account/ : /^Konto/ }).click();
+        const deleteName = english ? 'Delete account' : 'Usuń konto';
+        await page.getByRole('button', { name: deleteName }).click();
+        const sheet = page.getByRole('alertdialog');
+        await sheet.getByRole('checkbox').check();
+
+        await expect(sheet.getByRole('button', { name: deleteName })).toBeInViewport({ ratio: 1 });
+        await expect(sheet.getByRole('button', { name: deleteName })).toBeEnabled();
+        const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role="alertdialog"] button, [role="alertdialog"] h2')]
+          .filter(element => element.scrollWidth > element.clientWidth).map(element => element.textContent));
+        expect(cut).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      });
+    });
+  }
 }

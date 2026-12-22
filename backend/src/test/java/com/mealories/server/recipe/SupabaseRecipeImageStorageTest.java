@@ -8,9 +8,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -132,5 +135,83 @@ class SupabaseRecipeImageStorageTest {
         storage.delete(OWNER_PHOTO, OWNER);
 
         server.verify();
+    }
+
+    @Test
+    void deletesTheWholeOwnerFolderExceptFilesStillInUse() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SupabaseRecipeImageStorage storage = new SupabaseRecipeImageStorage(
+                "https://project.supabase.example", "example-service-key", "recipe-images", builder);
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/list/recipe-images"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer example-service-key"))
+                .andExpect(content().json("{\"prefix\":\"" + OWNER + "\",\"limit\":1000,\"offset\":0}"))
+                .andRespond(withSuccess("[{\"name\":\"photo.jpg\",\"id\":\"1\"},{\"name\":\"unsaved.png\",\"id\":\"2\"},"
+                        + "{\"name\":\"shared.jpg\",\"id\":\"3\"}]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/recipe-images"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andExpect(header("apikey", "example-service-key"))
+                .andExpect(content().json("{\"prefixes\":[\"" + OWNER + "/photo.jpg\",\"" + OWNER + "/unsaved.png\"]}"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        storage.deleteAll(OWNER, url -> url.endsWith("/" + OWNER + "/shared.jpg"));
+
+        server.verify();
+    }
+
+    @Test
+    void sendsNoRemovalForAnEmptyFolder() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SupabaseRecipeImageStorage storage = new SupabaseRecipeImageStorage(
+                "https://project.supabase.example", "example-service-key", "recipe-images", builder);
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/list/recipe-images"))
+                .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+
+        storage.deleteAll(OWNER, url -> false);
+
+        server.verify();
+    }
+
+    @Test
+    void readsFurtherPagesOfALargeFolder() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SupabaseRecipeImageStorage storage = new SupabaseRecipeImageStorage(
+                "https://project.supabase.example", "example-service-key", "recipe-images", builder);
+        String fullPage = IntStream.range(0, 1000).mapToObj(number -> "{\"name\":\"" + number + ".jpg\"}")
+                .collect(Collectors.joining(",", "[", "]"));
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/list/recipe-images"))
+                .andRespond(withSuccess(fullPage, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/list/recipe-images"))
+                .andExpect(content().json("{\"offset\":1000}"))
+                .andRespond(withSuccess("[{\"name\":\"last.jpg\"}]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/recipe-images"))
+                .andRespond(withSuccess());
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/recipe-images"))
+                .andExpect(content().json("{\"prefixes\":[\"" + OWNER + "/last.jpg\"]}"))
+                .andRespond(withSuccess());
+
+        storage.deleteAll(OWNER, url -> false);
+
+        server.verify();
+    }
+
+    @Test
+    void reportsAFailedFolderRemoval() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        SupabaseRecipeImageStorage storage = new SupabaseRecipeImageStorage(
+                "https://project.supabase.example", "example-service-key", "recipe-images", builder);
+        server.expect(requestTo("https://project.supabase.example/storage/v1/object/list/recipe-images"))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+        assertThatThrownBy(() -> storage.deleteAll(OWNER, url -> false)).isInstanceOf(RestClientException.class);
+    }
+
+    @Test
+    void skipsTheFolderRemovalWithoutConfiguration() {
+        new SupabaseRecipeImageStorage(" ", null, "recipe-images").deleteAll(OWNER, url -> false);
     }
 }
