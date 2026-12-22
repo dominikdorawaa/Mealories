@@ -163,19 +163,27 @@ async function request<T>(
   }
 }
 
+async function loadAccount(source: TokenSource | null): Promise<AuthUser> {
+  const user = toAuthUser(await request<CurrentUserResponse>('GET', '/api/auth/me'));
+  if (tokenSource !== source) throw new Error(t('api.sessionExpired'));
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  return user;
+}
+
 export const api = {
   auth: {
     async signIn(source: TokenSource): Promise<AuthUser> {
       tokenSource = source;
       try {
-        const user = toAuthUser(await request<CurrentUserResponse>('GET', '/api/auth/me'));
-        if (tokenSource !== source) throw new Error(t('api.sessionExpired'));
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
-        return user;
+        return await loadAccount(source);
       } catch (error) {
         if (tokenSource === source) tokenSource = null;
         throw error;
       }
+    },
+
+    async refresh(): Promise<AuthUser> {
+      return loadAccount(tokenSource);
     },
 
     logout() {

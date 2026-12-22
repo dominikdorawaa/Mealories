@@ -171,6 +171,38 @@ describe('apiClient', () => {
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer token-2');
   });
 
+  it('loads the changed account without ending the session', async () => {
+    await signIn();
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...USER_RESPONSE, email: 'new@example.com' }));
+
+    const user = await api.auth.refresh();
+
+    expect(user.email).toBe('new@example.com');
+    expect(getStoredUser()?.email).toBe('new@example.com');
+    expect(hasSession()).toBe(true);
+  });
+
+  it('keeps the session when the changed account cannot be loaded', async () => {
+    await signIn();
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    await expect(api.auth.refresh()).rejects.toThrow('Failed to fetch');
+
+    expect(hasSession()).toBe(true);
+    expect(getStoredUser()?.email).toBe('alice@example.com');
+  });
+
+  it('does not bring the account back when the user signs out while it is refreshed', async () => {
+    await signIn();
+    fetchMock.mockResolvedValue(jsonResponse(200, USER_RESPONSE));
+
+    const refreshing = api.auth.refresh();
+    clearSession();
+
+    await expect(refreshing).rejects.toThrow(t('api.sessionExpired'));
+    expect(getStoredUser()).toBeNull();
+  });
+
   it('forgets the session when the backend does not accept the Clerk account', async () => {
     fetchMock.mockResolvedValue(jsonResponse(401, { error: 'Authentication required.' }));
 

@@ -14,8 +14,38 @@ export function useAuth() {
   };
 }
 
+function emailAddress(address: string) {
+  const resource = {
+    id: address,
+    emailAddress: address,
+    verification: { status: 'unverified' },
+    linkedTo: [],
+    prepareVerification: async () => resource,
+    attemptVerification: async () => {
+      throw { errors: [{ code: 'form_code_incorrect' }] };
+    },
+    destroy: async () => undefined,
+  };
+  return resource;
+}
+
+const user = {
+  firstName: 'Test',
+  passwordEnabled: true,
+  primaryEmailAddress: emailAddress('test@example.com'),
+  emailAddresses: [],
+  createEmailAddress: async ({ email }: { email: string }) => emailAddress(email),
+  updatePassword: async () => {
+    throw { errors: [{ code: 'form_password_incorrect' }] };
+  },
+};
+
 export function useUser() {
-  return { isLoaded: true, isSignedIn: true, user: { firstName: 'Test', primaryEmailAddress: { emailAddress: 'test@example.com' } } };
+  return { isLoaded: true, isSignedIn: true, user };
+}
+
+export function useReverification(fetcher: (...args: unknown[]) => Promise<unknown>, options?: { passReverificationResult?: boolean }) {
+  return (...args: unknown[]) => (options?.passReverificationResult ? fetcher(undefined, ...args) : fetcher(...args));
 }
 
 export function useSignIn() {

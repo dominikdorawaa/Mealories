@@ -29,9 +29,10 @@ vi.mock('./pages/Login', () => ({
 }));
 vi.mock('./lib/pushNotifications', () => ({ forgetSubscription: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./lib/AppDataContext', () => ({
-  AppDataProvider: ({ user, onAccountDeleted, children }: { user: { email: string } | null; onAccountDeleted: () => void; children: React.ReactNode }) => (
+  AppDataProvider: ({ user, onAccountDeleted, refreshUser, children }: { user: { email: string } | null; onAccountDeleted: () => void; refreshUser: () => Promise<unknown>; children: React.ReactNode }) => (
     <>
       <button type="button" onClick={onAccountDeleted}>account deleted</button>
+      <button type="button" onClick={() => void refreshUser()}>email changed</button>
       <div data-testid="user">{user?.email ?? 'signed-out'}</div>
       {children}
     </>
@@ -171,6 +172,19 @@ describe('App', () => {
     expect(window.location.pathname).toBe('/login');
     expect(forgetSubscription).toHaveBeenCalled();
     expect(Object.keys(localStorage).filter(key => key.startsWith('mp_'))).toEqual([]);
+  });
+
+  it('shows the new email after it changes, using a new token', async () => {
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue(USER);
+    const refresh = vi.spyOn(api.auth, 'refresh').mockResolvedValue({ ...USER, email: 'new@example.com' });
+    render(<App />);
+    await screen.findByText('plan');
+
+    await act(async () => screen.getByText('email changed').click());
+
+    expect(screen.getByTestId('user').textContent).toBe('new@example.com');
+    expect(clerk.getToken).toHaveBeenCalledWith({ skipCache: true });
+    expect(clerk.getToken.mock.invocationCallOrder[0]).toBeLessThan(refresh.mock.invocationCallOrder[0]);
   });
 
   it('shows the privacy policy without signing in', () => {

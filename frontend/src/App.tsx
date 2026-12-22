@@ -99,6 +99,13 @@ function AppRoutes() {
     leaveAccount().catch(() => window.location.reload());
   };
 
+  const refreshUser = async () => {
+    await getToken({ skipCache: true });
+    const refreshed = await api.auth.refresh();
+    setSession(current => (current?.user ? { ...current, user: refreshed } : current));
+    return refreshed;
+  };
+
   const sessionReady = isLoaded && (!isSignedIn || session?.clerkUserId === userId);
   const user = isSignedIn && session?.clerkUserId === userId ? session.user : null;
 
@@ -125,7 +132,7 @@ function AppRoutes() {
   const signedOut = accountDeleted ? '/login' : signedOutPath();
 
   return (
-    <AppDataProvider user={user} onLogout={handleLogout} onAccountDeleted={handleAccountDeleted}>
+    <AppDataProvider user={user} onLogout={handleLogout} onAccountDeleted={handleAccountDeleted} refreshUser={refreshUser}>
       <FeatureTipsProvider>
         <SavedFoodProvider>
           <ShoppingOutboxProvider>
