@@ -145,7 +145,12 @@ function AppRoutes() {
                 element={
                   <>
                     <AppLoading message={t('auth.ssoCallback')} />
-                    <AuthenticateWithRedirectCallback signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/onboarding" />
+                    <AuthenticateWithRedirectCallback
+                      signInUrl="/login"
+                      signUpUrl="/sign-up"
+                      signInFallbackRedirectUrl="/"
+                      signUpFallbackRedirectUrl="/onboarding"
+                    />
                   </>
                 }
               />

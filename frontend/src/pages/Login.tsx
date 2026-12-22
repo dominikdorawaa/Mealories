@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useSignIn, useSignUp } from '@clerk/react';
+import { useClerk, useSignIn, useSignUp } from '@clerk/react';
 import { ArrowLeft } from 'lucide-react';
 import { t } from '../i18n';
 import { AuthField, CODE_LENGTH, CodeField, GoogleButton, PasswordRule, SubmitButton } from '../components/auth/AuthControls';
@@ -49,6 +49,7 @@ function initialEmail(state: unknown): string {
 export function Login({ mode = 'sign-in', error = null, notice = null }: LoginProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const clerk = useClerk();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const [step, setStep] = useState<Step>('form');
@@ -112,10 +113,17 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
   const continueWithGoogle = async () => {
     setErrors({});
     setBusy('google');
-    const params = { strategy: 'oauth_google' as const, redirectUrl: DESTINATIONS[mode], redirectCallbackUrl: SSO_CALLBACK_PATH };
-    const { error: ssoError } = signingUp ? await signUp.sso(params) : await signIn.sso(params);
-    if (ssoError) fail(ssoError);
-    else setBusy(null);
+    try {
+      if (signingUp) {
+        const { error: ssoError } = await signUp.sso({ strategy: 'oauth_google', redirectUrl: DESTINATIONS[mode], redirectCallbackUrl: SSO_CALLBACK_PATH });
+        if (ssoError) return fail(ssoError);
+      } else {
+        await clerk.client!.signIn.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: SSO_CALLBACK_PATH, redirectUrlComplete: DESTINATIONS[mode] });
+      }
+      setBusy(null);
+    } catch (cause) {
+      fail(cause);
+    }
   };
 
   const signInWithPassword = async () => {

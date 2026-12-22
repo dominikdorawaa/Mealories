@@ -15,9 +15,11 @@ const failure = (code: string): Result => Promise.resolve({ error: { errors: [{ 
 const clerk = vi.hoisted(() => ({
   signIn: {} as Record<string, unknown>,
   signUp: {} as Record<string, unknown>,
+  authenticateWithRedirect: vi.fn(),
 }))
 
 vi.mock('@clerk/react', () => ({
+  useClerk: () => ({ client: { signIn: { authenticateWithRedirect: clerk.authenticateWithRedirect } } }),
   useSignIn: () => ({ signIn: clerk.signIn }),
   useSignUp: () => ({ signUp: clerk.signUp }),
 }))
@@ -29,6 +31,7 @@ function finalizeTo() {
 }
 
 function freshClerk() {
+  clerk.authenticateWithRedirect.mockReset().mockResolvedValue(undefined)
   clerk.signIn = {
     status: 'needs_first_factor',
     supportedSecondFactors: [],
@@ -501,7 +504,7 @@ describe('Login screen', () => {
     renderAt('/login')
     await click('Kontynuuj z Google')
 
-    expect(signInMethods().sso).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/', redirectCallbackUrl: '/sso-callback' })
+    expect(clerk.authenticateWithRedirect).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/sso-callback', redirectUrlComplete: '/' })
     expect(screen.getByRole('button', { name: 'Kontynuuj z Google' }).hasAttribute('disabled')).toBe(false)
 
     cleanup()
@@ -511,13 +514,36 @@ describe('Login screen', () => {
     expect(signUpMethods().sso).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/onboarding', redirectCallbackUrl: '/sso-callback' })
   })
 
+  it('opens Google again after an unfinished sign-in attempt', async () => {
+    signInMethods().password.mockImplementation(() => failure('form_password_incorrect'))
+    renderAt('/login')
+
+    type('E-mail', 'ania@example.com')
+    type('Hasło', 'secret123')
+    await submit()
+
+    await click('Kontynuuj z Google')
+
+    expect(clerk.authenticateWithRedirect).toHaveBeenCalledOnce()
+    expect(signInMethods().sso).not.toHaveBeenCalled()
+  })
+
   it('shows when Google sign-in was interrupted', async () => {
-    signInMethods().sso.mockImplementation(() => failure('oauth_access_denied'))
+    clerk.authenticateWithRedirect.mockRejectedValue({ errors: [{ code: 'oauth_access_denied' }] })
     renderAt('/login')
 
     await click('Kontynuuj z Google')
 
     expect(screen.getByRole('alert').textContent).toBe('Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.')
+  })
+
+  it('shows an error when Google sign-up cannot start', async () => {
+    signUpMethods().sso.mockImplementation(() => failure('too_many_requests'))
+    renderAt('/sign-up')
+
+    await click('Kontynuuj z Google')
+
+    expect(screen.getByRole('alert').textContent).toBe('Za dużo prób. Odczekaj chwilę i spróbuj ponownie.')
   })
 
   it('asks for the email before sending a password reset code', async () => {

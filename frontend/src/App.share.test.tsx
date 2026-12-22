@@ -11,6 +11,7 @@ vi.mock('@clerk/react', () => ({
   ClerkProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: 'user_clerk', getToken: async () => 'token', signOut: async () => undefined }),
   AuthenticateWithRedirectCallback: () => null,
+  useClerk: () => ({ client: null }),
   useSignIn: () => ({ signIn: {} }),
   useSignUp: () => ({ signUp: {} }),
 }));

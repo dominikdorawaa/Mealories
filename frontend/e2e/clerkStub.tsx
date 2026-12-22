@@ -18,6 +18,10 @@ export function useUser() {
   return { isLoaded: true, isSignedIn: true, user: { firstName: 'Test', primaryEmailAddress: { emailAddress: 'test@example.com' } } };
 }
 
+export function useClerk() {
+  return { client: null };
+}
+
 export function useSignIn() {
   return { isLoaded: true, signIn: null, setActive: async () => undefined };
 }

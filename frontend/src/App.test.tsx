@@ -14,8 +14,8 @@ const clerk = vi.hoisted(() => ({
 vi.mock('@clerk/react', () => ({
   ClerkProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => ({ ...clerk.auth, getToken: clerk.getToken, signOut: clerk.signOut }),
-  AuthenticateWithRedirectCallback: (props: { signInFallbackRedirectUrl: string; signUpFallbackRedirectUrl: string }) => (
-    <div>sso-callback {props.signInFallbackRedirectUrl} {props.signUpFallbackRedirectUrl}</div>
+  AuthenticateWithRedirectCallback: (props: { signInUrl?: string; signUpUrl?: string; signInFallbackRedirectUrl: string; signUpFallbackRedirectUrl: string }) => (
+    <div>sso-callback {props.signInUrl} {props.signUpUrl} {props.signInFallbackRedirectUrl} {props.signUpFallbackRedirectUrl}</div>
   ),
 }));
 vi.mock('./pages/Login', () => ({
@@ -91,7 +91,7 @@ describe('App', () => {
 
     render(<App />);
 
-    expect(await screen.findByText('sso-callback / /onboarding')).toBeTruthy();
+    expect(await screen.findByText('sso-callback /login /sign-up / /onboarding')).toBeTruthy();
     expect(screen.getByText(t('auth.ssoCallback'))).toBeTruthy();
   });
 
