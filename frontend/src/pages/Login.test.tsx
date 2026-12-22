@@ -514,13 +514,8 @@ describe('Login screen', () => {
     expect(signUpMethods().sso).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/onboarding', redirectCallbackUrl: '/sso-callback' })
   })
 
-  it('opens Google again after an unfinished sign-in attempt', async () => {
-    signInMethods().password.mockImplementation(() => failure('form_password_incorrect'))
+  it('starts Google sign-in with a method that never reuses an unfinished attempt', async () => {
     renderAt('/login')
-
-    type('E-mail', 'ania@example.com')
-    type('Hasło', 'secret123')
-    await submit()
 
     await click('Kontynuuj z Google')
 

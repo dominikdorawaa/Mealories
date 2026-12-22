@@ -115,10 +115,10 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
     setBusy('google');
     try {
       if (signingUp) {
-        const { error: ssoError } = await signUp.sso({ strategy: 'oauth_google', redirectUrl: DESTINATIONS[mode], redirectCallbackUrl: SSO_CALLBACK_PATH });
+        const { error: ssoError } = await signUp.sso({ strategy: 'oauth_google', redirectUrl: DESTINATIONS['sign-up'], redirectCallbackUrl: SSO_CALLBACK_PATH });
         if (ssoError) return fail(ssoError);
       } else {
-        await clerk.client!.signIn.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: SSO_CALLBACK_PATH, redirectUrlComplete: DESTINATIONS[mode] });
+        await clerk.client!.signIn.authenticateWithRedirect({ strategy: 'oauth_google', redirectUrl: SSO_CALLBACK_PATH, redirectUrlComplete: DESTINATIONS['sign-in'] });
       }
       setBusy(null);
     } catch (cause) {
