@@ -40,7 +40,7 @@ const pl: LegalDocument = {
       paragraphs: [
         'Mealories podaje wartości szacunkowe, które nie są poradą medyczną ani dietetyczną. Wyliczenia opierają się na ogólnych wzorach i danych, które podajesz, więc Twoje rzeczywiste zapotrzebowanie może być inne.',
         'Wartości odżywcze i składy produktów pochodzą między innymi z otwartych baz danych, a przy imporcie część wartości może oszacować sztuczna inteligencja, dlatego mogą zawierać błędy. Jeśli masz alergię lub nietolerancję, zawsze sprawdź etykietę produktu.',
-        'Zanim zmienisz dietę, porozmawiaj z lekarzem lub dietetykiem, zwłaszcza jeśli jesteś w ciąży, karmisz piersią, chorujesz, przyjmujesz leki albo zmagasz się teraz lub w przeszłości z zaburzeniami odżywiania.',
+        'Zanim zmienisz dietę, porozmawiaj z lekarzem lub dietetykiem, zwłaszcza jeśli jesteś w ciąży, karmisz piersią, chorujesz, przyjmujesz leki albo zaburzenia odżywiania dotyczą Cię teraz lub dotyczyły w przeszłości.',
       ],
     },
     {
@@ -66,7 +66,7 @@ const pl: LegalDocument = {
         'Naruszać praw autorskich, prywatności lub innych praw.',
         'Publikować reklam i spamu.',
         'Omijać limitów i zabezpieczeń, zakłócać działania serwisu lub masowo pobierać z niego danych.',
-        'Korzystać z cudzego konta bez zgody właściciela.',
+        'Korzystać z cudzego konta.',
       ],
     },
     {
@@ -138,7 +138,7 @@ const en: LegalDocument = {
       ],
       closing: [
         'Mealories is free to use.',
-        'You need a device with internet access, an up-to-date browser with JavaScript and cookies turned on, and an email address. The cost of your internet connection depends on your operator.',
+        'You need a device with internet access, an up-to-date browser with JavaScript and cookies turned on, and an email address. The cost of your internet connection depends on your provider.',
       ],
     },
     {
@@ -181,7 +181,7 @@ const en: LegalDocument = {
         'Infringing copyright, privacy or other rights.',
         'Publishing advertising or spam.',
         'Bypassing limits or security measures, disrupting the service or collecting data from it in bulk.',
-        'Using someone else\'s account without their permission.',
+        'Using someone else\'s account.',
       ],
     },
     {

@@ -1,5 +1,7 @@
 import { calorieTarget } from '../../lib/calorieTarget';
 
+export const MIN_AGE = 16;
+
 export interface SettingsProfile {
   display_name: string;
   gender: string;
@@ -35,7 +37,7 @@ export function toSettingsProfile(data: Record<string, unknown> | null | undefin
   return {
     display_name: typeof source.display_name === 'string' ? source.display_name : '',
     gender: source.gender === 'male' ? 'male' : 'female',
-    age: numberOr(source.age, 30),
+    age: Math.max(MIN_AGE, numberOr(source.age, 30)),
     height: numberOr(source.height, 170),
     weight,
     target_weight: numberOr(source.target_weight, weight),

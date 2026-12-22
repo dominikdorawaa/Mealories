@@ -7,6 +7,7 @@ import { TextField } from '../TextField';
 
 type NumberStepperProps = {
   label: string;
+  describedBy?: string;
   value: number;
   onChange: (value: number) => void;
   min: number;
@@ -23,7 +24,7 @@ function roundTo(value: number, decimals: number): number {
   return Math.round(value * factor) / factor;
 }
 
-export function NumberStepper({ label, value, onChange, min, max, step, decimals = 0, unit, accent = false, disabled = false }: NumberStepperProps) {
+export function NumberStepper({ label, describedBy, value, onChange, min, max, step, decimals = 0, unit, accent = false, disabled = false }: NumberStepperProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (next: number) => roundTo(Math.min(max, Math.max(min, next)), decimals);
   const safeValue = Number.isFinite(value) ? value : min;
@@ -55,6 +56,7 @@ export function NumberStepper({ label, value, onChange, min, max, step, decimals
           {...selectOnFocusProps}
           inputMode={decimals > 0 ? 'decimal' : 'numeric'}
           aria-label={label}
+          aria-describedby={describedBy}
           disabled={disabled}
           value={shown}
           onFocus={event => {

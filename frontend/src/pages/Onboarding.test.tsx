@@ -236,6 +236,13 @@ describe('Onboarding guided setup', () => {
     expect((screen.getByLabelText('Wiek') as HTMLInputElement).value).toBe('16')
   })
 
+  it('raises an age below 16 from an older unfinished setup', () => {
+    localStorage.setItem('mp_onboarding_draft', JSON.stringify({ step: 'body', goal: 'maintain', profile: { age: 14, weight: 80 }, targetTouched: false, owner: 'user-1' }))
+    renderOnboarding()
+
+    expect((screen.getByLabelText('Wiek') as HTMLInputElement).value).toBe('16')
+  })
+
   it('remembers the progress after the app is closed', () => {
     renderOnboarding()
     next()

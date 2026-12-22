@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { rememberSettingsEntry } from '../../lib/settingsReturn';
 import { getLanguage, setLanguage, t, type Language } from '../../i18n';
 import { ProductDataAttribution } from '../ProductDataAttribution';
 import { ConfirmSheet } from '../ConfirmSheet';
@@ -28,6 +29,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   const [language, setChosenLanguage] = useState<Language>(getLanguage);
   const [productLanguage, setProductLanguage] = useState<Language>('pl');
   const navigate = useNavigate();
+  const location = useLocation();
   const { profile, applyProfile, saveProfile } = useAppData();
   const [kitchenFractions, setKitchenFractions] = useState<boolean>(profile?.kitchen_fractions !== false);
   const [amountFormatFailed, setAmountFormatFailed] = useState(false);
@@ -66,7 +68,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   };
 
   const openLegalPage = (path: string) => {
-    navigate('/profile', { replace: true, state: { page: 'app' } });
+    rememberSettingsEntry(location.key);
     navigate(path);
   };
 

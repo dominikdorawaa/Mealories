@@ -25,6 +25,7 @@ import { t, type MessageKey } from '../i18n';
 import { calorieTarget, manualPace } from '../lib/calorieTarget';
 import type { MealSetting } from '../lib/mealSettings';
 import { mealColor, profileMealTypes } from '../lib/mealTypes';
+import { forgetSettingsEntry, isSettingsEntry } from '../lib/settingsReturn';
 import { getThemePreference } from '../lib/theme';
 
 type Page = 'profile' | 'weight' | 'goal' | 'activity' | 'targets' | 'breakdown' | 'meals' | 'appearance' | 'notifications' | 'app';
@@ -48,10 +49,6 @@ function mealsFrom(data: Record<string, unknown>): MealSetting[] {
   return profileMealTypes({ meal_config: parseJson(data.meal_config), visible_meals: parseJson(data.visible_meals) });
 }
 
-function initialStack(state: unknown): Page[] {
-  return (state as { page?: unknown } | null)?.page === 'app' ? ['app'] : [];
-}
-
 export function Profile() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,7 +56,7 @@ export function Profile() {
   const [savedProfile, setSavedProfile] = useState<SettingsProfile | null>(null);
   const [savedMeals, setSavedMeals] = useState<MealSetting[] | null>(null);
   const [fetched, setFetched] = useState<Record<string, unknown> | null>(null);
-  const [stack, setStack] = useState<Page[]>(() => initialStack(location.state));
+  const [stack, setStack] = useState<Page[]>(() => (isSettingsEntry(location.key) ? ['app'] : []));
   const [toast, setToast] = useState<string | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [themeLabel, setThemeLabel] = useState(() => t(THEME_LABEL[getThemePreference()]));
@@ -77,6 +74,8 @@ export function Profile() {
       active = false;
     };
   }, [cachedProfile]);
+
+  useEffect(() => forgetSettingsEntry(), []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
