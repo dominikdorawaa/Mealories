@@ -25,7 +25,7 @@ import { t, type MessageKey } from '../i18n';
 import { calorieTarget, manualPace } from '../lib/calorieTarget';
 import type { MealSetting } from '../lib/mealSettings';
 import { mealColor, profileMealTypes } from '../lib/mealTypes';
-import { forgetSettingsEntry, isSettingsEntry } from '../lib/settingsReturn';
+import { forgetPage, rememberedPage } from '../lib/pageReturn';
 import { getThemePreference } from '../lib/theme';
 
 type Page = 'profile' | 'weight' | 'goal' | 'activity' | 'targets' | 'breakdown' | 'meals' | 'appearance' | 'notifications' | 'app';
@@ -56,7 +56,7 @@ export function Profile() {
   const [savedProfile, setSavedProfile] = useState<SettingsProfile | null>(null);
   const [savedMeals, setSavedMeals] = useState<MealSetting[] | null>(null);
   const [fetched, setFetched] = useState<Record<string, unknown> | null>(null);
-  const [stack, setStack] = useState<Page[]>(() => (isSettingsEntry(location.key) ? ['app'] : []));
+  const [stack, setStack] = useState<Page[]>(() => rememberedPage<Page[]>(location.key) ?? []);
   const [toast, setToast] = useState<string | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [themeLabel, setThemeLabel] = useState(() => t(THEME_LABEL[getThemePreference()]));
@@ -75,7 +75,7 @@ export function Profile() {
     };
   }, [cachedProfile]);
 
-  useEffect(() => forgetSettingsEntry(), []);
+  useEffect(() => forgetPage(), []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 

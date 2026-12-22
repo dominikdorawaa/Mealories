@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { rememberSettingsEntry } from '../../lib/settingsReturn';
+import { rememberPage } from '../../lib/pageReturn';
 import { getLanguage, setLanguage, t, type Language } from '../../i18n';
 import { ProductDataAttribution } from '../ProductDataAttribution';
 import { ConfirmSheet } from '../ConfirmSheet';
@@ -68,7 +68,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   };
 
   const openLegalPage = (path: string) => {
-    rememberSettingsEntry(location.key);
+    rememberPage(location.key, ['app']);
     navigate(path);
   };
 

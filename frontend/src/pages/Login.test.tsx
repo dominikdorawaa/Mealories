@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Login, RESEND_SECONDS } from './Login'
+import { Privacy } from './Privacy'
 import { Terms } from './Terms'
 import { setLanguage } from '../i18n'
 
@@ -74,6 +75,7 @@ function renderAt(path: '/login' | '/sign-up', props: { error?: string | null } 
         <Route path="/login" element={<Login key="sign-in" {...props} />} />
         <Route path="/sign-up" element={<Login key="sign-up" mode="sign-up" {...props} />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -166,16 +168,27 @@ describe('Login screen', () => {
     expect(link.closest('p')?.textContent).toBe('By creating an account with Google or email, you accept the terms of service.')
   })
 
-  it('keeps the typed email after reading the terms', async () => {
+  it.each([
+    ['regulamin', 'Regulamin Mealories'],
+    ['polityka prywatności', 'Polityka prywatności Mealories'],
+  ])('keeps the typed email and password after reading %s', async (link, title) => {
     renderAt('/sign-up')
     type('E-mail', 'ania@example.com')
+    type('Hasło', 'a-long-test-password')
 
-    await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'regulamin' })) })
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Regulamin Mealories')
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: link })) })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title)
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.history.state])).not.toContain('a-long-test-password')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Wróć' })) })
 
     expect(screen.getByRole('button', { name: 'Załóż konto', pressed: true })).toBeTruthy()
     expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ania@example.com')
+    expect((screen.getByLabelText('Hasło') as HTMLInputElement).value).toBe('a-long-test-password')
+    cleanup()
+
+    renderAt('/sign-up')
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Hasło') as HTMLInputElement).value).toBe('')
   })
 
   it('keeps the typed email when switching between sign-in and sign-up', async () => {
