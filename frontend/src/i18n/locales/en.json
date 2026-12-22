@@ -645,6 +645,7 @@
   "settings.profile.male": "Male",
   "settings.profile.age": "Age",
   "settings.profile.ageValue": "{age} years",
+  "settings.profile.ageMinimum": "{age} or over",
   "settings.profile.height": "Height",
   "settings.profile.why": "We only use this data to estimate how much you burn at rest.",
   "settings.weight.current": "Now",

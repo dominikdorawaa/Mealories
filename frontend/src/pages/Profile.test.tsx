@@ -363,6 +363,7 @@ describe('Profile details', () => {
     fireEvent.click(screen.getByRole('button', { name: /Profil/ }));
     const details = page('Profil');
     fireEvent.click(details.getByRole('button', { name: 'Edytuj' }));
+    expect(details.getByText('Od 16 lat')).toBeTruthy();
     const age = details.getByLabelText('Wiek') as HTMLInputElement;
     fireEvent.focus(age);
     fireEvent.change(age, { target: { value: '15' } });

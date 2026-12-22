@@ -1,7 +1,5 @@
 import { calorieTarget } from '../../lib/calorieTarget';
 
-export const MIN_AGE = 16;
-
 export interface SettingsProfile {
   display_name: string;
   gender: string;

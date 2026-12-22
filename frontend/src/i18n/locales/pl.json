@@ -645,6 +645,7 @@
   "settings.profile.male": "Mężczyzna",
   "settings.profile.age": "Wiek",
   "settings.profile.ageValue": "{age} lat",
+  "settings.profile.ageMinimum": "Od {age} lat",
   "settings.profile.height": "Wzrost",
   "settings.profile.why": "Te dane służą tylko do wyliczenia, ile spalasz w spoczynku.",
   "settings.weight.current": "Teraz",

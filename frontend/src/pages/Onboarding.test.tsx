@@ -230,6 +230,7 @@ describe('Onboarding guided setup', () => {
   it('does not accept an age under 16', () => {
     renderOnboarding()
     next()
+    expect(screen.getByText('Od 16 lat')).toBeTruthy()
     typeInto('Wiek', '15')
 
     expect((screen.getByLabelText('Wiek') as HTMLInputElement).value).toBe('16')
