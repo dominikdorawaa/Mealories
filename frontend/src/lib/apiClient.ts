@@ -187,6 +187,12 @@ export const api = {
     },
   },
 
+  account: {
+    async delete(): Promise<void> {
+      return request<void>('DELETE', '/api/account');
+    }
+  },
+
   profile: {
     async get(): Promise<ApiProfile> {
       return request<ApiProfile>('GET', '/api/profile');

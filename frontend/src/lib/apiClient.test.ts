@@ -302,6 +302,7 @@ describe('apiClient recipes', () => {
 
 describe('apiClient typed endpoints', () => {
   it.each([
+    ['account deletion', () => api.account.delete(), 'DELETE', '/api/account', undefined],
     ['profile', () => api.profile.get(), 'GET', '/api/profile', undefined],
     ['profile update', () => api.profile.update({ goal: 'reduce' }), 'PUT', '/api/profile', { goal: 'reduce' }],
     ['health consent', () => api.profile.giveHealthConsent(), 'POST', '/api/profile/health-consent', undefined],

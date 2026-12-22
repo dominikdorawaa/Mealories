@@ -701,3 +701,16 @@ describe('Notification settings', () => {
     expect(await page('Powiadomienia').findByText(/Ta przeglądarka nie obsługuje powiadomień/)).toBeTruthy();
   });
 });
+
+describe('Profile account', () => {
+  it('opens the account page even when the profile failed to load', async () => {
+    mocks.profile = null;
+    mocks.profileStatus = 'failed';
+    renderProfile();
+    await act(async () => {});
+
+    fireEvent.click(screen.getByRole('button', { name: /Konto.*ola@example.com/ }));
+
+    expect(page('Konto').getByRole('button', { name: 'Usuń konto' })).toBeTruthy();
+  });
+});
