@@ -27,6 +27,8 @@ describe('Terms', () => {
     expect(heading()).toBe('Regulamin Mealories');
     expect(screen.getByText(/co najmniej 16 lat/)).toBeTruthy();
     expect(screen.getByText(/nie są poradą medyczną/)).toBeTruthy();
+    expect(screen.getByText(/Więcej, Konto, Usuń konto/)).toBeTruthy();
+    expect(screen.getByText(/Publiczne przepisy i produkty zostają w aplikacji bez autora/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'kontakt@mealories.com' }).getAttribute('href')).toBe('mailto:kontakt@mealories.com');
   });
 
@@ -38,6 +40,8 @@ describe('Terms', () => {
     expect(heading()).toBe('Mealories Terms of Service');
     expect(screen.getByText(/at least 16 years old/)).toBeTruthy();
     expect(screen.getByText(/not medical advice/)).toBeTruthy();
+    expect(screen.getByText(/More, Account, Delete account/)).toBeTruthy();
+    expect(screen.getByText(/Public recipes and products stay in the app without the author/)).toBeTruthy();
   });
 
   it('links to the privacy policy', () => {
