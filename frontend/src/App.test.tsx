@@ -142,6 +142,15 @@ describe('App', () => {
     expect(await screen.findByText('login-sign-in')).toBeTruthy();
   });
 
+  it('shows the terms of service without signing in', () => {
+    clerk.auth = { isLoaded: true, isSignedIn: false, userId: null };
+    window.history.pushState({}, '', '/terms');
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Regulamin Mealories' })).toBeTruthy();
+  });
+
   it('shows the privacy policy without signing in', () => {
     clerk.auth = { isLoaded: true, isSignedIn: false, userId: null };
     window.history.pushState({}, '', '/privacy');

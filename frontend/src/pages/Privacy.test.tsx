@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Privacy } from './Privacy';
 import { setLanguage } from '../i18n';
-import { CONTACT_EMAIL, privacyPolicy } from '../lib/privacyPolicy';
+import { CONTACT_EMAIL } from '../lib/legalDocument';
+import { privacyPolicy } from '../lib/privacyPolicy';
 
 function renderPrivacy(entries: string[] = ['/privacy'], index = entries.length - 1) {
   return render(
@@ -32,6 +33,12 @@ describe('Privacy', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(privacyPolicy('pl').sections.length);
     expect(screen.getByText(/Administratorem danych jest Mealories\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: CONTACT_EMAIL }).getAttribute('href')).toBe(`mailto:${CONTACT_EMAIL}`);
+  });
+
+  it('links to the terms of service', () => {
+    renderPrivacy();
+
+    expect(screen.getByRole('link', { name: 'Regulamin' }).getAttribute('href')).toBe('/terms');
   });
 
   it('uses the language saved in the app', () => {

@@ -14,6 +14,7 @@ import { HealthConsentRedirect } from './components/HealthConsentRedirect';
 import { Profile } from './pages/Profile';
 import { ProductDetails } from './pages/ProductDetails';
 import { Privacy } from './pages/Privacy';
+import { Terms } from './pages/Terms';
 import { AppDataProvider } from './lib/AppDataContext';
 import { FeatureTipsProvider } from './lib/FeatureTipsProvider';
 import { SavedFoodProvider } from './lib/SavedFoodProvider';
@@ -123,6 +124,7 @@ function AppRoutes() {
             {isLoggedIn && <HealthConsentRedirect />}
             <Routes>
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/terms" element={<Terms />} />
               <Route path="/login/*" element={!isLoggedIn ? <Login key="sign-in" error={signInError} /> : <Navigate to="/" />} />
               <Route path="/sign-up/*" element={!isLoggedIn ? <Login key="sign-up" mode="sign-up" error={signInError} /> : <Navigate to="/onboarding" />} />
               <Route

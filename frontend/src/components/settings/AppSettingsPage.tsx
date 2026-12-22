@@ -117,6 +117,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
           />
         )}
         <SettingsRow label={t('privacy.link')} onClick={() => navigate('/privacy')} />
+        <SettingsRow label={t('terms.link')} onClick={() => navigate('/terms')} />
         {consentGivenAt && <SettingsRow label={t('settings.privacy.withdraw')} onClick={() => setConfirmWithdraw(true)} danger />}
       </SettingsGroup>
       {withdrawFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.privacy.withdrawFailed')}</p>}

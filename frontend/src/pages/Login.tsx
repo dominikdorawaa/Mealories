@@ -333,15 +333,23 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
                 </SubmitButton>
               </div>
 
-              {signingUp && (
-                <p className="mt-3 text-center text-xs leading-relaxed text-on-surface-variant text-pretty">
-                  {t('auth.privacy.text')}{' '}
-                  <Link to="/privacy" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
-                    {t('auth.privacy.link')}
-                  </Link>
-                  .
-                </p>
-              )}
+              <p className="mt-3 text-center text-xs leading-relaxed text-on-surface-variant text-pretty">
+                {t('auth.terms.text')}{' '}
+                <Link to="/terms" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                  {t('auth.terms.link')}
+                </Link>
+                .
+                {signingUp && (
+                  <>
+                    {' '}
+                    {t('auth.privacy.text')}{' '}
+                    <Link to="/privacy" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                      {t('auth.privacy.link')}
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
               <div id="clerk-captcha" />
             </form>
           </>

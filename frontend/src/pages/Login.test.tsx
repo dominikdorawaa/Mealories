@@ -132,6 +132,13 @@ describe('Login screen', () => {
     expect(screen.queryByRole('link', { name: 'polityka prywatności' })).toBeNull()
   })
 
+  it.each(['/login', '/sign-up'] as const)('says on %s that creating an account means accepting the terms', path => {
+    renderAt(path)
+
+    expect(screen.getByText(/^Zakładając konto przez Google albo e-mailem, akceptujesz/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'regulamin' }).getAttribute('href')).toBe('/terms')
+  })
+
   it('starts sign-up with email and password and shows the password rule after focusing it', () => {
     renderAt('/sign-up')
 

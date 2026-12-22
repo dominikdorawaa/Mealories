@@ -49,6 +49,14 @@ describe('AppSettingsPage', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/privacy');
   });
 
+  it('links to the terms of service', () => {
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /Regulamin/ }));
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/terms');
+  });
+
   it('shows when the health data consent was given', () => {
     renderPage();
 
