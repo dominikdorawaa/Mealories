@@ -7,6 +7,8 @@ export interface AuthError {
   message: MessageKey;
 }
 
+export const GOOGLE_FAILED_QUERY = '?google=failed';
+
 const BY_CODE: Record<string, AuthError> = {
   form_identifier_not_found: { field: 'email', message: 'auth.error.accountNotFound' },
   form_password_incorrect: { field: 'password', message: 'auth.error.wrongPassword' },

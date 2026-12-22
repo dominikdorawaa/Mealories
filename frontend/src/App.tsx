@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Login } from './pages/Login';
+import { GOOGLE_FAILED_QUERY } from './lib/authErrors';
 import { Recipes } from './pages/Recipes';
 import { ShoppingList } from './pages/ShoppingList';
 import { Plan } from './pages/Plan';
@@ -145,7 +146,12 @@ function AppRoutes() {
                 element={
                   <>
                     <AppLoading message={t('auth.ssoCallback')} />
-                    <AuthenticateWithRedirectCallback signInFallbackRedirectUrl="/" signUpFallbackRedirectUrl="/onboarding" />
+                    <AuthenticateWithRedirectCallback
+                      signInUrl={`/login${GOOGLE_FAILED_QUERY}`}
+                      signUpUrl={`/sign-up${GOOGLE_FAILED_QUERY}`}
+                      signInFallbackRedirectUrl="/"
+                      signUpFallbackRedirectUrl="/onboarding"
+                    />
                   </>
                 }
               />

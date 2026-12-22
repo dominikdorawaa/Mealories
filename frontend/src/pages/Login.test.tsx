@@ -15,9 +15,11 @@ const failure = (code: string): Result => Promise.resolve({ error: { errors: [{ 
 const clerk = vi.hoisted(() => ({
   signIn: {} as Record<string, unknown>,
   signUp: {} as Record<string, unknown>,
+  authenticateWithRedirect: vi.fn(),
 }))
 
 vi.mock('@clerk/react', () => ({
+  useClerk: () => ({ client: { signIn: { authenticateWithRedirect: clerk.authenticateWithRedirect } } }),
   useSignIn: () => ({ signIn: clerk.signIn }),
   useSignUp: () => ({ signUp: clerk.signUp }),
 }))
@@ -29,6 +31,7 @@ function finalizeTo() {
 }
 
 function freshClerk() {
+  clerk.authenticateWithRedirect.mockReset().mockResolvedValue(undefined)
   clerk.signIn = {
     status: 'needs_first_factor',
     supportedSecondFactors: [],
@@ -68,7 +71,7 @@ function Where() {
   return <span data-testid="where">{useLocation().pathname}</span>
 }
 
-function renderAt(path: '/login' | '/sign-up', props: { error?: string | null; notice?: string | null } = {}) {
+function renderAt(path: string, props: { error?: string | null; notice?: string | null } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -501,7 +504,7 @@ describe('Login screen', () => {
     renderAt('/login')
     await click('Kontynuuj z Google')
 
-    expect(signInMethods().sso).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/', redirectCallbackUrl: '/sso-callback' })
+    expect(clerk.authenticateWithRedirect).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/sso-callback', redirectUrlComplete: '/' })
     expect(screen.getByRole('button', { name: 'Kontynuuj z Google' }).hasAttribute('disabled')).toBe(false)
 
     cleanup()
@@ -511,13 +514,62 @@ describe('Login screen', () => {
     expect(signUpMethods().sso).toHaveBeenCalledWith({ strategy: 'oauth_google', redirectUrl: '/onboarding', redirectCallbackUrl: '/sso-callback' })
   })
 
+  it('starts Google sign-in with a method that never reuses an unfinished attempt', async () => {
+    renderAt('/login')
+
+    await click('Kontynuuj z Google')
+
+    expect(clerk.authenticateWithRedirect).toHaveBeenCalledOnce()
+    expect(signInMethods().sso).not.toHaveBeenCalled()
+  })
+
   it('shows when Google sign-in was interrupted', async () => {
-    signInMethods().sso.mockImplementation(() => failure('oauth_access_denied'))
+    clerk.authenticateWithRedirect.mockRejectedValue({ errors: [{ code: 'oauth_access_denied' }] })
     renderAt('/login')
 
     await click('Kontynuuj z Google')
 
     expect(screen.getByRole('alert').textContent).toBe('Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.')
+  })
+
+  it.each([
+    ['/login', 'oauth_access_denied', 'Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.'],
+    ['/sign-up', 'oauth_access_denied', 'Logowanie przez Google zostało przerwane. Spróbuj jeszcze raz.'],
+    ['/login', 'user_locked', 'Za dużo prób. Odczekaj chwilę i spróbuj ponownie.'],
+    ['/sign-up', 'unexpected_code', 'Coś poszło nie tak. Spróbuj ponownie za chwilę.'],
+  ])('explains on %s why Google returned with %s', (path, code, message) => {
+    const verification = { error: { code } }
+    if (path === '/login') clerk.signIn.firstFactorVerification = verification
+    else clerk.signUp.verifications = { externalAccount: verification }
+
+    renderAt(`${path}?google=failed`)
+
+    expect(screen.getByRole('alert').textContent).toBe(message)
+  })
+
+  it('does not repeat an old Google error when the screen is opened again', () => {
+    clerk.signIn.firstFactorVerification = { error: { code: 'oauth_access_denied' } }
+
+    renderAt('/login')
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows no error when Google returned without one', () => {
+    clerk.signIn.firstFactorVerification = { error: null }
+
+    renderAt('/login?google=failed')
+
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('shows an error when Google sign-up cannot start', async () => {
+    signUpMethods().sso.mockImplementation(() => failure('too_many_requests'))
+    renderAt('/sign-up')
+
+    await click('Kontynuuj z Google')
+
+    expect(screen.getByRole('alert').textContent).toBe('Za dużo prób. Odczekaj chwilę i spróbuj ponownie.')
   })
 
   it('asks for the email before sending a password reset code', async () => {
