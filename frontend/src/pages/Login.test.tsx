@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Login, RESEND_SECONDS } from './Login'
+import { Terms } from './Terms'
 import { setLanguage } from '../i18n'
 
 type Result = Promise<{ error: unknown }>
@@ -72,6 +73,7 @@ function renderAt(path: '/login' | '/sign-up', props: { error?: string | null } 
       <Routes>
         <Route path="/login" element={<Login key="sign-in" {...props} />} />
         <Route path="/sign-up" element={<Login key="sign-up" mode="sign-up" {...props} />} />
+        <Route path="/terms" element={<Terms />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -154,6 +156,26 @@ describe('Login screen', () => {
     fireEvent.focus(screen.getByLabelText('Hasło'))
 
     expect(screen.getByText('Co najmniej 8 znaków')).toBeTruthy()
+  })
+
+  it('says in English that creating an account means accepting the terms', () => {
+    setLanguage('en')
+    renderAt('/login')
+
+    const link = screen.getByRole('link', { name: 'terms of service' })
+    expect(link.closest('p')?.textContent).toBe('By creating an account with Google or email, you accept the terms of service.')
+  })
+
+  it('keeps the typed email after reading the terms', async () => {
+    renderAt('/sign-up')
+    type('E-mail', 'ania@example.com')
+
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: 'regulamin' })) })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Regulamin Mealories')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Wróć' })) })
+
+    expect(screen.getByRole('button', { name: 'Załóż konto', pressed: true })).toBeTruthy()
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ania@example.com')
   })
 
   it('keeps the typed email when switching between sign-in and sign-up', async () => {

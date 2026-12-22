@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { BottomNav } from '../components/BottomNav';
@@ -48,13 +48,18 @@ function mealsFrom(data: Record<string, unknown>): MealSetting[] {
   return profileMealTypes({ meal_config: parseJson(data.meal_config), visible_meals: parseJson(data.visible_meals) });
 }
 
+function initialStack(state: unknown): Page[] {
+  return (state as { page?: unknown } | null)?.page === 'app' ? ['app'] : [];
+}
+
 export function Profile() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, profile: cachedProfile, profileStatus, refreshProfile, onLogout, saveProfile } = useAppData();
   const [savedProfile, setSavedProfile] = useState<SettingsProfile | null>(null);
   const [savedMeals, setSavedMeals] = useState<MealSetting[] | null>(null);
   const [fetched, setFetched] = useState<Record<string, unknown> | null>(null);
-  const [stack, setStack] = useState<Page[]>([]);
+  const [stack, setStack] = useState<Page[]>(() => initialStack(location.state));
   const [toast, setToast] = useState<string | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [themeLabel, setThemeLabel] = useState(() => t(THEME_LABEL[getThemePreference()]));

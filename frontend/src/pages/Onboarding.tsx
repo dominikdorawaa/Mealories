@@ -10,7 +10,7 @@ import { PaceChoice, PaceHint } from '../components/settings/WeightGoal';
 import { CalorieBreakdown } from '../components/settings/CalorieBreakdown';
 import { PrimaryButton, SettingsGroup, SettingsPage } from '../components/settings/SettingsUi';
 import { formatLongDate, formatWeight } from '../components/settings/settingsFormat';
-import { toSettingsProfile, withCalculatedTargets, type SettingsProfile } from '../components/settings/settingsProfile';
+import { MIN_AGE, toSettingsProfile, withCalculatedTargets, type SettingsProfile } from '../components/settings/settingsProfile';
 import { macroFillClass, type MacroKey } from '../lib/macroColors';
 import { useUser } from '@clerk/react';
 import { HealthConsentCheckbox } from '../components/HealthConsentCheckbox';
@@ -242,7 +242,7 @@ export function Onboarding() {
       </div>
       <SettingsGroup className="mt-2.5">
         <Row label={t('settings.profile.age')}>
-          <NumberStepper label={t('settings.profile.age')} value={profile.age} onChange={age => update({ age })} min={14} max={100} step={1} unit={t('settings.unit.years')} />
+          <NumberStepper label={t('settings.profile.age')} value={profile.age} onChange={age => update({ age })} min={MIN_AGE} max={100} step={1} unit={t('settings.unit.years')} />
         </Row>
         <Row label={t('settings.profile.height')}>
           <NumberStepper label={t('settings.profile.height')} value={profile.height} onChange={height => update({ height })} min={100} max={250} step={1} unit={t('settings.unit.cm')} />

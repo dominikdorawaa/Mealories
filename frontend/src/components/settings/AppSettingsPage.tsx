@@ -65,6 +65,11 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
     }
   };
 
+  const openLegalPage = (path: string) => {
+    navigate('/profile', { replace: true, state: { page: 'app' } });
+    navigate(path);
+  };
+
   return (
     <SettingsPage title={t('settings.app')} onBack={onBack} depth={depth}>
       <SettingsSectionLabel>{t('settings.units.height')}</SettingsSectionLabel>
@@ -116,8 +121,8 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
             value={t('settings.privacy.healthConsentGiven', { date: formatLongDate(new Date(consentGivenAt)) })}
           />
         )}
-        <SettingsRow label={t('privacy.link')} onClick={() => navigate('/privacy')} />
-        <SettingsRow label={t('terms.link')} onClick={() => navigate('/terms')} />
+        <SettingsRow label={t('privacy.link')} onClick={() => openLegalPage('/privacy')} />
+        <SettingsRow label={t('terms.link')} onClick={() => openLegalPage('/terms')} />
         {consentGivenAt && <SettingsRow label={t('settings.privacy.withdraw')} onClick={() => setConfirmWithdraw(true)} danger />}
       </SettingsGroup>
       {withdrawFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.privacy.withdrawFailed')}</p>}

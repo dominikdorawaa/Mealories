@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { NumberStepper } from './NumberStepper';
 import { cmToFeetInches, feetInchesToCm, formatHeight, readHeightUnit, type HeightUnit } from './settingsFormat';
 import { PrimaryButton, SecondaryButton, SettingsGroup, SettingsPage, SettingsRow } from './SettingsUi';
-import type { SettingsProfile } from './settingsProfile';
+import { MIN_AGE, type SettingsProfile } from './settingsProfile';
 import { TextField } from '../TextField';
 
 type ProfileDetailsPageProps = {
@@ -93,7 +93,7 @@ export function ProfileDetailsPage({ profile, accountName, depth, onBack, onSave
             </div>
             <div className="min-h-[66px] flex items-center justify-between gap-3">
               <span className="text-base font-medium text-on-surface">{t('settings.profile.age')}</span>
-              <NumberStepper label={t('settings.profile.age')} value={draft.age} onChange={age => update({ age })} min={1} max={100} step={1} unit={t('settings.unit.years')} />
+              <NumberStepper label={t('settings.profile.age')} value={draft.age} onChange={age => update({ age })} min={MIN_AGE} max={100} step={1} unit={t('settings.unit.years')} />
             </div>
             <div className="min-h-[66px] py-2.5 flex items-center justify-between gap-3">
               <span className="text-base font-medium text-on-surface">{t('settings.profile.height')}</span>

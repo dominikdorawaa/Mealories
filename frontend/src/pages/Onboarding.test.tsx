@@ -227,6 +227,14 @@ describe('Onboarding guided setup', () => {
     expect(heading()).toBe('Jak wygląda Twój zwykły dzień?')
   })
 
+  it('does not accept an age under 16', () => {
+    renderOnboarding()
+    next()
+    typeInto('Wiek', '15')
+
+    expect((screen.getByLabelText('Wiek') as HTMLInputElement).value).toBe('16')
+  })
+
   it('remembers the progress after the app is closed', () => {
     renderOnboarding()
     next()

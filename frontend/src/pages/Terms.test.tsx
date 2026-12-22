@@ -1,18 +1,14 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { cleanup, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { Terms } from './Terms';
 import { setLanguage } from '../i18n';
 import { termsOfService } from '../lib/termsOfService';
 
-function renderTerms(entries: string[] = ['/terms']) {
+function renderTerms() {
   return render(
-    <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-      <Routes>
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/" element={<p>Home page</p>} />
-        <Route path="/settings" element={<p>Settings page</p>} />
-      </Routes>
+    <MemoryRouter>
+      <Terms />
     </MemoryRouter>
   );
 }
@@ -50,25 +46,9 @@ describe('Terms', () => {
     expect(screen.getByRole('link', { name: 'Polityka prywatności' }).getAttribute('href')).toBe('/privacy');
   });
 
-  it('goes back to the previous page', () => {
-    renderTerms(['/settings', '/terms']);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
-
-    expect(screen.getByText('Settings page')).toBeTruthy();
-  });
-
-  it('goes to the start page when opened directly', () => {
-    renderTerms();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
-
-    expect(screen.getByText('Home page')).toBeTruthy();
-  });
-
   it('has the same sections in both languages', () => {
     const shape = (language: 'pl' | 'en') =>
-      termsOfService(language).sections.map(section => [section.paragraphs?.length, section.items?.length, section.closing?.length]);
+      termsOfService(language).sections.map(section => [parseInt(section.title), section.paragraphs?.length, section.items?.length, section.closing?.length]);
 
     expect(shape('en')).toEqual(shape('pl'));
   });

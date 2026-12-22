@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Profile } from './Profile';
+import { Terms } from './Terms';
 import { api } from '../lib/apiClient';
 import { apiProfile } from '../lib/apiFixtures';
 import { t } from '../i18n';
@@ -337,6 +338,37 @@ describe('Profile details', () => {
     expect(lastSaved()).toMatchObject({ display_name: 'Ania', gender: 'female', age: 22, height: 183 });
     expect(screen.getByRole('status').textContent).toMatch(/Dzienny cel: \d+ kcal \(−\d+ kcal\)/);
     expect(details.getByText('Kobieta')).toBeTruthy();
+  });
+
+  it('returns to more settings after reading the terms', () => {
+    render(
+      <MemoryRouter initialEntries={['/profile']}>
+        <Routes>
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/terms" element={<Terms />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Więcej ustawień' }));
+    fireEvent.click(page('Więcej ustawień').getByRole('button', { name: 'Regulamin' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Regulamin Mealories');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
+
+    expect(page('Więcej ustawień').getByRole('button', { name: 'Regulamin' })).toBeTruthy();
+  });
+
+  it('does not accept an age under 16 in the profile details', () => {
+    renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: /Profil/ }));
+    const details = page('Profil');
+    fireEvent.click(details.getByRole('button', { name: 'Edytuj' }));
+    const age = details.getByLabelText('Wiek') as HTMLInputElement;
+    fireEvent.focus(age);
+    fireEvent.change(age, { target: { value: '15' } });
+    fireEvent.blur(age);
+
+    expect(age.value).toBe('16');
   });
 
   it('shows the height in feet and inches when that unit is chosen in more settings', async () => {

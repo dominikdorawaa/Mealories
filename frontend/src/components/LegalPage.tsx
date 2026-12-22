@@ -24,7 +24,7 @@ export function LegalPage({ content, contactLabel, related }: LegalPageProps) {
             className="flex items-center gap-1 rounded-full py-2 pr-3 pl-2 text-sm font-semibold text-on-surface-variant hover:text-primary transition-colors"
           >
             <span aria-hidden="true" className="material-symbols-outlined text-[20px]">arrow_back</span>
-            {t('privacy.back')}
+            {t('legal.back')}
           </button>
           <LogoWordmark className="ml-auto text-lg" />
         </div>

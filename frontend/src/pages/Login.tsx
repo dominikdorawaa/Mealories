@@ -97,6 +97,8 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
     setBusy(null);
   };
 
+  const rememberEmail = () => navigate(PATHS[mode], { replace: true, state: { email } });
+
   const switchMode = (target: AuthMode) => {
     if (target === mode) return;
     navigate(PATHS[target], { replace: true, state: { email } });
@@ -335,7 +337,7 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
 
               <p className="mt-3 text-center text-xs leading-relaxed text-on-surface-variant text-pretty">
                 {t('auth.terms.text')}{' '}
-                <Link to="/terms" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                <Link to="/terms" onClick={rememberEmail} className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
                   {t('auth.terms.link')}
                 </Link>
                 .
@@ -343,7 +345,7 @@ export function Login({ mode = 'sign-in', error = null }: LoginProps) {
                   <>
                     {' '}
                     {t('auth.privacy.text')}{' '}
-                    <Link to="/privacy" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                    <Link to="/privacy" onClick={rememberEmail} className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
                       {t('auth.privacy.link')}
                     </Link>
                     .

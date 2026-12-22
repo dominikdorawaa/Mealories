@@ -32,23 +32,23 @@ const pl: LegalDocument = {
         'Aby założyć konto, musisz mieć co najmniej 16 lat.',
         'Konto zakładasz adresem e-mail i hasłem albo przez Google. Umowa zostaje zawarta na czas nieokreślony, gdy utworzysz konto.',
         'Podaj adres e-mail, do którego masz dostęp, i nie udostępniaj nikomu danych logowania.',
-        `Jeśli podejrzewasz, że ktoś korzysta z Twojego konta, zmień hasło i napisz na ${CONTACT_EMAIL}.`,
+        `Jeśli podejrzewasz, że ktoś korzysta z Twojego konta, ustaw nowe hasło przez „Nie pamiętasz hasła?” na ekranie logowania (przy logowaniu przez Google zabezpiecz konto Google) i napisz na ${CONTACT_EMAIL}.`,
       ],
     },
     {
       title: '4. Kalorie i zdrowie',
       paragraphs: [
         'Mealories podaje wartości szacunkowe, które nie są poradą medyczną ani dietetyczną. Wyliczenia opierają się na ogólnych wzorach i danych, które podajesz, więc Twoje rzeczywiste zapotrzebowanie może być inne.',
-        'Wartości odżywcze i składy produktów pochodzą między innymi z otwartych baz danych i od użytkowników, dlatego mogą zawierać błędy. Jeśli masz alergię lub nietolerancję, zawsze sprawdź etykietę produktu.',
+        'Wartości odżywcze i składy produktów pochodzą między innymi z otwartych baz danych, a przy imporcie część wartości może oszacować sztuczna inteligencja, dlatego mogą zawierać błędy. Jeśli masz alergię lub nietolerancję, zawsze sprawdź etykietę produktu.',
         'Zanim zmienisz dietę, porozmawiaj z lekarzem lub dietetykiem, zwłaszcza jeśli jesteś w ciąży, karmisz piersią, chorujesz, przyjmujesz leki albo zmagasz się teraz lub w przeszłości z zaburzeniami odżywiania.',
       ],
     },
     {
       title: '5. Import przepisów',
       items: [
-        'Liczba importów w ciągu dnia jest ograniczona. Aktualny limit i liczbę pozostałych importów pokazuje ekran importu.',
+        'Liczba importów w ciągu dnia jest ograniczona. Gdy import jest dostępny, liczbę pozostałych importów pokazuje ekran importu. Każdy przepis znaleziony w jednym materiale liczy się jako osobny import.',
         'Ograniczamy też liczbę nieudanych prób i łączną liczbę importów w całym serwisie. Po wyczerpaniu tych limitów import może być niedostępny do następnego dnia.',
-        'Przepis odczytuje sztuczna inteligencja, która może się pomylić. Sprawdź składniki, ilości i sposób przygotowania, zanim zapiszesz przepis.',
+        'Przepis odczytuje sztuczna inteligencja, która może się pomylić. Sprawdź składniki, ilości, wartości odżywcze i sposób przygotowania, zanim zapiszesz przepis.',
         'Importuj tylko materiały, z których możesz korzystać, i nie wysyłaj danych innych osób.',
       ],
     },
@@ -56,7 +56,7 @@ const pl: LegalDocument = {
       title: '6. Twoje treści i publiczne przepisy',
       paragraphs: [
         'Przepisy, zdjęcia i inne treści, które dodajesz, pozostają Twoje. Pozwalasz nam je przechowywać i wyświetlać bezpłatnie, tylko w zakresie potrzebnym do działania Mealories i tak długo, jak są w serwisie.',
-        'Nowe przepisy są prywatne. Przepis oznaczony jako publiczny widzą inni użytkownicy, którzy mogą go zapisać i dodać do swojego planu. Publikuj tylko teksty i zdjęcia, do których masz prawa.',
+        'Przepisy, które dodajesz, są prywatne. Jeśli udostępnimy publikowanie przepisów, to Ty zdecydujesz, które z nich będą publiczne. Publiczne przepisy widzą inni użytkownicy, którzy mogą je zapisać i dodać do swojego planu. Publikować wolno tylko teksty i zdjęcia, do których masz prawa.',
       ],
     },
     {
@@ -94,7 +94,7 @@ const pl: LegalDocument = {
       title: '11. Rezygnacja i usunięcie konta',
       paragraphs: [
         `Możesz zrezygnować w każdej chwili, bez podania przyczyny i bez kosztów. Aby usunąć konto, napisz na ${CONTACT_EMAIL} z adresu przypisanego do konta. Usuniemy je razem ze wszystkimi danymi w ciągu 30 dni. Umowa kończy się z chwilą usunięcia konta.`,
-        'Usunięcia konta nie można cofnąć. Razem z nim znikają Twoje przepisy, także publiczne. Szczegóły, w tym czas przechowywania kopii zapasowych, opisuje polityka prywatności.',
+        'Usunięcia konta nie można cofnąć. Razem z nim znikają Twoje przepisy, także te, które były publiczne. Szczegóły, w tym czas przechowywania kopii zapasowych, opisuje polityka prywatności.',
         'Jako konsument możesz też odstąpić od umowy w ciągu 14 dni od założenia konta. Wystarczy wiadomość na ten sam adres.',
         'Jeśli zakończymy działanie Mealories, uprzedzimy Cię co najmniej 30 dni wcześniej.',
       ],
@@ -147,23 +147,23 @@ const en: LegalDocument = {
         'You must be at least 16 years old to create an account.',
         'You create an account with an email address and password or with Google. The agreement is concluded for an indefinite period when you create the account.',
         'Use an email address you have access to and do not share your sign-in details with anyone.',
-        `If you suspect that someone is using your account, change your password and write to ${CONTACT_EMAIL}.`,
+        `If you suspect that someone is using your account, set a new password with "Forgot your password?" on the sign-in screen (if you use Google, secure your Google account) and write to ${CONTACT_EMAIL}.`,
       ],
     },
     {
       title: '4. Calories and health',
       paragraphs: [
         'Mealories gives estimates, which are not medical advice or dietary advice. The calculations are based on general formulas and the data you enter, so your actual needs may differ.',
-        'Nutrition values and product ingredients come from sources such as open databases and users, so they may contain errors. If you have an allergy or intolerance, always check the product label.',
+        'Nutrition values and product ingredients come from sources such as open databases, and some values may be estimated by artificial intelligence during import, so they may contain errors. If you have an allergy or intolerance, always check the product label.',
         'Talk to a doctor or dietitian before changing your diet, especially if you are pregnant or breastfeeding, have a medical condition, take medication, or have or have had an eating disorder.',
       ],
     },
     {
       title: '5. Recipe import',
       items: [
-        'The number of imports per day is limited. The import screen shows the current limit and how many imports you have left.',
+        'The number of imports per day is limited. When import is available, the import screen shows how many imports you have left. Each recipe found in one piece of material counts as a separate import.',
         'We also limit failed attempts and the total number of imports across the service. When these limits are used up, import may be unavailable until the next day.',
-        'Recipes are read by artificial intelligence, which can make mistakes. Check the ingredients, amounts and preparation steps before you save a recipe.',
+        'Recipes are read by artificial intelligence, which can make mistakes. Check the ingredients, amounts, nutrition values and preparation steps before you save a recipe.',
         'Import only material you are allowed to use, and do not send other people\'s data.',
       ],
     },
@@ -171,7 +171,7 @@ const en: LegalDocument = {
       title: '6. Your content and public recipes',
       paragraphs: [
         'The recipes, photos and other content you add remain yours. You allow us to store and display them free of charge, only as far as needed to run Mealories and for as long as they are in the service.',
-        'New recipes are private. A recipe marked as public is visible to other users, who can save it and add it to their plan. Publish only text and photos you have the rights to.',
+        'The recipes you add are private. If we make publishing recipes available, you will decide which of yours are public. Public recipes are visible to other users, who can save them and add them to their plan. You may publish only text and photos you have the rights to.',
       ],
     },
     {
@@ -209,7 +209,7 @@ const en: LegalDocument = {
       title: '11. Leaving and deleting your account',
       paragraphs: [
         `You can stop using Mealories at any time, without giving a reason and at no cost. To delete your account, write to ${CONTACT_EMAIL} from the email address linked to it. We will delete it with all its data within 30 days. The agreement ends when the account is deleted.`,
-        'Deleting an account cannot be undone. Your recipes, including public ones, are deleted with it. The privacy policy explains the details, including how long backups are kept.',
+        'Deleting an account cannot be undone. Your recipes, including any that were public, are deleted with it. The privacy policy explains the details, including how long backups are kept.',
         'As a consumer, you can also withdraw from the agreement within 14 days of creating your account. A message to the same address is enough.',
         'If we shut Mealories down, we will let you know at least 30 days in advance.',
       ],
