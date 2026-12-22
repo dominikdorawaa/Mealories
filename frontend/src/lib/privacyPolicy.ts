@@ -105,7 +105,7 @@ const pl: PrivacyPolicy = {
     {
       title: '9. Jak długo przechowujemy dane',
       items: [
-        'Dane konta i wszystko, co dodajesz w aplikacji: dopóki masz konto. Gdy usuniesz konto w aplikacji, kasujemy je od razu, a gdy poprosisz o to e-mailem, w ciągu 30 dni. Publiczne przepisy i produkty zostają wtedy w aplikacji bez autora i bez zdjęć.',
+        'Dane konta i wszystko, co dodajesz w aplikacji: dopóki masz konto. Gdy usuniesz konto w aplikacji, kasujemy je od razu, a gdy poprosisz o to e-mailem, w ciągu 30 dni. Publiczne przepisy i produkty zostają wtedy w aplikacji bez autora i bez zdjęć. Jeśli są w nich Twoje dane osobowe, napisz do nas, a je usuniemy.',
         'Materiały wysłane do importu i jego wynik: 7 dni. Potem usuwamy je automatycznie podczas codziennego czyszczenia, czyli najpóźniej w ciągu 8 dni.',
         'Zapis prób importu: 30 dni. Potem usuwamy go automatycznie podczas codziennego czyszczenia, czyli najpóźniej w ciągu 31 dni.',
         'Subskrypcja powiadomień: do wyłączenia powiadomień, wylogowania lub wygaśnięcia subskrypcji w przeglądarce.',
@@ -245,7 +245,7 @@ const en: PrivacyPolicy = {
     {
       title: '9. How long we keep data',
       items: [
-        'Account data and everything you add in the app: as long as you have an account. When you delete your account in the app, we delete it right away, and when you ask us by email, within 30 days. Public recipes and products then stay in the app without the author and without photos.',
+        'Account data and everything you add in the app: as long as you have an account. When you delete your account in the app, we delete it right away, and when you ask us by email, within 30 days. Public recipes and products then stay in the app without the author and without photos. If they contain your personal data, write to us and we will remove it.',
         'Material sent for import and its result: 7 days. After that it is deleted automatically during the daily cleanup, so within 8 days at the latest.',
         'Record of import attempts: 30 days. After that it is deleted automatically during the daily cleanup, so within 31 days at the latest.',
         'Notification subscription: until you turn notifications off, sign out or the browser subscription expires.',
