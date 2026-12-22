@@ -2,10 +2,12 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa'
-import { MANIFEST_FILES, manifestColors } from './src/lib/themeManifest'
+import { MANIFEST_FILES, manifestColors, type ManifestTheme } from './src/lib/themeManifest'
 
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365
 const SEVEN_DAYS_IN_SECONDS = 60 * 60 * 24 * 7
+
+const { dark: DEFAULT_MANIFEST_FILE, ...OTHER_MANIFEST_FILES } = MANIFEST_FILES
 
 const APP_MANIFEST: Partial<ManifestOptions> = {
   id: '/',
@@ -58,7 +60,7 @@ function themeManifests(): Plugin {
     name: 'theme-manifests',
     apply: 'build',
     generateBundle() {
-      for (const preference of ['light', 'system'] as const) {
+      for (const preference of Object.keys(OTHER_MANIFEST_FILES) as ManifestTheme[]) {
         this.emitFile({
           type: 'asset',
           fileName: MANIFEST_FILES[preference],
@@ -79,6 +81,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png', 'recipe-images/default-light.svg', 'recipe-images/default-dark.svg'],
+      manifestFilename: DEFAULT_MANIFEST_FILE,
       manifest: { ...APP_MANIFEST, ...manifestColors('dark') },
       workbox: {
         importScripts: ['share-target.js', 'push-notifications.js'],
