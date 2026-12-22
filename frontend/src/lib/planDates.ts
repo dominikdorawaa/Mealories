@@ -10,6 +10,18 @@ export const toIsoDate = (date: Date) =>
 
 export const todayIsoDate = () => toIsoDate(new Date());
 
+export const startOfToday = () => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date;
+};
+
+export const shiftDate = (date: Date, days: number) => {
+  const shifted = new Date(date);
+  shifted.setDate(shifted.getDate() + days);
+  return shifted;
+};
+
 export const parseIsoDate = (isoDate: string | null | undefined): Date | null => {
   const match = isoDate ? ISO_DATE_PATTERN.exec(isoDate) : null;
   if (!match) return null;
