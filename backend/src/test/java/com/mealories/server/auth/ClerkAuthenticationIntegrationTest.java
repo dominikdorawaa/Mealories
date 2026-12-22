@@ -91,6 +91,79 @@ class ClerkAuthenticationIntegrationTest {
     }
 
     @Test
+    void newVerifiedEmailReplacesTheStoredOne() throws Exception {
+        String clerkUserId = clerkUserId();
+        String newEmail = uniqueEmail();
+        String first = userId(me(ClerkTokens.token(clerkUserId).email(uniqueEmail(), true).build()).andExpect(status().isOk()));
+
+        me(ClerkTokens.token(clerkUserId).email(newEmail, true).build())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user_id").value(first))
+                .andExpect(jsonPath("$.email").value(newEmail));
+    }
+
+    @Test
+    void unverifiedEmailDoesNotReplaceTheStoredOne() throws Exception {
+        String clerkUserId = clerkUserId();
+        String email = uniqueEmail();
+        me(ClerkTokens.token(clerkUserId).email(email, true).build()).andExpect(status().isOk());
+
+        me(ClerkTokens.token(clerkUserId).email(uniqueEmail(), false).build()).andExpect(jsonPath("$.email").value(email));
+        me(ClerkTokens.token(clerkUserId).build()).andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    void olderTokenDoesNotBringThePreviousEmailBack() throws Exception {
+        String clerkUserId = clerkUserId();
+        String oldEmail = uniqueEmail();
+        String newEmail = uniqueEmail();
+        String oldToken = ClerkTokens.token(clerkUserId).email(oldEmail, true).issuedAt(Instant.now().minusSeconds(30)).build();
+        me(oldToken).andExpect(jsonPath("$.email").value(oldEmail));
+        me(ClerkTokens.token(clerkUserId).email(newEmail, true).build()).andExpect(jsonPath("$.email").value(newEmail));
+
+        me(oldToken).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(newEmail));
+    }
+
+    @Test
+    void emailChangedBackLaterIsStoredAgain() throws Exception {
+        String clerkUserId = clerkUserId();
+        String email = uniqueEmail();
+        Instant start = Instant.now().minusSeconds(40);
+        me(ClerkTokens.token(clerkUserId).email(email, true).issuedAt(start).build()).andExpect(status().isOk());
+        me(ClerkTokens.token(clerkUserId).email(uniqueEmail(), true).issuedAt(start.plusSeconds(10)).build()).andExpect(status().isOk());
+
+        me(ClerkTokens.token(clerkUserId).email(email, true).issuedAt(start.plusSeconds(20)).build())
+                .andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    void differentLetterCaseIsNotANewEmail() throws Exception {
+        String clerkUserId = clerkUserId();
+        String email = "Clerk-" + UUID.randomUUID() + "@Example.com";
+        me(ClerkTokens.token(clerkUserId).email(email, true).build()).andExpect(status().isOk());
+
+        me(ClerkTokens.token(clerkUserId).email(email.toLowerCase(), true).build())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    void emailOfAnotherAccountIsNotTakenOver() throws Exception {
+        String clerkUserId = clerkUserId();
+        String email = uniqueEmail();
+        String takenEmail = "Taken-" + UUID.randomUUID() + "@Example.com";
+        String otherUserId = saveUser(takenEmail);
+        String ownUserId = userId(me(ClerkTokens.token(clerkUserId).email(email, true).build()).andExpect(status().isOk()));
+
+        me(ClerkTokens.token(clerkUserId).email(takenEmail.toLowerCase(), true).build())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user_id").value(ownUserId))
+                .andExpect(jsonPath("$.email").value(email));
+
+        assertThat(userRepository.findById(UUID.fromString(otherUserId)).orElseThrow().getEmail()).isEqualTo(takenEmail);
+    }
+
+    @Test
     void unverifiedEmailDoesNotCreateOrLinkAnAccount() throws Exception {
         String email = uniqueEmail();
         saveUser(email);
