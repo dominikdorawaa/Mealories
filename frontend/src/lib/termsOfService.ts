@@ -93,8 +93,8 @@ const pl: LegalDocument = {
     {
       title: '11. Rezygnacja i usunięcie konta',
       paragraphs: [
-        `Możesz zrezygnować w każdej chwili, bez podania przyczyny i bez kosztów. Aby usunąć konto, napisz na ${CONTACT_EMAIL} z adresu przypisanego do konta. Usuniemy je razem ze wszystkimi danymi w ciągu 30 dni. Umowa kończy się z chwilą usunięcia konta.`,
-        'Usunięcia konta nie można cofnąć. Razem z nim znikają Twoje przepisy, także te, które były publiczne. Szczegóły, w tym czas przechowywania kopii zapasowych, opisuje polityka prywatności.',
+        `Możesz zrezygnować w każdej chwili, bez podania przyczyny i bez kosztów. Konto usuniesz od razu w aplikacji: Więcej, Konto, Usuń konto. Możesz też napisać na ${CONTACT_EMAIL} z adresu przypisanego do konta, a usuniemy je w ciągu 30 dni. Umowa kończy się z chwilą usunięcia konta.`,
+        'Usunięcia konta nie można cofnąć. Razem z nim znikają Twoje dane i prywatne przepisy. Publiczne przepisy i produkty zostają w aplikacji bez autora i bez zdjęć. Szczegóły, w tym czas przechowywania kopii zapasowych, opisuje polityka prywatności.',
         'Jako konsument możesz też odstąpić od umowy w ciągu 14 dni od założenia konta. Wystarczy wiadomość na ten sam adres.',
         'Jeśli zakończymy działanie Mealories, uprzedzimy Cię co najmniej 30 dni wcześniej.',
       ],
@@ -208,8 +208,8 @@ const en: LegalDocument = {
     {
       title: '11. Leaving and deleting your account',
       paragraphs: [
-        `You can stop using Mealories at any time, without giving a reason and at no cost. To delete your account, write to ${CONTACT_EMAIL} from the email address linked to it. We will delete it with all its data within 30 days. The agreement ends when the account is deleted.`,
-        'Deleting an account cannot be undone. Your recipes, including any that were public, are deleted with it. The privacy policy explains the details, including how long backups are kept.',
+        `You can stop using Mealories at any time, without giving a reason and at no cost. You can delete your account right away in the app: More, Account, Delete account. You can also write to ${CONTACT_EMAIL} from the email address linked to it, and we will delete it within 30 days. The agreement ends when the account is deleted.`,
+        'Deleting an account cannot be undone. Your data and private recipes are deleted with it. Public recipes and products stay in the app without the author and without photos. The privacy policy explains the details, including how long backups are kept.',
         'As a consumer, you can also withdraw from the agreement within 14 days of creating your account. A message to the same address is enough.',
         'If we shut Mealories down, we will let you know at least 30 days in advance.',
       ],
