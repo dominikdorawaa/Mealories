@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: mocks.firstName === null ? null : { firstName: mocks.firstName } }),
+  useSession: () => ({ session: null }),
 }))
 
 vi.mock('../lib/apiClient', async (importOriginal) => ({

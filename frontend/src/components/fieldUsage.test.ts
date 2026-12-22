@@ -48,6 +48,8 @@ describe('text field usage', () => {
     const users = Object.entries(SOURCES).filter(([, source]) => source.includes('/AuthControls')).map(([path]) => path);
     expect(users.sort()).toEqual([
       'src/components/settings/EmailChangePage.tsx',
+      'src/components/settings/EmailCodeForm.tsx',
+      'src/components/settings/IdentityPage.tsx',
       'src/components/settings/PasswordChangePage.tsx',
       'src/pages/Login.tsx',
     ]);

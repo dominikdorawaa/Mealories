@@ -44,6 +44,19 @@ export function useUser() {
   return { isLoaded: true, isSignedIn: true, user };
 }
 
+const session = {
+  startVerification: async () => ({ status: 'needs_first_factor' }),
+  prepareFirstFactorVerification: async () => ({ status: 'needs_first_factor' }),
+  attemptFirstFactorVerification: async ({ code }: { code?: string }) => {
+    if (code !== '654321') throw { errors: [{ code: 'form_password_incorrect' }] };
+    return { status: 'complete' };
+  },
+};
+
+export function useSession() {
+  return { isLoaded: true, isSignedIn: true, session };
+}
+
 export function useReverification(fetcher: (...args: unknown[]) => Promise<unknown>, options?: { passReverificationResult?: boolean }) {
   return (...args: unknown[]) => (options?.passReverificationResult ? fetcher(undefined, ...args) : fetcher(...args));
 }

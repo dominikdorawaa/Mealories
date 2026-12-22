@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useUser } from '@clerk/react';
+import { useSession, useUser } from '@clerk/react';
 import { t } from '../../i18n';
 import { api, ApiError } from '../../lib/apiClient';
 import { useAppData } from '../../lib/AppDataContext';
@@ -23,6 +23,9 @@ type AccountPageProps = {
 export function AccountPage({ depth, onBack }: AccountPageProps) {
   const { user, onAccountDeleted } = useAppData();
   const { user: clerkUser } = useUser();
+  const { session } = useSession();
+  const currentEmail = clerkUser?.primaryEmailAddress;
+  const canChangeEmail = !!session && !!currentEmail;
   const [openPage, setOpenPage] = useState<'email' | 'password' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -64,9 +67,10 @@ export function AccountPage({ depth, onBack }: AccountPageProps) {
         <SettingsGroup className="mt-2">
           <SettingsRow
             label={t('account.email')}
-            value={<span className="block py-3 whitespace-normal break-all">{user?.email}</span>}
-            onClick={clerkUser ? () => open('email') : undefined}
-            chevron={!!clerkUser}
+            value={user?.email}
+            stacked
+            onClick={canChangeEmail ? () => open('email') : undefined}
+            chevron={canChangeEmail}
           />
           {clerkUser && (
             <SettingsRow
@@ -99,8 +103,15 @@ export function AccountPage({ depth, onBack }: AccountPageProps) {
           />
         )}
       </SettingsPage>
-      {clerkUser && openPage === 'email' && (
-        <EmailChangePage clerkUser={clerkUser} depth={depth + 1} onBack={() => setOpenPage(null)} onChanged={showChanged} />
+      {session && currentEmail && openPage === 'email' && (
+        <EmailChangePage
+          session={session}
+          clerkUser={clerkUser}
+          currentEmail={currentEmail}
+          depth={depth + 1}
+          onBack={() => setOpenPage(null)}
+          onChanged={showChanged}
+        />
       )}
       {clerkUser && openPage === 'password' && (
         <PasswordChangePage clerkUser={clerkUser} depth={depth + 1} onBack={() => setOpenPage(null)} onChanged={showChanged} />

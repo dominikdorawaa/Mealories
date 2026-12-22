@@ -83,17 +83,20 @@ type SettingsRowProps = {
   onClick?: () => void;
   danger?: boolean;
   chevron?: boolean;
+  stacked?: boolean;
   tip?: FeatureTipId;
 };
 
-export function SettingsRow({ icon, label, value, onClick, danger = false, chevron = !danger, tip }: SettingsRowProps) {
+export function SettingsRow({ icon, label, value, onClick, danger = false, chevron = !danger, stacked = false, tip }: SettingsRowProps) {
   const content = (
     <>
       {icon && (
         <span aria-hidden="true" className={`material-symbols-outlined text-[22px] ${danger ? 'text-error' : 'text-on-surface-variant'}`}>{icon}</span>
       )}
-      <span className={`shrink-0 text-left text-base font-medium ${danger ? 'text-error' : 'text-on-surface'}`}>{label}</span>
-      <span className="flex-1 min-w-0 truncate text-right text-sm text-on-surface-variant tabular-nums">{value}</span>
+      <span className={stacked ? 'flex-1 min-w-0 flex flex-col gap-0.5 py-2.5' : 'contents'}>
+        <span className={`shrink-0 text-left text-base font-medium ${danger ? 'text-error' : 'text-on-surface'}`}>{label}</span>
+        <span className={`text-sm text-on-surface-variant tabular-nums ${stacked ? 'text-left wrap-anywhere' : 'flex-1 min-w-0 truncate text-right'}`}>{value}</span>
+      </span>
       {chevron && <span aria-hidden="true" className="material-symbols-outlined text-[20px] text-on-surface-variant/50">chevron_right</span>}
     </>
   );
