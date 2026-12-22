@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { resolveMealProduct } from '../lib/mealProducts';
 import { mealColor, type MealType } from '../lib/mealTypes';
-import { formatDayMonth, formatRelativeDayLabel, planDays } from '../lib/planDates';
+import { formatDayMonth, formatRelativeDayLabel, planDays, startOfToday } from '../lib/planDates';
 import { productDisplayName } from '../lib/productName';
 import { refId, toggleMealIds, type PlanMeal } from '../lib/shoppingFromPlan';
 import { useShownMealDays } from '../lib/useShownMealDays';
@@ -31,12 +31,6 @@ interface ShoppingFromPlanPickerProps {
   error: string | null;
   onConfirm: (meals: PlanMeal[]) => void;
   onClose: () => void;
-}
-
-function startOfToday() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today;
 }
 
 function Checkbox({ checked, mixed = false }: { checked: boolean; mixed?: boolean }) {
