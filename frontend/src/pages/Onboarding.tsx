@@ -14,6 +14,7 @@ import { toSettingsProfile, withCalculatedTargets, type SettingsProfile } from '
 import { macroFillClass, type MacroKey } from '../lib/macroColors';
 import { useUser } from '@clerk/react';
 import { HealthConsentCheckbox } from '../components/HealthConsentCheckbox';
+import { AccountPage } from '../components/settings/AccountPage';
 import { ONBOARDING_DRAFT_KEY as DRAFT_KEY } from '../lib/onboardingDraft';
 
 type Step = 'goal' | 'body' | 'target' | 'day' | 'training' | 'result';
@@ -119,7 +120,7 @@ export function Onboarding() {
   const accountFirstName = useUser().user?.firstName?.trim() ?? '';
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const untouchedDraft = useRef(draft);
-  const [overlay, setOverlay] = useState<'breakdown' | null>(null);
+  const [overlay, setOverlay] = useState<'breakdown' | 'account' | null>(null);
   const [loading, setLoading] = useState(false);
   const { step, goal, profile, targetTouched, healthConsent } = draft;
 
@@ -366,12 +367,21 @@ export function Onboarding() {
             </button>
           )}
           {step !== 'result' && (
-            <div role="progressbar" aria-label={t('onboarding.progress', { step: position, total: questionSteps })} aria-valuemin={1} aria-valuemax={questionSteps} aria-valuenow={position} className="flex-1 flex gap-1 pr-11">
+            <div role="progressbar" aria-label={t('onboarding.progress', { step: position, total: questionSteps })} aria-valuemin={1} aria-valuemax={questionSteps} aria-valuenow={position} className="flex-1 flex gap-1">
               {Array.from({ length: questionSteps }, (_, index) => (
                 <span key={index} className={`flex-1 h-1.5 rounded-full transition-colors ${index < position ? 'bg-primary' : 'bg-surface-container-highest'}`}></span>
               ))}
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setOverlay('account')}
+            disabled={loading}
+            aria-label={t('account.title')}
+            className="ml-auto w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container active:bg-surface-container-high transition-colors disabled:opacity-50"
+          >
+            <span aria-hidden="true" className="material-symbols-outlined">account_circle</span>
+          </button>
         </div>
       </header>
 
@@ -400,6 +410,7 @@ export function Onboarding() {
         </div>
       </footer>
 
+      {overlay === 'account' && <AccountPage depth={0} onBack={() => setOverlay(null)} />}
       {overlay === 'breakdown' && (
         <SettingsPage title={t('settings.targets.why', { kcal: target.kcal })} onBack={() => setOverlay(null)}>
           <CalorieBreakdown
