@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   onAccountDeleted: vi.fn(),
 }));
 
-vi.mock('@clerk/react', () => ({ useUser: () => ({ user: null }) }));
+vi.mock('@clerk/react', () => ({ useUser: () => ({ user: null }), useSession: () => ({ session: null }) }));
 
 vi.mock('../lib/apiClient', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/apiClient')>()),

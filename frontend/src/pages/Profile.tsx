@@ -244,7 +244,7 @@ export function Profile() {
           <SettingsRow icon="dark_mode" label={t('settings.appearance')} value={themeLabel} onClick={() => open('appearance')} />
           <SettingsRow icon="notifications" label={t('settings.notifications')} onClick={() => open('notifications')} />
           <SettingsRow icon="tune" label={t('settings.app')} onClick={() => open('app')} />
-          <SettingsRow icon="account_circle" label={t('account.title')} value={user?.email} onClick={() => open('account')} />
+          <SettingsRow icon="account_circle" label={t('account.title')} onClick={() => open('account')} />
           <InstallAppCard />
           <SettingsRow icon="logout" label={t('settings.logout')} onClick={() => setShowLogoutConfirm(true)} danger />
         </SettingsGroup>

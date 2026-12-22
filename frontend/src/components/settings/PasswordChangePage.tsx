@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import { useReverification } from '@clerk/react';
 import { t, type MessageKey } from '../../i18n';
-import { accountErrorFor, type AccountErrorField } from '../../lib/accountErrors';
 import type { ClerkUser } from '../../lib/emailChange';
 import { MIN_PASSWORD_LENGTH } from '../../pages/Login';
 import { AuthField, PasswordRule, SubmitButton } from '../auth/AuthControls';
+import { FormAlert } from './AccountFormUi';
 import { SettingsPage } from './SettingsUi';
+import { useAccountAttempt, type AccountFormErrors } from './useAccountAttempt';
 
-type Errors = Partial<Record<AccountErrorField | 'form', string>>;
 type PasswordParams = Parameters<ClerkUser['updatePassword']>[0];
 type Reverification = { passwordReset?: unknown } | undefined;
 
@@ -18,8 +18,8 @@ type PasswordChangePageProps = {
   onChanged: (notice: string) => void;
 };
 
-function validate(currentPassword: string, newPassword: string): Errors {
-  const errors: Errors = {};
+function validate(currentPassword: string, newPassword: string): AccountFormErrors {
+  const errors: AccountFormErrors = {};
   if (!currentPassword) errors.currentPassword = t('account.error.currentPasswordRequired');
   if (newPassword.length < MIN_PASSWORD_LENGTH) errors.newPassword = t('auth.error.passwordShort');
   else if (newPassword === currentPassword) errors.newPassword = t('account.error.samePassword');
@@ -39,22 +39,16 @@ export function PasswordChangePage({ clerkUser, depth, onBack, onChanged }: Pass
   const save = useReverification(savePassword, { passReverificationResult: true });
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [errors, setErrors] = useState<Errors>({});
-  const [busy, setBusy] = useState(false);
+  const { attempt, busy, errors, setErrors } = useAccountAttempt();
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     const found = validate(currentPassword, newPassword);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    setBusy(true);
-    try {
+    void attempt(async () => {
       onChanged(t(await save(clerkUser, { currentPassword, newPassword, signOutOfOtherSessions: true })));
-    } catch (error) {
-      const { field, message } = accountErrorFor(error);
-      setErrors({ [field ?? 'form']: t(message) });
-      setBusy(false);
-    }
+    });
   };
 
   return (
@@ -88,7 +82,7 @@ export function PasswordChangePage({ clerkUser, depth, onBack, onChanged }: Pass
             enterKeyHint="done"
           />
         </div>
-        {errors.form && <p role="alert" className="mt-3 px-1 text-[13.5px] leading-snug text-error">{errors.form}</p>}
+        <FormAlert errors={errors} shownFields={['currentPassword', 'newPassword']} />
         <div className="mt-5">
           <SubmitButton busy={busy}>{t('account.passwordTitle')}</SubmitButton>
         </div>

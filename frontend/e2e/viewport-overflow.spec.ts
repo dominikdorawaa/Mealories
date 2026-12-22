@@ -157,20 +157,51 @@ for (const locale of ['pl-PL', 'en-US']) {
         .filter(element => element.scrollWidth > element.clientWidth).map(element => element.textContent));
       const pageOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-      const openAccount = async (page: Page) => {
+      const openAccount = async (page: Page, email = longEmail) => {
         await mockApi(page);
+        await page.route(`${API_URL}/api/auth/me`, route => route.fulfill({
+          json: { user_id: 'u1', email, name: 'Test', role: 'USER' },
+        }));
         await page.setViewportSize({ width, height: 640 });
         await page.goto('/profile');
         await page.getByRole('button', { name: english ? /^Account/ : /^Konto/ }).click();
       };
 
+      test(`shows the whole email in one line at ${width}px`, async ({ page }) => {
+        test.skip(width < 360, 'long addresses wrap on narrower phones');
+        const email = 'anna.kowalska.test@example.com';
+        await openAccount(page, email);
+
+        const value = page.getByRole('region').getByText(email, { exact: true });
+        await expect(value).toBeVisible();
+        const lines = await value.evaluate(element => {
+          const range = document.createRange();
+          range.selectNodeContents(element);
+          return new Set([...range.getClientRects()].map(rect => rect.top)).size;
+        });
+        expect(lines).toBe(1);
+      });
+
       test(`changing the email fits at ${width}px`, async ({ page }) => {
         await openAccount(page);
         await page.getByRole('button', { name: english ? /^Email/ : /^E-mail/ }).click();
+        const send = page.getByRole('button', { name: english ? 'Send code' : 'Wyślij kod' });
+        const code = page.getByLabel(english ? 'Code from the email' : 'Kod z e-maila');
+        expect(await cutTexts(page)).toEqual([]);
+        await send.click();
+        await expect(code).toBeFocused();
+        expect(await cutTexts(page)).toEqual([]);
+        await page.getByRole('button', { name: english ? 'Confirm with password' : 'Potwierdź hasłem' }).click();
+        await page.getByLabel(english ? 'Current password' : 'Obecne hasło').fill('wrong password');
+        await page.getByRole('button', { name: english ? 'Confirm' : 'Potwierdź', exact: true }).click();
+        await expect(page.getByText(english ? /This is not your current password/ : /To nie jest Twoje obecne hasło/)).toBeVisible();
+        expect(await cutTexts(page)).toEqual([]);
+        await page.getByRole('button', { name: english ? 'Confirm with email code' : 'Potwierdź kodem z e-maila' }).click();
+        await send.click();
+        await code.fill('654321');
         await page.getByLabel(english ? 'New email' : 'Nowy e-mail').fill(longEmail);
         expect(await cutTexts(page)).toEqual([]);
-        await page.getByRole('button', { name: english ? 'Send code' : 'Wyślij kod' }).click();
-        const code = page.getByLabel(english ? 'Code from the email' : 'Kod z e-maila');
+        await send.click();
         await expect(code).toBeFocused();
         await code.fill('123456');
 

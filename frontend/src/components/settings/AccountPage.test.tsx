@@ -9,10 +9,12 @@ const mocks = vi.hoisted(() => ({
   refreshUser: vi.fn(),
   reverify: vi.fn(),
   clerkUser: null as unknown,
+  session: { startVerification: vi.fn(), prepareFirstFactorVerification: vi.fn(), attemptFirstFactorVerification: vi.fn() },
 }));
 
 vi.mock('@clerk/react', () => ({
   useUser: () => ({ user: mocks.clerkUser }),
+  useSession: () => ({ session: mocks.session }),
   useReverification: (
     fetcher: (...args: unknown[]) => Promise<unknown>,
     options?: { passReverificationResult?: boolean }
@@ -86,9 +88,19 @@ const typeCode = (value: string) => act(async () => {
   fireEvent.change(screen.getByLabelText('Kod z e-maila'), { target: { value } });
 });
 
-const sendCodeTo = async (email: string) => {
+const openEmailChange = async () => {
   openAccount();
   await click(/^E-mail/);
+};
+
+const confirmIdentity = async () => {
+  await click('Wyślij kod');
+  await typeCode('654321');
+};
+
+const sendCodeTo = async (email: string) => {
+  await openEmailChange();
+  await confirmIdentity();
   type('Nowy e-mail', email);
   await click('Wyślij kod');
 };
@@ -120,6 +132,9 @@ const confirmDeletion = async () => {
 beforeEach(() => {
   fakeClerkUser();
   mocks.deleteAccount.mockResolvedValue(undefined);
+  mocks.session.startVerification.mockResolvedValue({ status: 'needs_first_factor' });
+  mocks.session.prepareFirstFactorVerification.mockResolvedValue({ status: 'needs_first_factor' });
+  mocks.session.attemptFirstFactorVerification.mockResolvedValue({ status: 'complete' });
 });
 
 afterEach(() => {
@@ -191,6 +206,139 @@ describe('AccountPage', () => {
   );
 });
 
+describe('confirming the identity before changing the email', () => {
+  it('asks for a code sent to the current email before a new one can be entered', async () => {
+    const { user } = fakeClerkUser();
+    await openEmailChange();
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+    expect(mocks.session.prepareFirstFactorVerification).not.toHaveBeenCalled();
+
+    await click('Wyślij kod');
+
+    expect(mocks.session.startVerification).toHaveBeenCalledWith({ level: 'first_factor' });
+    expect(mocks.session.prepareFirstFactorVerification).toHaveBeenCalledWith({ strategy: 'email_code', emailAddressId: 'old' });
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+
+    await typeCode('654321');
+
+    expect(mocks.session.attemptFirstFactorVerification).toHaveBeenCalledWith({ strategy: 'email_code', code: '654321' });
+    expect(screen.getByLabelText('Nowy e-mail')).toBeTruthy();
+    expect(user.createEmailAddress).not.toHaveBeenCalled();
+  });
+
+  it('does not let a wrong code through', async () => {
+    mocks.session.attemptFirstFactorVerification.mockRejectedValueOnce(clerkError('form_code_incorrect'));
+    await openEmailChange();
+
+    await confirmIdentity();
+
+    expect(screen.getByText(/Ten kod się nie zgadza/)).toBeTruthy();
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+
+    await typeCode('65432');
+    expect(screen.queryByText(/Ten kod się nie zgadza/)).toBeNull();
+    await typeCode('654321');
+
+    expect(screen.getByLabelText('Nowy e-mail')).toBeTruthy();
+  });
+
+  it('does not continue when Clerk has not finished the check', async () => {
+    mocks.session.attemptFirstFactorVerification.mockResolvedValue({ status: 'needs_second_factor' });
+    await openEmailChange();
+
+    await confirmIdentity();
+
+    expect(alertText()).toBe('Coś poszło nie tak. Spróbuj ponownie za chwilę.');
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+  });
+
+  it('stays on the first step when the code could not be sent', async () => {
+    mocks.session.prepareFirstFactorVerification.mockRejectedValue(clerkError('too_many_requests'));
+    await openEmailChange();
+
+    await click('Wyślij kod');
+
+    expect(alertText()).toBe('Za dużo prób. Odczekaj chwilę i spróbuj ponownie.');
+    expect(screen.queryByLabelText('Kod z e-maila')).toBeNull();
+  });
+
+  it('sends another code to the current email after a pause', async () => {
+    vi.useFakeTimers();
+    try {
+      await openEmailChange();
+      await click('Wyślij kod');
+      for (let second = 0; second < 30; second++) await act(async () => vi.advanceTimersByTime(1000));
+
+      await click('Wyślij ponownie');
+
+      expect(mocks.session.prepareFirstFactorVerification).toHaveBeenCalledTimes(2);
+      expect(screen.getByText('Nowy kod wyślesz za 30 s')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('accepts the current password when the old inbox is out of reach', async () => {
+    await openEmailChange();
+    await click('Potwierdź hasłem');
+    await click('Potwierdź');
+    expect(screen.getByText('Wpisz obecne hasło.')).toBeTruthy();
+    expect(mocks.session.attemptFirstFactorVerification).not.toHaveBeenCalled();
+    mocks.session.attemptFirstFactorVerification.mockRejectedValueOnce(clerkError('form_password_incorrect'));
+    type('Obecne hasło', 'wrong password');
+    await click('Potwierdź');
+    expect(screen.getByText('To nie jest Twoje obecne hasło. Wpisz je jeszcze raz.')).toBeTruthy();
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+
+    type('Obecne hasło', 'old password');
+    await click('Potwierdź');
+
+    expect(mocks.session.attemptFirstFactorVerification).toHaveBeenLastCalledWith({ strategy: 'password', password: 'old password' });
+    expect(screen.getByLabelText('Nowy e-mail')).toBeTruthy();
+  });
+
+  it('shows an error that belongs to no field on the current step', async () => {
+    mocks.session.attemptFirstFactorVerification.mockRejectedValue(clerkError('form_password_pwned'));
+    await openEmailChange();
+    await click('Potwierdź hasłem');
+    type('Obecne hasło', 'leaked password');
+
+    await click('Potwierdź');
+
+    expect(alertText()).toBe('To hasło wyciekło kiedyś z innego serwisu. Wybierz inne.');
+  });
+
+  it('offers only the code to an account without a password', async () => {
+    fakeClerkUser({ passwordEnabled: false });
+    await openEmailChange();
+    expect(screen.queryByRole('button', { name: 'Potwierdź hasłem' })).toBeNull();
+
+    await click('Wyślij kod');
+
+    expect(screen.queryByRole('button', { name: 'Potwierdź hasłem' })).toBeNull();
+  });
+
+  it('goes back one step at a time and asks again after leaving', async () => {
+    const goBack = () => act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Wróć' })[1]);
+    });
+    await openEmailChange();
+    await click('Potwierdź hasłem');
+    await click('Potwierdź kodem z e-maila');
+    await click('Wyślij kod');
+    await goBack();
+    expect(screen.getByRole('button', { name: 'Wyślij kod' })).toBeTruthy();
+    await confirmIdentity();
+    await goBack();
+    expect(screen.getAllByRole('button', { name: 'Wróć' })).toHaveLength(1);
+
+    await click(/^E-mail/);
+
+    expect(screen.queryByLabelText('Nowy e-mail')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Wyślij kod' })).toBeTruthy();
+  });
+});
+
 describe('changing the email', () => {
   it('confirms the new email with a code before it replaces the old one', async () => {
     const { user, oldAddress, newAddress } = fakeClerkUser();
@@ -255,6 +403,16 @@ describe('changing the email', () => {
     await typeCode('123456');
 
     expect(user.update).toHaveBeenCalledOnce();
+  });
+
+  it('says the address was taken while the code was on its way', async () => {
+    const { newAddress } = fakeClerkUser();
+    newAddress.attemptVerification.mockRejectedValue(clerkError('form_identifier_exists'));
+    await sendCodeTo('nowa@example.com');
+
+    await typeCode('123456');
+
+    expect(alertText()).toBe('Ten e-mail należy do innego konta. Wpisz inny adres.');
   });
 
   it('does not ask for the code again when only the last step failed', async () => {
@@ -391,8 +549,8 @@ describe('changing the email', () => {
 
   it('returns to the account without changing anything', async () => {
     const { user } = fakeClerkUser();
-    openAccount();
-    await click(/^E-mail/);
+    await openEmailChange();
+    await confirmIdentity();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Wróć' })[1]);
 
@@ -401,8 +559,8 @@ describe('changing the email', () => {
   });
 
   it('does not bring up the autofill bar above the keyboard', async () => {
-    openAccount();
-    await click(/^E-mail/);
+    await openEmailChange();
+    await confirmIdentity();
 
     const field = screen.getByLabelText('Nowy e-mail');
     expect(field.getAttribute('type')).toBe('search');

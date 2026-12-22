@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   user: { userId: 'user-1' } as { userId: string } | null,
 }));
 
-vi.mock('@clerk/react', () => ({ useUser: () => ({ user: null }) }));
+vi.mock('@clerk/react', () => ({ useUser: () => ({ user: null }), useSession: () => ({ session: null }) }));
 
 vi.mock('../lib/apiClient', () => ({
   api: {
@@ -778,7 +778,7 @@ describe('Profile account', () => {
     renderProfile();
     await act(async () => {});
 
-    fireEvent.click(screen.getByRole('button', { name: /Konto.*ola@example.com/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Konto' }));
 
     expect(page('Konto').getByRole('button', { name: 'Usuń konto' })).toBeTruthy();
   });
