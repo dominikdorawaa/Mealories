@@ -4,6 +4,7 @@ import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { t, type MessageKey } from '../i18n';
 import { PACE_MAX, PACE_MIN, activityLevelKcal, calorieTarget, goalEta, type WeightGoal } from '../lib/calorieTarget';
+import { AgeRow } from '../components/settings/AgeRow';
 import { NumberStepper } from '../components/settings/NumberStepper';
 import { ActivityChoice } from '../components/settings/ActivityChoice';
 import { PaceChoice, PaceHint } from '../components/settings/WeightGoal';
@@ -242,9 +243,7 @@ export function Onboarding() {
         })}
       </div>
       <SettingsGroup className="mt-2.5">
-        <Row label={t('settings.profile.age')}>
-          <NumberStepper label={t('settings.profile.age')} value={profile.age} onChange={age => update({ age })} min={14} max={100} step={1} unit={t('settings.unit.years')} />
-        </Row>
+        <AgeRow age={profile.age} onChange={age => update({ age })} />
         <Row label={t('settings.profile.height')}>
           <NumberStepper label={t('settings.profile.height')} value={profile.height} onChange={height => update({ height })} min={100} max={250} step={1} unit={t('settings.unit.cm')} />
         </Row>

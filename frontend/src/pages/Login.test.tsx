@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Login, RESEND_SECONDS } from './Login'
+import { Privacy } from './Privacy'
+import { Terms } from './Terms'
 import { setLanguage } from '../i18n'
 
 type Result = Promise<{ error: unknown }>
@@ -72,6 +74,8 @@ function renderAt(path: '/login' | '/sign-up', props: { error?: string | null; n
       <Routes>
         <Route path="/login" element={<Login key="sign-in" {...props} />} />
         <Route path="/sign-up" element={<Login key="sign-up" mode="sign-up" {...props} />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -132,6 +136,13 @@ describe('Login screen', () => {
     expect(screen.queryByRole('link', { name: 'polityka prywatności' })).toBeNull()
   })
 
+  it.each(['/login', '/sign-up'] as const)('says on %s that creating an account means accepting the terms', path => {
+    renderAt(path)
+
+    expect(screen.getByText(/^Zakładając konto przez Google albo e-mailem, akceptujesz/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'regulamin' }).getAttribute('href')).toBe('/terms')
+  })
+
   it('starts sign-up with email and password and shows the password rule after focusing it', () => {
     renderAt('/sign-up')
 
@@ -147,6 +158,37 @@ describe('Login screen', () => {
     fireEvent.focus(screen.getByLabelText('Hasło'))
 
     expect(screen.getByText('Co najmniej 8 znaków')).toBeTruthy()
+  })
+
+  it('says in English that creating an account means accepting the terms', () => {
+    setLanguage('en')
+    renderAt('/login')
+
+    const link = screen.getByRole('link', { name: 'terms of service' })
+    expect(link.closest('p')?.textContent).toBe('By creating an account with Google or email, you accept the terms of service.')
+  })
+
+  it.each([
+    ['regulamin', 'Regulamin Mealories'],
+    ['polityka prywatności', 'Polityka prywatności Mealories'],
+  ])('keeps the typed email and password after reading %s', async (link, title) => {
+    renderAt('/sign-up')
+    type('E-mail', 'ania@example.com')
+    type('Hasło', 'a-long-test-password')
+
+    await act(async () => { fireEvent.click(screen.getByRole('link', { name: link })) })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title)
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.history.state])).not.toContain('a-long-test-password')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Wróć' })) })
+
+    expect(screen.getByRole('button', { name: 'Załóż konto', pressed: true })).toBeTruthy()
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ania@example.com')
+    expect((screen.getByLabelText('Hasło') as HTMLInputElement).value).toBe('a-long-test-password')
+    cleanup()
+
+    renderAt('/sign-up')
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Hasło') as HTMLInputElement).value).toBe('')
   })
 
   it('keeps the typed email when switching between sign-in and sign-up', async () => {

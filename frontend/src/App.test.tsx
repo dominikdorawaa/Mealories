@@ -144,6 +144,15 @@ describe('App', () => {
     expect(await screen.findByText('login-sign-in')).toBeTruthy();
   });
 
+  it('shows the terms of service without signing in', () => {
+    clerk.auth = { isLoaded: true, isSignedIn: false, userId: null };
+    window.history.pushState({}, '', '/terms');
+
+    render(<App />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Regulamin Mealories' })).toBeTruthy();
+  });
+
   it('clears the account from the device and confirms the deletion on the sign-in page', async () => {
     vi.spyOn(api.auth, 'signIn').mockResolvedValue(USER);
     clerk.signOut.mockImplementationOnce(async () => {

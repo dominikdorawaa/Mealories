@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { Profile } from './Profile';
+import { Privacy } from './Privacy';
+import { Terms } from './Terms';
+import { installBackNavigation } from '../lib/backNavigation';
 import { api } from '../lib/apiClient';
 import { apiProfile } from '../lib/apiFixtures';
 import { t } from '../i18n';
@@ -337,6 +340,70 @@ describe('Profile details', () => {
     expect(lastSaved()).toMatchObject({ display_name: 'Ania', gender: 'female', age: 22, height: 183 });
     expect(screen.getByRole('status').textContent).toMatch(/Dzienny cel: \d+ kcal \(−\d+ kcal\)/);
     expect(details.getByText('Kobieta')).toBeTruthy();
+  });
+
+  it.each([
+    ['Regulamin', 'Regulamin Mealories'],
+    ['Polityka prywatności', 'Polityka prywatności Mealories'],
+  ])('returns to more settings once after reading %s', async (link, title) => {
+    window.history.replaceState(null, '', '/profile');
+    const uninstall = installBackNavigation();
+    try {
+      render(
+        <BrowserRouter>
+          <Routes>
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
+          </Routes>
+        </BrowserRouter>
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Więcej ustawień' }));
+      await waitFor(() => expect(window.history.state).toMatchObject({ overlayGuard: true }));
+      fireEvent.click(page('Więcej ustawień').getByRole('button', { name: link }));
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(title);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Wróć' }));
+
+      const settings = await screen.findByRole('region', { name: 'Więcej ustawień' });
+      await waitFor(() => expect(window.history.state).toMatchObject({ overlayGuard: true }));
+      fireEvent.click(within(settings).getByRole('button', { name: 'Wróć' }));
+      expect(screen.queryByRole('region', { name: 'Więcej ustawień' })).toBeNull();
+      cleanup();
+
+      render(<BrowserRouter><Profile /></BrowserRouter>);
+      expect(screen.queryByRole('region', { name: 'Więcej ustawień' })).toBeNull();
+    } finally {
+      cleanup();
+      uninstall();
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('raises an age saved below 16 when the profile is saved again', async () => {
+    mocks.profile = { ...baseProfile, age: 15 };
+    renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: /Profil/ }));
+    const details = page('Profil');
+    fireEvent.click(details.getByRole('button', { name: 'Edytuj' }));
+
+    await act(async () => { fireEvent.click(details.getByRole('button', { name: 'Zapisz' })); });
+
+    expect(lastSaved()).toMatchObject({ age: 16 });
+  });
+
+  it('does not accept an age under 16 in the profile details', () => {
+    renderProfile();
+    fireEvent.click(screen.getByRole('button', { name: /Profil/ }));
+    const details = page('Profil');
+    fireEvent.click(details.getByRole('button', { name: 'Edytuj' }));
+    const age = details.getByLabelText('Wiek') as HTMLInputElement;
+    expect(document.getElementById(age.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Od 16 lat');
+    fireEvent.focus(age);
+    fireEvent.change(age, { target: { value: '15' } });
+    fireEvent.blur(age);
+
+    expect(age.value).toBe('16');
   });
 
   it('shows the height in feet and inches when that unit is chosen in more settings', async () => {

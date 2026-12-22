@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { t } from '../i18n';
 import { AuthField, CODE_LENGTH, CodeField, GoogleButton, PasswordRule, SubmitButton } from '../components/auth/AuthControls';
 import { LogoWordmark } from '../components/auth/LogoWordmark';
+import { forgetPage, rememberPage, rememberedPage } from '../lib/pageReturn';
 import { authErrorFor, type AuthErrorField } from '../lib/authErrors';
 
 export type AuthMode = 'sign-in' | 'sign-up';
@@ -51,8 +52,9 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const [step, setStep] = useState<Step>('form');
-  const [email, setEmail] = useState(() => initialEmail(location.state));
-  const [password, setPassword] = useState('');
+  const [typed] = useState(() => rememberedPage<{ email: string; password: string }>(location.key));
+  const [email, setEmail] = useState(() => typed?.email ?? initialEmail(location.state));
+  const [password, setPassword] = useState(typed?.password ?? '');
   const [code, setCode] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [touched, setTouched] = useState<Partial<Record<'email' | 'password', boolean>>>({});
@@ -60,6 +62,8 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
   const [busy, setBusy] = useState<Busy>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const signingUp = mode === 'sign-up';
+
+  useEffect(() => forgetPage(), []);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -97,6 +101,8 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
     setSecondsLeft(RESEND_SECONDS);
     setBusy(null);
   };
+
+  const rememberForm = () => rememberPage(location.key, { email, password });
 
   const switchMode = (target: AuthMode) => {
     if (target === mode) return;
@@ -336,15 +342,23 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
                 </SubmitButton>
               </div>
 
-              {signingUp && (
-                <p className="mt-3 text-center text-xs leading-relaxed text-on-surface-variant text-pretty">
-                  {t('auth.privacy.text')}{' '}
-                  <Link to="/privacy" className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
-                    {t('auth.privacy.link')}
-                  </Link>
-                  .
-                </p>
-              )}
+              <p className="mt-3 text-center text-xs leading-relaxed text-on-surface-variant text-pretty">
+                {t('auth.terms.text')}{' '}
+                <Link to="/terms" onClick={rememberForm} className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                  {t('auth.terms.link')}
+                </Link>
+                .
+                {signingUp && (
+                  <>
+                    {' '}
+                    {t('auth.privacy.text')}{' '}
+                    <Link to="/privacy" onClick={rememberForm} className="text-on-surface underline underline-offset-2 decoration-on-surface-variant/60">
+                      {t('auth.privacy.link')}
+                    </Link>
+                    .
+                  </>
+                )}
+              </p>
               <div id="clerk-captcha" />
             </form>
           </>

@@ -38,7 +38,7 @@ describe('HealthConsentRedirect', () => {
     expect(screen.getByText('at /health-consent')).toBeTruthy();
   });
 
-  it.each(['/health-consent', '/privacy'])('lets the user stay on %s', path => {
+  it.each(['/health-consent', '/privacy', '/terms'])('lets the user stay on %s', path => {
     appData.profileStatus = 'needsConsent';
     open(path);
 

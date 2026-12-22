@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/apiClient';
 import { useAppData } from '../lib/AppDataContext';
 import { BottomNav } from '../components/BottomNav';
@@ -26,6 +26,7 @@ import { t, type MessageKey } from '../i18n';
 import { calorieTarget, manualPace } from '../lib/calorieTarget';
 import type { MealSetting } from '../lib/mealSettings';
 import { mealColor, profileMealTypes } from '../lib/mealTypes';
+import { forgetPage, rememberedPage } from '../lib/pageReturn';
 import { getThemePreference } from '../lib/theme';
 
 type Page = 'profile' | 'weight' | 'goal' | 'activity' | 'targets' | 'breakdown' | 'meals' | 'appearance' | 'notifications' | 'app' | 'account';
@@ -51,11 +52,12 @@ function mealsFrom(data: Record<string, unknown>): MealSetting[] {
 
 export function Profile() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, profile: cachedProfile, profileStatus, refreshProfile, onLogout, saveProfile } = useAppData();
   const [savedProfile, setSavedProfile] = useState<SettingsProfile | null>(null);
   const [savedMeals, setSavedMeals] = useState<MealSetting[] | null>(null);
   const [fetched, setFetched] = useState<Record<string, unknown> | null>(null);
-  const [stack, setStack] = useState<Page[]>([]);
+  const [stack, setStack] = useState<Page[]>(() => rememberedPage<Page[]>(location.key) ?? []);
   const [toast, setToast] = useState<string | null>(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [themeLabel, setThemeLabel] = useState(() => t(THEME_LABEL[getThemePreference()]));
@@ -73,6 +75,8 @@ export function Profile() {
       active = false;
     };
   }, [cachedProfile]);
+
+  useEffect(() => forgetPage(), []);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 

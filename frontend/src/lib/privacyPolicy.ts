@@ -1,22 +1,7 @@
 import type { Language } from '../i18n';
+import { CONTACT_EMAIL, type LegalDocument } from './legalDocument';
 
-export const CONTACT_EMAIL = 'kontakt@mealories.com';
-
-export interface PolicySection {
-  title: string;
-  paragraphs?: string[];
-  items?: string[];
-  closing?: string[];
-}
-
-export interface PrivacyPolicy {
-  title: string;
-  effectiveDate: string;
-  intro: string;
-  sections: PolicySection[];
-}
-
-const pl: PrivacyPolicy = {
+const pl: LegalDocument = {
   title: 'Polityka prywatności Mealories',
   effectiveDate: 'Ostatnia aktualizacja: 22 grudnia 2026',
   intro:
@@ -156,7 +141,7 @@ const pl: PrivacyPolicy = {
   ],
 };
 
-const en: PrivacyPolicy = {
+const en: LegalDocument = {
   title: 'Mealories Privacy Policy',
   effectiveDate: 'Last updated: 22 December 2026',
   intro:
@@ -296,8 +281,8 @@ const en: PrivacyPolicy = {
   ],
 };
 
-const policies: Record<Language, PrivacyPolicy> = { pl, en };
+const policies: Record<Language, LegalDocument> = { pl, en };
 
-export function privacyPolicy(language: Language): PrivacyPolicy {
+export function privacyPolicy(language: Language): LegalDocument {
   return policies[language];
 }

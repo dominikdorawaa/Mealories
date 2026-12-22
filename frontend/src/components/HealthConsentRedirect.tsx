@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppData } from '../lib/AppDataContext';
 
-const ALLOWED_PATHS = ['/health-consent', '/privacy'];
+const ALLOWED_PATHS = ['/health-consent', '/privacy', '/terms'];
 
 export function HealthConsentRedirect() {
   const navigate = useNavigate();

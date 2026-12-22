@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { rememberPage } from '../../lib/pageReturn';
 import { getLanguage, setLanguage, t, type Language } from '../../i18n';
 import { ProductDataAttribution } from '../ProductDataAttribution';
 import { ConfirmSheet } from '../ConfirmSheet';
@@ -28,6 +29,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   const [language, setChosenLanguage] = useState<Language>(getLanguage);
   const [productLanguage, setProductLanguage] = useState<Language>('pl');
   const navigate = useNavigate();
+  const location = useLocation();
   const { profile, applyProfile, saveProfile } = useAppData();
   const [kitchenFractions, setKitchenFractions] = useState<boolean>(profile?.kitchen_fractions !== false);
   const [amountFormatFailed, setAmountFormatFailed] = useState(false);
@@ -63,6 +65,11 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
       setKitchenFractions(previous);
       setAmountFormatFailed(true);
     }
+  };
+
+  const openLegalPage = (path: string) => {
+    rememberPage(location.key, ['app']);
+    navigate(path);
   };
 
   return (
@@ -116,7 +123,8 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
             value={t('settings.privacy.healthConsentGiven', { date: formatLongDate(new Date(consentGivenAt)) })}
           />
         )}
-        <SettingsRow label={t('privacy.link')} onClick={() => navigate('/privacy')} />
+        <SettingsRow label={t('privacy.link')} onClick={() => openLegalPage('/privacy')} />
+        <SettingsRow label={t('terms.link')} onClick={() => openLegalPage('/terms')} />
         {consentGivenAt && <SettingsRow label={t('settings.privacy.withdraw')} onClick={() => setConfirmWithdraw(true)} danger />}
       </SettingsGroup>
       {withdrawFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.privacy.withdrawFailed')}</p>}
