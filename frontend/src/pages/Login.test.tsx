@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Login, RESEND_SECONDS } from './Login'
 import { Privacy } from './Privacy'
 import { Terms } from './Terms'
-import { setLanguage } from '../i18n'
+import { getLanguage, setLanguage } from '../i18n'
 
 type Result = Promise<{ error: unknown }>
 type Mock = ReturnType<typeof vi.fn>
@@ -665,5 +665,44 @@ describe('Login screen', () => {
     renderAt('/login', { notice: 'Account deleted' })
 
     expect(screen.getByRole('status').textContent).toBe('Account deleted')
+  })
+})
+
+describe('Login language switch', () => {
+  beforeEach(freshClerk)
+
+  afterEach(() => {
+    cleanup()
+    localStorage.clear()
+  })
+
+  const option = (name: string) => screen.getByRole('button', { name })
+
+  it('is preset to the language of the device', () => {
+    localStorage.setItem('mp_language', 'en')
+
+    renderAt('/login')
+
+    expect(option('English').getAttribute('aria-pressed')).toBe('true')
+    expect(option('Polski').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('changes the language and keeps the typed email', () => {
+    renderAt('/login')
+    type('E-mail', 'alice@example.com')
+
+    fireEvent.click(option('English'))
+
+    expect(getLanguage()).toBe('en')
+    expect(option('English').getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('alice@example.com')
+  })
+
+  it('does nothing when the current language is chosen again', () => {
+    renderAt('/sign-up')
+
+    fireEvent.click(option('Polski'))
+
+    expect(localStorage.getItem('mp_language_picked')).toBeNull()
   })
 })

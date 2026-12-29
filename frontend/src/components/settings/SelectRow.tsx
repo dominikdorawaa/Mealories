@@ -3,9 +3,10 @@ type SelectRowProps<T extends string> = {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  disabled?: boolean;
 };
 
-export function SelectRow<T extends string>({ label, value, options, onChange }: SelectRowProps<T>) {
+export function SelectRow<T extends string>({ label, value, options, onChange, disabled }: SelectRowProps<T>) {
   return (
     <div className="min-h-[56px] flex items-center gap-3">
       <span aria-hidden="true" className="shrink-0 text-base font-medium text-on-surface">{label}</span>
@@ -13,8 +14,9 @@ export function SelectRow<T extends string>({ label, value, options, onChange }:
         <select
           aria-label={label}
           value={value}
+          disabled={disabled}
           onChange={event => onChange(event.target.value as T)}
-          className="appearance-none max-w-full h-10 rounded-xl bg-surface-container pl-3.5 pr-9 text-base font-medium text-on-surface outline-hidden border-[1.5px] border-transparent focus:border-primary truncate"
+          className="appearance-none max-w-full h-10 rounded-xl bg-surface-container pl-3.5 pr-9 text-base font-medium text-on-surface outline-hidden border-[1.5px] border-transparent focus:border-primary truncate disabled:opacity-45"
         >
           {options.map(option => (
             <option key={option.value} value={option.value}>

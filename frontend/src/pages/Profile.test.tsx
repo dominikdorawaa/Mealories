@@ -633,7 +633,7 @@ describe('Profile daily goal', () => {
 });
 
 describe('Profile more settings', () => {
-  it('offers Polish and English for the app and Polish for the product database', () => {
+  it('offers Polish and English for the app and no product language yet', () => {
     renderProfile();
     fireEvent.click(screen.getByRole('button', { name: 'Więcej ustawień' }));
     const settings = page('Więcej ustawień');
@@ -641,15 +641,8 @@ describe('Profile more settings', () => {
     const appLanguage = settings.getByLabelText('Aplikacja') as HTMLSelectElement;
     expect(appLanguage.value).toBe('pl');
     expect(Array.from(appLanguage.options).map(option => option.textContent)).toEqual(['Polski', 'English']);
-    fireEvent.change(appLanguage, { target: { value: 'pl' } });
-    expect(localStorage.getItem('mp_language')).toBe('pl');
-    const productLanguage = settings.getByLabelText('Baza produktów') as HTMLSelectElement;
-    fireEvent.change(productLanguage, { target: { value: 'pl' } });
-    expect(Array.from(productLanguage.options).map(option => option.textContent)).toEqual(['Polski']);
-    expect(productLanguage.value).toBe('pl');
-    expect(settings.getByText(/tylko polski/)).toBeTruthy();
+    expect(settings.queryByLabelText('Baza produktów')).toBeNull();
     expect(settings.getByText('Product data attribution')).toBeTruthy();
-    localStorage.removeItem('mp_language');
   });
 });
 

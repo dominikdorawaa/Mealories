@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import { t } from './i18n';
+import { getLanguage, t } from './i18n';
+import { pickLanguage } from './lib/accountLanguage';
 import { api, ApiError } from './lib/apiClient';
 import { forgetSubscription } from './lib/pushNotifications';
 
@@ -29,9 +30,10 @@ vi.mock('./pages/Login', () => ({
 }));
 vi.mock('./lib/pushNotifications', () => ({ forgetSubscription: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./lib/AppDataContext', () => ({
-  AppDataProvider: ({ user, onAccountDeleted, refreshUser, children }: { user: { email: string } | null; onAccountDeleted: () => void; refreshUser: () => Promise<unknown>; children: React.ReactNode }) => (
+  AppDataProvider: ({ user, onLogout, onAccountDeleted, refreshUser, children }: { user: { email: string } | null; onLogout: () => void; onAccountDeleted: () => void; refreshUser: () => Promise<unknown>; children: React.ReactNode }) => (
     <>
       <button type="button" onClick={onAccountDeleted}>account deleted</button>
+      <button type="button" onClick={onLogout}>log out</button>
       <button type="button" onClick={() => void refreshUser()}>email changed</button>
       <div data-testid="user">{user?.email ?? 'signed-out'}</div>
       {children}
@@ -106,6 +108,89 @@ describe('App', () => {
     expect(localStorage.getItem('mp_signed_in_before')).toBe('1');
     await signIn.mock.calls[0][0]();
     expect(clerk.getToken).toHaveBeenCalled();
+  });
+
+  it('switches the device to the language saved on the account', async () => {
+    localStorage.setItem('mp_language', 'en');
+    const save = vi.spyOn(api.account, 'saveLanguage').mockResolvedValue(undefined);
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: 'pl' });
+
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(getLanguage()).toBe('pl');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('leaves an account without a language alone when nobody picked one', async () => {
+    localStorage.setItem('mp_language', 'en');
+    const save = vi.spyOn(api.account, 'saveLanguage').mockResolvedValue(undefined);
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
+
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(getLanguage()).toBe('en');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('saves the language picked on the sign-in screen to an account without one', async () => {
+    pickLanguage('en');
+    const save = vi.spyOn(api.account, 'saveLanguage').mockResolvedValue(undefined);
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
+
+    render(<App />);
+    await screen.findByText('plan');
+    cleanup();
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(save).toHaveBeenCalledExactlyOnceWith('en');
+  });
+
+  it('keeps the picked language and saves it next time when saving fails', async () => {
+    pickLanguage('en');
+    const save = vi.spyOn(api.account, 'saveLanguage')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue(undefined);
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
+
+    render(<App />);
+    await screen.findByText('plan');
+    expect(getLanguage()).toBe('en');
+    cleanup();
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('prefers the account language over the one picked on the sign-in screen', async () => {
+    pickLanguage('en');
+    const save = vi.spyOn(api.account, 'saveLanguage').mockResolvedValue(undefined);
+    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: 'pl' });
+
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(getLanguage()).toBe('pl');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('does not carry an unsaved pick over to the next account after signing out', async () => {
+    pickLanguage('en');
+    const save = vi.spyOn(api.account, 'saveLanguage').mockRejectedValue(new TypeError('Failed to fetch'));
+    const signIn = vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
+    render(<App />);
+    await screen.findByText('plan');
+
+    await act(async () => screen.getByText('log out').click());
+    cleanup();
+    signIn.mockResolvedValue({ ...USER, userId: 'user-2', language: null });
+    render(<App />);
+    await screen.findByText('plan');
+
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it('explains a rejected account on the sign-in page', async () => {

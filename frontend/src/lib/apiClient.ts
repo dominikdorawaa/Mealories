@@ -1,5 +1,5 @@
 import type { MeasureKind } from './measures';
-import { getLanguage, t } from '../i18n';
+import { getLanguage, t, type Language } from '../i18n';
 import type { ShoppingDepartments } from './shoppingCategories';
 import type { NewShoppingItem, ShoppingHistoryEntry } from './shoppingNames';
 import type { ImportQuota, RecipeImportJob, RecipeImportJobs, RecipePhotoGroups } from './recipeImport';
@@ -36,6 +36,7 @@ export interface AuthUser {
   email: string;
   name: string;
   role?: UserRole;
+  language?: Language | null;
 }
 
 export interface ProductSearchFilters {
@@ -57,6 +58,7 @@ interface CurrentUserResponse {
   email: string;
   name: string;
   role: UserRole;
+  language?: Language | null;
 }
 
 type TokenSource = () => Promise<string | null>;
@@ -74,7 +76,7 @@ export function getStoredUser(): AuthUser | null {
 }
 
 function toAuthUser(data: CurrentUserResponse): AuthUser {
-  return { userId: data.user_id, email: data.email, name: data.name, role: data.role };
+  return { userId: data.user_id, email: data.email, name: data.name, role: data.role, language: data.language };
 }
 
 export function clearSession() {
@@ -198,6 +200,10 @@ export const api = {
   account: {
     async delete(): Promise<void> {
       return request<void>('DELETE', '/api/account');
+    },
+
+    async saveLanguage(language: Language): Promise<void> {
+      return request<void>('PUT', '/api/account/language', { language });
     }
   },
 

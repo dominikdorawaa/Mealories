@@ -3,7 +3,7 @@ import { CONTACT_EMAIL, type LegalDocument } from './legalDocument';
 
 const pl: LegalDocument = {
   title: 'Polityka prywatności Mealories',
-  effectiveDate: 'Ostatnia aktualizacja: 22 grudnia 2026',
+  effectiveDate: 'Ostatnia aktualizacja: 29 grudnia 2026',
   intro:
     'Ta polityka opisuje, jakie dane zbiera Mealories (mealories.com i aplikacja na Androida), po co je przetwarzamy, komu je powierzamy i jakie masz prawa.',
   sections: [
@@ -22,7 +22,7 @@ const pl: LegalDocument = {
         'To, co dodajesz w aplikacji: plan posiłków, przepisy, produkty, listę zakupów i zdjęcia przepisów.',
         'Import przepisów: tekst, link, zrzuty ekranu, zdjęcia lub plik PDF wysłane do importu oraz zapis prób importu (kiedy i z jakim wynikiem).',
         'Powiadomienia: jeśli je włączysz, techniczny adres subskrypcji Twojej przeglądarki.',
-        'Ustawienia aplikacji: język, motyw i ustawienia widoku, zapisywane w pamięci przeglądarki.',
+        'Ustawienia aplikacji: motyw i ustawienia widoku, zapisywane w pamięci przeglądarki, oraz język, zapisywany także na koncie.',
         'Dane techniczne: adres IP, informacje o przeglądarce i dzienniki serwera potrzebne do działania i ochrony serwisu.',
         'Statystyki ruchu: odwiedzona podstrona, strona, z której przychodzisz, typ przeglądarki, urządzenia i systemu, kraj oraz czas ładowania strony, zbierane przez Cloudflare Web Analytics bez plików cookie i bez identyfikowania Cię.',
         'Wiadomości, które wysyłasz na nasz adres kontaktowy.',
@@ -143,7 +143,7 @@ const pl: LegalDocument = {
 
 const en: LegalDocument = {
   title: 'Mealories Privacy Policy',
-  effectiveDate: 'Last updated: 22 December 2026',
+  effectiveDate: 'Last updated: 29 December 2026',
   intro:
     'This policy describes what data Mealories (mealories.com and the Android app) collects, why we process it, who we share it with and what rights you have.',
   sections: [
@@ -162,7 +162,7 @@ const en: LegalDocument = {
         'What you add in the app: meal plan, recipes, products, shopping list and recipe photos.',
         'Recipe import: the text, link, screenshots, photos or PDF file you send for import and a record of import attempts (when and with what result).',
         'Notifications: if you turn them on, the technical subscription address of your browser.',
-        'App settings: language, theme and view settings, stored in your browser.',
+        'App settings: theme and view settings, stored in your browser, and the language, also stored on your account.',
         'Technical data: IP address, browser information and server logs needed to run and protect the service.',
         'Traffic statistics: the page visited, the referring page, browser, device and operating system type, country and page load time, collected by Cloudflare Web Analytics without cookies and without identifying you.',
         'Messages you send to our contact address.',
