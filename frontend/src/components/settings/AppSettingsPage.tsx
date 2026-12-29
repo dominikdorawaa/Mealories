@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { rememberPage } from '../../lib/pageReturn';
-import { getLanguage, setLanguage, t, type Language } from '../../i18n';
+import { getLanguage, LANGUAGE_OPTIONS, setLanguage, t, type Language } from '../../i18n';
 import { ProductDataAttribution } from '../ProductDataAttribution';
 import { ConfirmSheet } from '../ConfirmSheet';
 import { api } from '../../lib/apiClient';
@@ -13,12 +13,6 @@ import { ShowTipsAgain } from './ShowTipsAgain';
 import { SettingsGroup, SettingsPage, SettingsRow, SettingsSectionLabel } from './SettingsUi';
 import { formatLongDate, readHeightUnit, storeHeightUnit, type HeightUnit } from './settingsFormat';
 
-const APP_LANGUAGES: { value: Language; label: string }[] = [
-  { value: 'pl', label: 'Polski' },
-  { value: 'en', label: 'English' },
-];
-const PRODUCT_LANGUAGES: { value: Language; label: string }[] = [{ value: 'pl', label: 'Polski' }];
-
 type AppSettingsPageProps = {
   depth: number;
   onBack: () => void;
@@ -27,7 +21,7 @@ type AppSettingsPageProps = {
 export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   const [heightUnit, setHeightUnit] = useState<HeightUnit>(readHeightUnit);
   const [language, setChosenLanguage] = useState<Language>(getLanguage);
-  const [productLanguage, setProductLanguage] = useState<Language>('pl');
+  const [languageFailed, setLanguageFailed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const { profile, applyProfile, saveProfile } = useAppData();
@@ -64,6 +58,19 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
     } catch {
       setKitchenFractions(previous);
       setAmountFormatFailed(true);
+    }
+  };
+
+  const chooseLanguage = async (next: Language) => {
+    const previous = language;
+    setChosenLanguage(next);
+    setLanguageFailed(false);
+    try {
+      await api.account.saveLanguage(next);
+      setLanguage(next);
+    } catch {
+      setChosenLanguage(previous);
+      setLanguageFailed(true);
     }
   };
 
@@ -105,15 +112,11 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
         <SelectRow
           label={t('settings.app.language')}
           value={language}
-          options={APP_LANGUAGES}
-          onChange={next => {
-            setLanguage(next);
-            setChosenLanguage(next);
-          }}
+          options={LANGUAGE_OPTIONS}
+          onChange={next => void chooseLanguage(next)}
         />
-        <SelectRow label={t('settings.app.productLanguage')} value={productLanguage} options={PRODUCT_LANGUAGES} onChange={setProductLanguage} />
       </SettingsGroup>
-      <p className="mt-2 px-1 text-[13px] leading-relaxed text-on-surface-variant">{t('settings.app.productLanguageHint')}</p>
+      {languageFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.units.saveFailed')}</p>}
 
       <SettingsSectionLabel>{t('settings.privacy')}</SettingsSectionLabel>
       <SettingsGroup>

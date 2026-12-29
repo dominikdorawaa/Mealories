@@ -9,12 +9,16 @@ const mocks = vi.hoisted(() => ({
   withdrawHealthConsent: vi.fn(),
   applyProfile: vi.fn(),
   saveProfile: vi.fn(),
+  saveLanguage: vi.fn(),
   navigate: vi.fn(),
   profile: null as Record<string, unknown> | null,
 }));
 
 vi.mock('../../lib/apiClient', () => ({
-  api: { profile: { withdrawHealthConsent: mocks.withdrawHealthConsent } },
+  api: {
+    profile: { withdrawHealthConsent: mocks.withdrawHealthConsent },
+    account: { saveLanguage: mocks.saveLanguage },
+  },
 }));
 
 vi.mock('../../lib/AppDataContext', () => ({
@@ -32,6 +36,7 @@ beforeEach(() => {
   mocks.profile = { target_kcal: 2000, health_consent_at: '2026-12-09T10:00:00Z' };
   mocks.withdrawHealthConsent.mockResolvedValue({ target_kcal: null, health_consent_at: null });
   mocks.saveProfile.mockResolvedValue({});
+  mocks.saveLanguage.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -162,29 +167,29 @@ describe('AppSettingsPage', () => {
     expect(select.selectedOptions[0].textContent).toBe('English');
   });
 
-  it('offers only Polish for the product database', () => {
+  it('does not ask about the product language yet', () => {
     renderPage();
 
-    const options = Array.from((screen.getByRole('combobox', { name: 'Baza produktów' }) as HTMLSelectElement).options);
-
-    expect(options.map(option => option.value)).toEqual(['pl']);
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
   });
 
-  it('saves English when chosen as the app language', () => {
+  it('saves the chosen language on the account before switching to it', async () => {
     renderPage();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Aplikacja' }), { target: { value: 'en' } });
+    await act(async () => fireEvent.change(screen.getByRole('combobox', { name: 'Aplikacja' }), { target: { value: 'en' } }));
 
+    expect(mocks.saveLanguage).toHaveBeenCalledWith('en');
     expect(getLanguage()).toBe('en');
   });
 
-  it('saves the chosen app and product language', () => {
+  it('keeps the previous language when saving it fails', async () => {
+    mocks.saveLanguage.mockRejectedValue(new Error('offline'));
     renderPage();
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Aplikacja' }), { target: { value: 'pl' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Baza produktów' }), { target: { value: 'pl' } });
+    await act(async () => fireEvent.change(screen.getByRole('combobox', { name: 'Aplikacja' }), { target: { value: 'en' } }));
 
+    expect(screen.getByRole('alert').textContent).toBe('Nie udało się zapisać ustawienia. Spróbuj ponownie.');
+    expect((screen.getByRole('combobox', { name: 'Aplikacja' }) as HTMLSelectElement).value).toBe('pl');
     expect(getLanguage()).toBe('pl');
-    expect(localStorage.getItem('mp_language')).toBe('pl');
   });
 });

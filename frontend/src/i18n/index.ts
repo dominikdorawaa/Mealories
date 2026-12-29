@@ -10,6 +10,11 @@ export const LANGUAGE_CHANGE_EVENT = 'language-change';
 
 const LANGUAGE_KEY = 'mp_language';
 
+export const LANGUAGE_OPTIONS: { value: Language; label: string }[] = [
+  { value: 'pl', label: 'Polski' },
+  { value: 'en', label: 'English' },
+];
+
 const dictionaries: Record<Language, Record<MessageKey, string>> = { pl, en };
 
 export function isSupportedLanguage(value: unknown): value is Language {

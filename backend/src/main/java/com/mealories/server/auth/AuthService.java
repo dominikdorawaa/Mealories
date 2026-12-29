@@ -15,6 +15,6 @@ public class AuthService {
     public CurrentUserResponse currentUser(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AuthenticationCredentialsNotFoundException("Authenticated user no longer exists"));
-        return new CurrentUserResponse(user.getId().toString(), user.getEmail(), user.getName(), user.getRole().name());
+        return new CurrentUserResponse(user.getId().toString(), user.getEmail(), user.getName(), user.getRole().name(), user.getLanguage());
     }
 }

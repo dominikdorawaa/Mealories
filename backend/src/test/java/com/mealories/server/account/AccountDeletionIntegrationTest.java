@@ -86,6 +86,7 @@ class AccountDeletionIntegrationTest {
         User user = new User();
         user.setEmail("deletion-" + UUID.randomUUID() + "@example.com");
         user.setRole(role);
+        user.setLanguage("en");
         return userRepository.save(user);
     }
 

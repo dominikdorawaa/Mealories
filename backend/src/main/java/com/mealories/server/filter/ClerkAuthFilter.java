@@ -8,10 +8,12 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -23,6 +25,7 @@ public class ClerkAuthFilter extends OncePerRequestFilter {
 
     private final ClerkTokenVerifier clerkTokenVerifier;
     private final ClerkAccountService clerkAccountService;
+    private final LocaleResolver localeResolver;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -34,11 +37,17 @@ public class ClerkAuthFilter extends OncePerRequestFilter {
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             clerkTokenVerifier.verify(authHeader.substring(7))
-                    .flatMap(clerkAccountService::resolve)
+                    .flatMap(identity -> clerkAccountService.resolve(identity, deviceLanguage(request)))
                     .ifPresent(ClerkAuthFilter::authenticate);
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private String deviceLanguage(HttpServletRequest request) {
+        return request.getHeader(HttpHeaders.ACCEPT_LANGUAGE) == null
+                ? null
+                : localeResolver.resolveLocale(request).getLanguage();
     }
 
     private static void authenticate(User user) {

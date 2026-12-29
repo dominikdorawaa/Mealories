@@ -27,6 +27,9 @@ public class User {
     @Column(name = "clerk_user_id", unique = true)
     private String clerkUserId;
 
+    @Column(length = 2)
+    private String language;
+
     @Column(name = "email_changed_at")
     private OffsetDateTime emailChangedAt;
 

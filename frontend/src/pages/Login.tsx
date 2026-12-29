@@ -2,9 +2,11 @@ import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useClerk, useSignIn, useSignUp } from '@clerk/react';
 import { ArrowLeft } from 'lucide-react';
-import { t } from '../i18n';
+import { t, type Language } from '../i18n';
 import { AuthField, CODE_LENGTH, CodeField, GoogleButton, PasswordRule, SubmitButton } from '../components/auth/AuthControls';
 import { LogoWordmark } from '../components/auth/LogoWordmark';
+import { LanguageSwitch } from '../components/auth/LanguageSwitch';
+import { pickLanguage } from '../lib/accountLanguage';
 import { forgetPage, rememberPage, rememberedPage } from '../lib/pageReturn';
 import { authErrorFor, GOOGLE_FAILED_QUERY, type AuthErrorField } from '../lib/authErrors';
 
@@ -112,6 +114,11 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
   const switchMode = (target: AuthMode) => {
     if (target === mode) return;
     navigate(PATHS[target], { replace: true, state: { email } });
+  };
+
+  const changeLanguage = (language: Language) => {
+    navigate(location.pathname + location.search, { replace: true, state: { email } });
+    pickLanguage(language);
   };
 
   const continueWithGoogle = async () => {
@@ -248,7 +255,10 @@ export function Login({ mode = 'sign-in', error = null, notice = null }: LoginPr
       <div className="w-full max-w-md mx-auto flex-1 flex flex-col px-5 pt-safe-6 pb-safe-6">
         <header className="flex items-center justify-between gap-3 min-h-10">
           {step === 'form' ? (
-            <LogoWordmark className="text-2xl" />
+            <>
+              <LogoWordmark className="text-2xl" />
+              <LanguageSwitch onChange={changeLanguage} disabled={busy !== null} />
+            </>
           ) : (
             <button
               type="button"

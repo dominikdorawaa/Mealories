@@ -22,7 +22,7 @@ public class ClerkAccountService {
     private final TransactionTemplate transactionTemplate;
     private final DeletedClerkUsers deletedClerkUsers;
 
-    public Optional<User> resolve(ClerkIdentity identity) {
+    public Optional<User> resolve(ClerkIdentity identity, String deviceLanguage) {
         Optional<User> linked = userRepository.findByClerkUserId(identity.userId());
         if (linked.isPresent()) {
             return linked.map(user -> withCurrentEmail(user, identity));
@@ -31,7 +31,7 @@ public class ClerkAccountService {
             return Optional.empty();
         }
         try {
-            return transactionTemplate.execute(status -> linkOrCreate(identity));
+            return transactionTemplate.execute(status -> linkOrCreate(identity, deviceLanguage));
         } catch (DataIntegrityViolationException e) {
             return userRepository.findByClerkUserId(identity.userId());
         }
@@ -64,7 +64,7 @@ public class ClerkAccountService {
         return identity.issuedAt().atOffset(ZoneOffset.UTC);
     }
 
-    private Optional<User> linkOrCreate(ClerkIdentity identity) {
+    private Optional<User> linkOrCreate(ClerkIdentity identity, String deviceLanguage) {
         List<User> matches = userRepository.findAllByEmailIgnoreCase(identity.email().trim());
         if (matches.size() > 1) {
             return Optional.empty();
@@ -80,6 +80,7 @@ public class ClerkAccountService {
         User created = new User();
         created.setEmail(identity.email().trim());
         created.setClerkUserId(identity.userId());
+        created.setLanguage(deviceLanguage);
         return Optional.of(userRepository.saveAndFlush(created));
     }
 }
