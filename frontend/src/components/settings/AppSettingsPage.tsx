@@ -21,6 +21,7 @@ type AppSettingsPageProps = {
 export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
   const [heightUnit, setHeightUnit] = useState<HeightUnit>(readHeightUnit);
   const [language, setChosenLanguage] = useState<Language>(getLanguage);
+  const [savingLanguage, setSavingLanguage] = useState(false);
   const [languageFailed, setLanguageFailed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -65,6 +66,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
     const previous = language;
     setChosenLanguage(next);
     setLanguageFailed(false);
+    setSavingLanguage(true);
     try {
       await api.account.saveLanguage(next);
       setLanguage(next);
@@ -72,6 +74,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
       setChosenLanguage(previous);
       setLanguageFailed(true);
     }
+    setSavingLanguage(false);
   };
 
   const openLegalPage = (path: string) => {
@@ -105,7 +108,7 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
         ]}
         onChange={format => void chooseAmountFormat(format === 'fractions')}
       />
-      {amountFormatFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.units.saveFailed')}</p>}
+      {amountFormatFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.saveFailed')}</p>}
 
       <SettingsSectionLabel>{t('settings.app.languages')}</SettingsSectionLabel>
       <SettingsGroup>
@@ -114,9 +117,10 @@ export function AppSettingsPage({ depth, onBack }: AppSettingsPageProps) {
           value={language}
           options={LANGUAGE_OPTIONS}
           onChange={next => void chooseLanguage(next)}
+          disabled={savingLanguage}
         />
       </SettingsGroup>
-      {languageFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.units.saveFailed')}</p>}
+      {languageFailed && <p role="alert" className="mt-2 px-1 text-[13px] text-error">{t('settings.saveFailed')}</p>}
 
       <SettingsSectionLabel>{t('settings.privacy')}</SettingsSectionLabel>
       <SettingsGroup>

@@ -182,6 +182,18 @@ describe('AppSettingsPage', () => {
     expect(getLanguage()).toBe('en');
   });
 
+  it('does not take another language while the last one is being saved', async () => {
+    let finish = () => {};
+    mocks.saveLanguage.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+    renderPage();
+    const select = screen.getByRole('combobox', { name: 'Aplikacja' }) as HTMLSelectElement;
+
+    fireEvent.change(select, { target: { value: 'en' } });
+    expect(select.disabled).toBe(true);
+
+    await act(async () => finish());
+  });
+
   it('keeps the previous language when saving it fails', async () => {
     mocks.saveLanguage.mockRejectedValue(new Error('offline'));
     renderPage();

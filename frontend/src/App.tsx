@@ -33,7 +33,7 @@ import { ImportNotificationRedirect } from './components/ImportNotificationRedir
 import { clearShares } from './lib/sharedRecipe';
 import { SharedRecipeRedirect } from './components/SharedRecipeRedirect';
 import { clearAccountData } from './lib/accountData';
-import { forgetPickedLanguage, syncAccountLanguage } from './lib/accountLanguage';
+import { syncAccountLanguage } from './lib/accountLanguage';
 import { rememberSignedIn, signedOutPath } from './lib/authMemory';
 import { AppLoading } from './components/AppLoading';
 
@@ -58,7 +58,7 @@ function AppRoutes() {
         setSignInError(null);
         setAccountDeleted(false);
         rememberSignedIn();
-        syncAccountLanguage(user.language).catch(() => undefined);
+        syncAccountLanguage(user.userId, user.language).catch(() => undefined);
         setSession({ clerkUserId: userId, user });
       },
       (error: unknown) => {
@@ -86,7 +86,6 @@ function AppRoutes() {
 
   const leaveAccount = () => {
     clearSession();
-    forgetPickedLanguage();
     forgetSubscription().catch(() => undefined);
     clearShares().catch(() => undefined);
     setSession(null);

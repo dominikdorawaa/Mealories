@@ -180,12 +180,13 @@ describe('App', () => {
   it('does not carry an unsaved pick over to the next account after signing out', async () => {
     pickLanguage('en');
     const save = vi.spyOn(api.account, 'saveLanguage').mockRejectedValue(new TypeError('Failed to fetch'));
-    vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
+    const signIn = vi.spyOn(api.auth, 'signIn').mockResolvedValue({ ...USER, language: null });
     render(<App />);
     await screen.findByText('plan');
 
     await act(async () => screen.getByText('log out').click());
     cleanup();
+    signIn.mockResolvedValue({ ...USER, userId: 'user-2', language: null });
     render(<App />);
     await screen.findByText('plan');
 
