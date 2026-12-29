@@ -19,7 +19,7 @@ export function AmountRow({ label, max, unit, value, kcal, active, kcalTestId, o
   return (
     <div
       data-amount-row
-      className={`relative flex items-center rounded-2xl p-1.5 pr-4 border transition-all gap-3 ${active ? 'bg-primary/5 border-primary/30 shadow-xs' : 'bg-surface-container-low border-outline-variant/10'}`}
+      className={`relative flex items-center rounded-2xl p-1.5 pr-3 min-[360px]:pr-4 border transition-all gap-2 min-[360px]:gap-3 ${active ? 'bg-primary/5 border-primary/30 shadow-xs' : 'bg-surface-container-low border-outline-variant/10'}`}
     >
       <button
         type="button"
@@ -40,10 +40,10 @@ export function AmountRow({ label, max, unit, value, kcal, active, kcalTestId, o
           }}
           className={`w-[72px] border rounded-xl py-2 px-2 outline-hidden transition-all text-on-surface font-bold text-base text-center shadow-xs ${active ? 'bg-surface border-primary/50' : 'bg-surface-container-lowest border-outline-variant/20'}`}
         />
-        {typeof unit === 'string' ? <span className="font-bold text-on-surface-variant text-sm leading-tight">{unit}</span> : unit}
+        {typeof unit === 'string' ? <span className="min-w-0 wrap-break-word font-bold text-on-surface-variant text-sm leading-tight">{unit}</span> : unit}
       </div>
       <div className="relative flex items-baseline gap-1 ml-auto shrink-0 pointer-events-none">
-        <span data-testid={kcalTestId} className={`font-black text-xl tabular-nums whitespace-nowrap transition-colors ${active ? 'text-primary' : 'text-on-surface'}`}>{formatCompactNumber(kcal)}</span>
+        <span data-testid={kcalTestId} className={`font-black text-lg min-[360px]:text-xl tabular-nums whitespace-nowrap transition-colors ${active ? 'text-primary' : 'text-on-surface'}`}>{formatCompactNumber(kcal)}</span>
         <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-widest">kcal</span>
       </div>
     </div>
