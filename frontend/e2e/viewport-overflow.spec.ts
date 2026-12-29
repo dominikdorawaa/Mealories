@@ -15,6 +15,23 @@ function cutAmountField() {
     .map(el => `cut: ${el.textContent}`);
 }
 
+function cutAmountRows() {
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-amount-row]')];
+  if (rows.length === 0) throw new Error('amount rows not found');
+  const select = document.querySelector<HTMLSelectElement>('[data-amount-row] select');
+  if (!select) throw new Error('kitchen measure select not found');
+  const shownWidth = select.offsetWidth;
+  select.style.minWidth = 'max-content';
+  const selectCut = select.offsetWidth > shownWidth;
+  select.style.minWidth = '';
+  return [
+    ...rows
+      .filter(row => [row, ...row.querySelectorAll<HTMLElement>('*')].some(el => el.scrollWidth > el.clientWidth))
+      .map(row => `cut: ${row.textContent}`),
+    ...(selectCut ? ['cut: kitchen measure select'] : []),
+  ];
+}
+
 function cutTitle() {
   const title = document.querySelector('h1');
   if (!title) throw new Error('title not found');
@@ -48,7 +65,7 @@ function wideTabBar(maxWidth: number) {
 const CASES: { route: string; subject: string; widths: number[]; check: (page: Page) => Promise<string[]> }[] = [
   { route: '/recipe/toast', subject: 'long recipe name', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutTitle) },
   { route: '/recipe/toast', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
-  { route: '/product/beans', subject: 'amount field', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountField) },
+  { route: '/product/beans', subject: 'amount rows', widths: NARROW_PHONE_WIDTHS, check: page => page.evaluate(cutAmountRows) },
   { route: '/import-recipe', subject: 'title', widths: [320, 336], check: page => page.evaluate(cutTitle) },
   { route: '/onboarding/import', subject: 'title', widths: PHONE_WIDTHS, check: page => page.evaluate(cutTitle) },
   { route: '/recipes', subject: 'search placeholder', widths: PHONE_WIDTHS, check: page => page.evaluate(cutPlaceholder, 'input[enterkeyhint="search"]') },

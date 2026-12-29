@@ -20,7 +20,23 @@ const BREAD = {
   ],
 };
 
-const BEANS = { ...BREAD, id: 'beans', name: 'Fasola czerwona konserwowa', kcal: 124, protein: 8, fat: 1.1, carbs: 16, measures: [{ code: 'g', base_amount: 1, default: true, max_amount: 5000, names: null }] };
+const BEANS = {
+  ...BREAD,
+  id: 'beans',
+  name: 'Fasola czerwona konserwowa',
+  kcal: 124,
+  protein: 8,
+  fat: 1.1,
+  carbs: 16,
+  measures: [
+    { code: 'g', base_amount: 1, default: true, max_amount: 5000, names: null },
+    { code: 'package', base_amount: 1250, default: false, max_amount: 100, names: { pl: { one: 'opakowanie', few: 'opakowania', many: 'opakowań', other: 'opakowania' }, en: { one: 'package', other: 'packages' } } },
+  ],
+  generic_measures: [
+    { code: 'tbsp', base_amount: 15, default: false, max_amount: 300, names: { pl: { one: 'łyżka', few: 'łyżki', many: 'łyżek', other: 'łyżki' }, en: { one: 'tablespoon', other: 'tablespoons' } } },
+    { code: 'cup', base_amount: 250, default: false, max_amount: 20, names: { pl: { one: 'szklanka', few: 'szklanki', many: 'szklanek', other: 'szklanki' }, en: { one: 'cup', other: 'cups' } } },
+  ],
+};
 
 const RECIPE = {
   id: 'toast',
